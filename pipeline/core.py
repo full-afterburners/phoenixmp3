@@ -73,6 +73,9 @@ _PERMANENT = ("video unavailable", "video is not available", "not made this vide
               "confirm your age", "inappropriate", "members-only", "join this channel")
 _NOT_PERMANENT = ("requested format", "on this app", "not a bot")
 AGE_WORDS = ("confirm your age", "inappropriate for some users")   # same as findcopy.AGE_WORDS
+# how the window words an age-restricted song (downloadrun.py and playlistrun.py)
+AGE_NOTE = "YouTube wants a sign-in to confirm your age, and no other upload matched"
+REUPLOAD_NOTE = "Someone else's upload: YouTube's own needs a sign-in to confirm your age"
 
 
 # Settings. The output folder is saved as "" (default) or relative to the app

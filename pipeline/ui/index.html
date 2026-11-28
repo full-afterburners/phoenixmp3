@@ -80,8 +80,9 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .side { background: var(--side); backdrop-filter: saturate(180%) blur(24px); -webkit-backdrop-filter: saturate(180%) blur(24px);
   border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0;
   padding: 14px 10px max(12px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
-.brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 14px; }
-.logo { width: 26px; height: 26px; border-radius: 7px; background: var(--flame); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(255, 70, 50, .35); }
+.brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 14px; text-decoration: none; color: inherit; border-radius: 9px; }
+.brand:hover .logo { transform: rotate(-8deg) scale(1.06); }
+.logo { width: 26px; height: 26px; border-radius: 7px; background: var(--flame); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(255, 70, 50, .35); transition: transform .18s ease; }
 .logo svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; }
 .brand b { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
 .sbox { position: relative; margin: 0 2px 12px; }
@@ -100,6 +101,9 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
   .side:hover, .side:has(:focus-visible) { width: var(--side-open); background: var(--side-solid); box-shadow: var(--shadow-pop); transition-delay: .1s; }
   .side .sbox input { width: calc(var(--side-open) - 24px); }   /* clipped to its icon while closed */
   .side .nav { overflow-x: hidden; }
+  /* closed: no scrollbar beside the icons (it comes back when the rail opens) */
+  .side:not(:hover):not(:has(:focus-visible)) .nav { scrollbar-width: none; }
+  .side:not(:hover):not(:has(:focus-visible)) .nav::-webkit-scrollbar { display: none; }
   .side .nav h4, .side .badge { transition: opacity .12s ease .28s; }
   .side:not(:hover):not(:has(:focus-visible)) .nav h4, .side:not(:hover):not(:has(:focus-visible)) .badge { opacity: 0; }
   /* closed: icons only (the words are there, just invisible, so nothing shifts when it opens) */
@@ -235,6 +239,25 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .avatar img, .avatar .art-ph { width: 100%; max-width: 132px; aspect-ratio: 1; border-radius: 50%; object-fit: cover; box-shadow: var(--shadow-art); }
 .avatar span { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avatar small { color: var(--ink-2); margin-top: -6px; }
+/* Artists: a ring in the main genre's colour and a small fingerprint on the picture */
+.ar-tile .ar-pic { position: relative; width: 100%; max-width: 132px; display: block; }
+.ar-tile .ar-pic img, .ar-tile .ar-pic .art-ph { box-shadow: 0 0 0 3px var(--ring), var(--shadow-art); transition: transform .16s ease; }
+.ar-tile:hover .ar-pic img, .ar-tile:hover .ar-pic .art-ph { transform: scale(1.03); }
+.ar-fp { position: absolute; right: -6px; bottom: -6px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 6px rgba(0,0,0,.18); line-height: 0; }
+.ar-fp:empty { display: none; }
+.mini-radar .grid { fill: none; stroke: var(--line); stroke-width: 1; }
+.ar-group { margin-bottom: 8px; }
+.ar-group .section-title { display: flex; align-items: center; gap: 8px; }
+.ar-sound { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 4px 0 8px; }
+.ar-sound:empty { display: none; }
+.ar-card { background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.ar-card h3 { margin: 0 0 8px; font-size: 14px; }
+.ar-like { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; margin-bottom: 8px; }
+.ar-likeone { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; text-decoration: none; color: inherit; min-width: 0; }
+.ar-likeone img, .ar-likeone .art-ph { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; box-shadow: var(--shadow-art); font-size: 20px; transition: transform .14s ease; }
+.ar-likeone:hover img, .ar-likeone:hover .art-ph { transform: scale(1.06); }
+.ar-likeone span { font-weight: 600; font-size: 12.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-likeone small { color: var(--ink-2); font-size: 11px; margin-top: -3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* genres */
 .genre-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
@@ -508,6 +531,10 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
 .pcard .pmos { width: 64px; height: 64px; border-radius: 10px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; box-shadow: var(--shadow-art); }
 .pcard .pmos img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pcard .pmos .art-ph { grid-column: 1 / -1; grid-row: 1 / -1; width: 100%; height: 100%; font-size: 24px; }
+a.pcard.plf { text-decoration: none; color: inherit; transition: border-color .12s ease, transform .12s ease; }
+a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); transform: translateY(-1px); }
+.pcard-name { color: inherit; text-decoration: none; }
+.pcard-name:hover b { text-decoration: underline; }
 .pcard .pmos.one { grid-template-columns: 1fr; }
 .pcard .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .field { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; font-weight: 600; font-size: 12.5px; }
@@ -578,6 +605,33 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
 .ex-eras .tick { font-size: 10.5px; fill: var(--ink-3); font-family: var(--font); }
 .ex-eras .guide { stroke: var(--ink-2); stroke-dasharray: 3 3; }
 .ex-eras { cursor: pointer; display: block; }
+/* Albums: the colour wall (edge to edge, no text until hovered) and the side panel */
+.al-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 0; border-radius: 10px; overflow: hidden; }
+.al-wtile { position: relative; border: 0; padding: 0; background: var(--line); aspect-ratio: 1; cursor: pointer; overflow: hidden; display: block; }
+.al-wtile .art { width: 100%; height: 100%; border-radius: 0; box-shadow: none; font-size: 22px; transition: transform .14s ease; }
+.al-wtile:hover, .al-wtile:focus-visible { z-index: 2; outline: none; }
+.al-wtile:hover .art, .al-wtile:focus-visible .art { transform: scale(1.1); }
+.al-wlabel { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 5px; font-size: 11px; line-height: 1.25; color: #fff; text-align: left;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .82)); opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; pointer-events: none;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.al-wtile:hover .al-wlabel, .al-wtile:focus-visible .al-wlabel { opacity: 1; transform: none; }
+.al-wtile.cur::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); pointer-events: none; }
+.tile.cur .art { outline: 3px solid var(--accent); outline-offset: 2px; }
+.al-incomplete { opacity: .22; filter: grayscale(1); transition: opacity .15s ease; }
+.al-incomplete:hover, .al-incomplete:focus-visible { opacity: .75; }
+.al-complete[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: transparent; }
+.al-complete svg { width: 14px; height: 14px; }
+.al-side .al-have { margin: -4px 0 0; }
+.al-side .ex-atitle a { color: inherit; }
+.ex-ridge { display: block; }
+.ex-ridge .lbl { font-size: 12px; fill: var(--ink); font-family: var(--font); }
+.ex-ridge .tick { font-size: 10.5px; fill: var(--ink-3); font-family: var(--font); }
+.ex-ridge .med { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 2; }
+.ex-rg { cursor: pointer; }
+.ex-rg:hover path { fill-opacity: .85; }
+.ex-cloud { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: center; padding: 14px 8px; line-height: 1.25; }
+.ex-tag { border: 0; background: none; font-weight: 650; padding: 0 2px; border-radius: 5px; cursor: pointer; font-family: var(--font); }
+.ex-tag:hover, .ex-tag:focus-visible { background: var(--hover); text-decoration: underline; }
 .ex-stars { width: 100%; display: block; border-radius: 10px; background: var(--sunk); }
 .ex-tree { position: relative; width: 100%; }
 .ex-tg { position: absolute; border-radius: 6px; overflow: hidden; background: var(--sunk); outline: 2px solid var(--raised); outline-offset: -1px; }
@@ -633,6 +687,9 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
 .bl-tip span { font-size: 11.5px; color: var(--ink-2); }
 .bl-sel { position: absolute; top: 10px; right: 10px; bottom: 10px; width: 300px; max-width: calc(100% - 20px); background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; padding: 12px; gap: 8px; z-index: 3; }
 .bl-sel[hidden] { display: none; }
+.bl-tagpair { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-3); }
+.bl-tagend { width: 92px; height: 26px; border-radius: 7px; border: 1px solid var(--line); background: var(--raised); padding: 0 7px; font-size: 12px; outline: none; }
+.bl-tagend:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .bl-sel.left { right: auto; left: 10px; }
 .bl-selhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bl-selhead b { font-size: 14px; }
@@ -768,7 +825,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
 
 <div class="app" id="app">
   <aside class="side" aria-label="Sidebar">
-    <div class="brand"><span class="logo"><svg><use href="#i-flame"/></svg></span><b>phoenixmp3</b></div>
+    <a class="brand" href="#recent" id="brand" title="phoenixmp3 · back to Recently Added" aria-label="phoenixmp3, home"><span class="logo"><svg><use href="#i-flame"/></svg></span><b>phoenixmp3</b></a>
     <form class="sbox" id="sideSearch" role="search">
       <svg class="i"><use href="#i-search"/></svg>
       <input id="sideQ" type="search" placeholder="Search or paste a link" aria-label="Search your library, find music, or paste a YouTube link" autocomplete="off">
@@ -907,7 +964,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   const VIEWS = {
     recent: viewRecent, albums: viewAlbums, album: viewAlbum, artists: viewArtists, artist: viewArtist,
     songs: viewSongs, genres: viewGenres, genre: viewGenre, get: viewGet, activity: viewActivity,
-    playlists: viewPlaylists, prefs: viewPrefs, mbartist: viewMbArtist, mbalbum: viewMbAlbum, builder: viewBuilder, explore: viewExplore,
+    playlists: viewPlaylists, playlist: viewPlaylistFile, prefs: viewPrefs, mbartist: viewMbArtist, mbalbum: viewMbAlbum, builder: viewBuilder, explore: viewExplore,
   };
   function route() {
     const raw = (location.hash || "#recent").slice(1);
@@ -916,7 +973,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     const fn = VIEWS[name] || viewRecent;
     document.querySelectorAll(".nav a").forEach(a => {
       const target = a.getAttribute("href").slice(1);
-      const match = target === name || (name === "album" && target === "albums") || (name === "artist" && target === "artists") || (name === "genre" && target === "genres") || (name.startsWith("mb") && target === "get");
+      const match = target === name || (name === "album" && target === "albums") || (name === "artist" && target === "artists") || (name === "genre" && target === "genres") || (name === "playlist" && target === "playlists") || (name.startsWith("mb") && target === "get");
       a.toggleAttribute("aria-current", match); if (match) a.setAttribute("aria-current", "page");
     });
     $("app").classList.remove("open");
@@ -956,6 +1013,16 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   function filterBox(id, label, value, onInput) {
     return h("input", { class: "select", id, type: "search", placeholder: label, "aria-label": label, value, style: "width:200px", autocomplete: "off", oninput: e => onInput(e.target.value) });
   }
+  // Albums: a colour wall of every cover (default) or the grid. A click opens the album at the side;
+  // "Open Album" there goes to its page. "Complete albums" greys out the ones you don't have every song
+  // of, when MusicBrainz knows the album's track count (al.total); albums without one stay as they are.
+  const prefGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+  const prefSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  let albumView = prefGet("phx-albums-view", "wall") === "grid" ? "grid" : "wall";
+  let albumComplete = prefGet("phx-albums-complete", "") === "1";
+  let albumSideId = null;   // the album open in the side panel
+  const albumState = al => !al.total ? "unknown" : al.songs.length >= al.total ? "complete" : "incomplete";
+  const WALL_STEP = 1500;   // covers drawn at a time (big libraries)
   function viewAlbums() {
     const sorts = {
       recent: (a, b) => b.added - a.added,
@@ -963,17 +1030,91 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
       title: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
       year: (a, b) => (b.year || 0) - (a.year || 0),
     };
-    const grid = h("div", { class: "grid" }), sub = h("span", {});
-    const fill = () => {
-      const shown = [...L.albums].filter(a => !albumFilter.trim() || matchesAll(`${a.name} ${a.artist} ${a.genre || ""} ${a.year || ""}`, albumFilter)).sort(sorts[albumSort]);
-      grid.replaceChildren(...(shown.length ? shown.map(albumTile) : [h("div", { class: "empty" }, `No albums match “${albumFilter.trim()}”.`)]));
-      sub.textContent = albumFilter.trim() ? `${shown.length} of ${plural(L.albums.length, "album")}` : `${plural(L.albums.length, "album")}, singles included`;
-    };
+    const main = h("div", { class: "al-main" }), sub = h("span", {});
+    const side = h("aside", { class: "ex-album al-side", id: "alSide", hidden: true, "aria-label": "Album" });
+    let wallLimit = WALL_STEP, run = 0;
+    const open = al => { albumSideId = al.id; albumSide(al, side); main.querySelectorAll("[data-al]").forEach(el => el.classList.toggle("cur", +el.dataset.al === al.id)); };
+    const shownAlbums = () => L.albums.filter(a => !albumFilter.trim() || matchesAll(`${a.name} ${a.artist} ${a.genre || ""} ${a.year || ""}`, albumFilter));
+    const mark = (el, al) => { el.dataset.al = al.id; if (albumComplete && albumState(al) === "incomplete") el.classList.add("al-incomplete"); if (al.id === albumSideId) el.classList.add("cur"); return el; };
+    const counts = () => { const c = { complete: 0, incomplete: 0, unknown: 0 }; L.albums.forEach(a => c[albumState(a)]++); return c; };
     const sel = h("select", { class: "select", id: "albumSort", "aria-label": "Sort albums", onchange: e => { albumSort = e.target.value; fill(); } },
       ...Object.entries({ recent: "Recently Added", artist: "Artist", title: "Title", year: "Year" }).map(([v, t]) => h("option", { value: v, selected: v === albumSort }, t)));
-    const find = filterBox("albumFilter", "Filter albums", albumFilter, v => { albumFilter = v; fill(); });
+    const fill = () => {
+      const shown = shownAlbums(), my = ++run;
+      let text = albumFilter.trim() ? `${shown.length} of ${plural(L.albums.length, "album")}` : `${plural(L.albums.length, "album")}, singles included`;
+      if (albumComplete) { const c = counts(); text += ` · ${c.complete} complete, ${c.incomplete} missing songs` + (c.unknown ? `, ${c.unknown} couldn't be checked (track count unknown)` : ""); }
+      sub.textContent = text;
+      sel.hidden = albumView !== "grid";
+      if (!shown.length) { main.replaceChildren(h("div", { class: "empty" }, albumFilter.trim() ? `No albums match “${albumFilter.trim()}”.` : "No albums yet.")); return; }
+      if (albumView === "grid") {
+        main.replaceChildren(h("div", { class: "grid" }, shown.sort(sorts[albumSort]).map(al => mark(h("a", { class: "tile", href: "#album-" + al.id,
+          onclick: e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(al); } },
+          cover(al), h("span", { class: "t1" }, al.name), h("span", { class: "t2" }, al.artist)), al))));
+        return;
+      }
+      main.replaceChildren(h("p", { class: "note", id: "alWallNote" }, "Sorting covers by colour…"));
+      coverColours(shown, (n, all) => { const p = $("alWallNote"); if (p && my === run) p.textContent = `Sorting covers by colour… ${n} of ${all}`; }).then(cols => {
+        if (my !== run || !main.isConnected) return;
+        const order = wallOrder(shown, cols);
+        const tiles = order.slice(0, wallLimit).map(al => mark(h("button", { type: "button", class: "al-wtile", "aria-label": `${al.name} by ${al.artist}`, onclick: () => open(al) },
+          cover(al), h("span", { class: "al-wlabel" }, h("b", {}, al.name), " — ", al.artist)), al));
+        main.replaceChildren(h("div", { class: "al-wall", id: "alWall" }, tiles),
+          ...(order.length > wallLimit ? [h("div", { style: "text-align:center;padding:12px" }, h("button", { type: "button", class: "btn small",
+            onclick: () => { wallLimit += WALL_STEP; fill(); } }, `Show more (${(order.length - wallLimit).toLocaleString()} left)`))] : []));
+      });
+    };
+    const find = filterBox("albumFilter", "Filter albums", albumFilter, v => { albumFilter = v; wallLimit = WALL_STEP; fill(); });
+    const viewSeg = h("div", { class: "seg", role: "group", "aria-label": "Show albums as", id: "albumView" }, [["wall", "Colour Wall"], ["grid", "Grid"]].map(([k, t]) =>
+      h("button", { type: "button", "data-view": k, "aria-pressed": String(albumView === k), onclick: e => {
+        albumView = k; prefSet("phx-albums-view", k);
+        e.currentTarget.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === k))); fill(); } }, t)));
+    const complete = h("button", { type: "button", class: "btn small al-complete", id: "albumComplete", "aria-pressed": String(albumComplete),
+      title: "Grey out albums you don't have every song of (when MusicBrainz knows how many songs the album has)",
+      onclick: e => { albumComplete = !albumComplete; prefSet("phx-albums-complete", albumComplete ? "1" : ""); e.currentTarget.setAttribute("aria-pressed", String(albumComplete)); fill(); } },
+      icon("check"), "Complete Albums");
     fill();
-    return h("div", {}, head("Albums", sub, find, sel), grid);
+    const al0 = albumSideId != null && L.albums[albumSideId];
+    if (al0) albumSide(al0, side);
+    return h("div", {}, head("Albums", sub, viewSeg, complete, find, sel), h("div", { class: "ex-body al-body" }, main, side));
+  }
+  // light covers first, then darker; within each step of lightness by hue (red, orange … purple), greys last
+  function wallOrder(albums, cols) {
+    const BANDS = 7;
+    const key = i => { const c = cols[i]; if (!c) return [BANDS + 1, 2, 0];
+      const band = Math.min(BANDS, Math.floor((1 - c[2]) * BANDS + .5)), grey = c[1] < .18 || c[2] < .1 || c[2] > .92;
+      return [band, grey ? 1 : 0, grey ? -c[2] : c[0]]; };
+    const keys = albums.map((al, i) => key(i));
+    return albums.map((al, i) => i).sort((a, b) => { const x = keys[a], y = keys[b]; return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; }).map(i => albums[i]);
+  }
+  // the album at the side of the Albums page: cover, songs, Play, Open Album; with the map loaded also
+  // its sound fingerprint and + to add songs to the playlist being built
+  function albumSide(al, box) {
+    const songs = albumSongs(al).sort((a, b) => (a.d || 1) - (b.d || 1) || (a.n || 99) - (b.n || 99) || a.t.localeCompare(b.t));
+    const mapped = BX.forL === L && BX.S.length ? songs.map(x => BX.byId.get(x.id)).filter(Boolean) : [];
+    const inPl = new Set(PL.ids), st = albumState(al), a = artistOf(al.artist);
+    box.hidden = false; box.dataset.al = al.id;
+    box.replaceChildren(
+      h("button", { type: "button", class: "bl-close ex-x", title: "Close", "aria-label": "Close the album", onclick: () => { box.hidden = true; albumSideId = null; document.querySelectorAll("[data-al].cur").forEach(el => el.classList.remove("cur")); } }, icon("x")),
+      cover(al),
+      h("div", { class: "ex-atitle" }, h("b", {}, al.name),
+        h("span", {}, a ? h("a", { href: "#artist-" + a.id }, al.artist) : al.artist, [al.year, al.genre].filter(Boolean).map(x => ` · ${x}`).join(""))),
+      h("p", { class: "note al-have" }, st === "unknown" ? plural(songs.length, "song") : st === "complete" ? `All ${plural(al.total, "song")}` : `You have ${songs.length} of ${al.total} songs`),
+      mapped.length ? fingerprintBlock(mapped, "this album") : null,
+      h("div", { class: "row" },
+        h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(x => x.id)) }, icon("play"), "Play"),
+        h("a", { class: "btn small", href: "#album-" + al.id, id: "alOpen" }, "Open Album")),
+      h("div", { class: "ex-tracks" }, songs.map(x => h("div", { class: "ex-track", ondblclick: playOnDouble(x) },
+        h("button", { type: "button", class: "ex-play", title: "Play", "aria-label": `Play ${x.t}`, onclick: () => playSongs([x.id]) }, icon("play")),
+        h("span", { title: x.t }, x.t),
+        mapped.length && BX.byId.has(x.id) ? h("button", { type: "button", class: "bl-add", "aria-pressed": String(inPl.has(x.id)),
+          title: inPl.has(x.id) ? "In the playlist you're building: click to take it out" : "Add to the playlist you're building",
+          "aria-label": `${inPl.has(x.id) ? "Remove" : "Add"} ${x.t}`, onclick: () => { inPl.has(x.id) ? plRemove(x.id) : plAdd([x.id]); albumSide(al, box); } }, icon(inPl.has(x.id) ? "check" : "plus"))
+          : h("span", { class: "time dim" }, mins(x.len))))));
+    if (!mapped.length && L.songs.length >= 8 && !box.dataset.waiting) {   // the map (fingerprint, +) isn't loaded yet: load it, then redraw
+      box.dataset.waiting = "1";
+      builderData().then(() => { delete box.dataset.waiting; if (box.isConnected && !box.hidden && +box.dataset.al === al.id && BX.S.length) albumSide(al, box); },
+        () => { delete box.dataset.waiting; });
+    }
   }
 
   // "You have 5 of 14 songs · Get the Rest" on an album page, only when some are missing. The count
@@ -1069,36 +1210,100 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     return frag;
   }
 
-  let artistSort = "name";
+  // Artists: tiles ringed in their main genre's colour, each with a small sound fingerprint once the map
+  // is loaded; group by genre or not. An artist's page adds the fingerprint against your library and
+  // "Sounds like": the artists whose songs show up most among theirs' similar songs (the map's neighbours).
+  let artistSort = "name", artistGroup = prefGet("phx-artists-group", "") === "1";
+  const ARTX = { forL: null, info: new Map() };
+  function artistInfo(a) {   // {genre, ids} for a library artist (album artist), worked out once per library load
+    if (ARTX.forL !== L) { ARTX.forL = L; ARTX.info = new Map(); }
+    if (!ARTX.info.has(a.id)) {
+      const ids = a.albums.flatMap(al => al.songs), g = new Map();
+      ids.forEach(i => { const k = L.songs[i].g || "No genre"; g.set(k, (g.get(k) || 0) + 1); });
+      const years = a.albums.map(al => al.year).filter(Boolean);
+      ARTX.info.set(a.id, { genre: [...g].sort((x, y) => y[1] - x[1])[0]?.[0] || "No genre", ids, from: years.length ? Math.min(...years) : null, to: years.length ? Math.max(...years) : null });
+    }
+    return ARTX.info.get(a.id);
+  }
+  const mapReady = () => BX.forL === L && BX.S.length > 0;
+  const artistMapSongs = a => artistInfo(a).ids.map(i => BX.byId.get(L.songs[i].id)).filter(Boolean);
+  function miniRadar(v, color, size = 46) {   // a fingerprint without words, for tiles
+    const c = size / 2, R = c - 3, pt = (k, x) => { const ang = -Math.PI / 2 + k * 2 * Math.PI / v.length; return [c + Math.cos(ang) * R * x, c + Math.sin(ang) * R * x]; };
+    const poly = vals => vals.map((x, k) => pt(k, Math.max(.06, x)).join(",")).join(" ");
+    return svgEl("svg", { class: "mini-radar", viewBox: `0 0 ${size} ${size}`, width: size, height: size, "aria-hidden": "true" },
+      svgEl("polygon", { points: poly(v.map(() => 1)), class: "grid" }), svgEl("polygon", { points: poly(v.map(() => .5)), class: "grid" }),
+      svgEl("polygon", { points: poly(v), fill: color, "fill-opacity": .35, stroke: color, "stroke-width": 1.4 }));
+  }
+  function soundsLike(a, n = 8) {   // [[artist, score]] from the map's similar songs
+    const mine = new Set(artistInfo(a).ids.map(i => L.songs[i].id)), score = new Map();
+    artistMapSongs(a).forEach(s => s.nb.slice(0, 15).forEach(j => { const o = BX.S[j]; if (!o || mine.has(o.id)) return;
+      const other = artistOf(L.albums[o.alb]?.artist || o.a); if (other && other.id !== a.id) score.set(other.id, (score.get(other.id) || 0) + 1); }));
+    return [...score].map(([id, v]) => [artists[id], v / Math.sqrt(artists[id].songs)]).sort((x, y) => y[1] - x[1]).slice(0, n);
+  }
+  function artistTile(a) {
+    const info = artistInfo(a), hue = genreHue(info.genre);
+    const fp = h("span", { class: "ar-fp" });
+    if (mapReady()) { const songs = artistMapSongs(a); if (songs.length) fp.append(miniRadar(fingerprint(songs), `hsl(${hue},70%,55%)`)); }
+    return h("a", { class: "avatar ar-tile", href: "#artist-" + a.id, style: `--ring:hsl(${hue},70%,55%)`, title: `${a.name} · mostly ${info.genre}` },
+      h("span", { class: "ar-pic" }, a.albums[0].cover ? h("img", { src: a.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(a.name, "art-ph"), fp),
+      h("span", {}, a.name), h("small", {}, sep(plural(a.songs, "song"), artistGroup ? "" : info.genre)));
+  }
   function viewArtists() {
     const sorts = {
       name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
       songs: (a, b) => b.songs - a.songs || a.name.localeCompare(b.name),
       recent: (a, b) => Math.max(...b.albums.map(x => x.added)) - Math.max(...a.albums.map(x => x.added)),
     };
-    const grid = h("div", { class: "avatars" }), sub = h("span", {});
+    const body = h("div", {}), sub = h("span", {});
     const fill = () => {
-      const shown = [...artists].filter(a => !artistFilter.trim() || matchesAll(`${a.name} ${a.albums.map(x => x.name).join(" ")}`, artistFilter)).sort(sorts[artistSort]);
-      grid.replaceChildren(...(shown.length ? shown.map(a => h("a", { class: "avatar", href: "#artist-" + a.id },
-        a.albums[0].cover ? h("img", { src: a.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(a.name, "art-ph"),
-        h("span", {}, a.name), h("small", {}, plural(a.songs, "song")))) : [h("div", { class: "empty" }, `No artists match “${artistFilter.trim()}”.`)]));
+      const shown = [...artists].filter(a => !artistFilter.trim() || matchesAll(`${a.name} ${a.albums.map(x => x.name).join(" ")} ${artistInfo(a).genre}`, artistFilter)).sort(sorts[artistSort]);
       sub.textContent = artistFilter.trim() ? `${shown.length} of ${plural(artists.length, "artist")}` : plural(artists.length, "artist");
+      if (!shown.length) { body.replaceChildren(h("div", { class: "empty" }, `No artists match “${artistFilter.trim()}”.`)); return; }
+      if (!artistGroup) { body.replaceChildren(h("div", { class: "avatars" }, shown.map(artistTile))); return; }
+      const by = new Map(); shown.forEach(a => { const g = artistInfo(a).genre; (by.get(g) || by.set(g, []).get(g)).push(a); });
+      body.replaceChildren(...[...by].sort((x, y) => (x[0] === "No genre") - (y[0] === "No genre") || y[1].length - x[1].length || x[0].localeCompare(y[0])).map(([g, list]) =>
+        h("section", { class: "ar-group" }, h("h2", { class: "section-title" }, h("i", { class: "bl-dot", style: `background:hsl(${genreHue(g)},70%,55%)` }), g, h("small", { class: "note" }, ` ${list.length}`)),
+          h("div", { class: "avatars" }, list.map(artistTile)))));
     };
     const sel = h("select", { class: "select", id: "artistSort", "aria-label": "Sort artists", onchange: e => { artistSort = e.target.value; fill(); } },
       Object.entries({ name: "Name", songs: "Most Songs", recent: "Recently Added" }).map(([v, t]) => h("option", { value: v, selected: v === artistSort }, t)));
+    const group = h("button", { type: "button", class: "btn small al-complete", id: "artistGroup", "aria-pressed": String(artistGroup), title: "Group artists under their main genre",
+      onclick: e => { artistGroup = !artistGroup; prefSet("phx-artists-group", artistGroup ? "1" : ""); e.currentTarget.setAttribute("aria-pressed", String(artistGroup)); fill(); } }, icon("list"), "Group by Genre");
     const find = filterBox("artistFilter", "Filter artists", artistFilter, v => { artistFilter = v; fill(); });
     fill();
-    return h("div", {}, head("Artists", sub, find, sel), grid);
+    const page = h("div", {}, head("Artists", sub, group, find, sel), body);
+    if (!mapReady() && L.songs.length >= 8) builderData().then(() => { if (page.isConnected) fill(); }, () => {});   // then the tiles get their fingerprints
+    return page;
   }
   function viewArtist(id) {
     const a = artists[+id];
     if (!a) return h("div", { class: "empty" }, "That artist isn't in your library.");
-    const songs = a.albums.flatMap(al => al.songs);
-    return h("div", {},
-      head(a.name, `${plural(a.albums.length, "album")} · ${plural(a.songs, "song")}`,
-        IN_APP && a.mbid ? h("a", { class: "btn primary", id: "profileBtn", href: "#mbartist-" + a.mbid }, icon("search"), "Artist Profile")
+    const info = artistInfo(a), songs = info.ids, hue = genreHue(info.genre);
+    const years = info.from ? (info.from === info.to ? `${info.from}` : `${info.from}–${info.to}`) : "";
+    const sound = h("div", { class: "ar-sound", id: "artistSound" });
+    const drawSound = () => {
+      if (!mapReady()) { sound.replaceChildren(h("p", { class: "note" }, "Working out how they sound…")); return; }
+      const mapped = artistMapSongs(a), like = soundsLike(a);
+      sound.replaceChildren(
+        mapped.length ? h("div", { class: "ar-card" }, h("h3", {}, "Their sound"), fingerprintBlock(mapped, a.name)) : null,
+        h("div", { class: "ar-card" }, h("h3", {}, "Sounds like"),
+          like.length ? h("div", { class: "ar-like" }, like.map(([o]) => { const oi = artistInfo(o);
+            return h("a", { class: "ar-likeone", href: "#artist-" + o.id, title: `${o.name}: mostly ${oi.genre}` },
+              o.albums[0].cover ? h("img", { src: o.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(o.name, "art-ph"),
+              h("span", {}, o.name), h("small", {}, oi.genre)); }))
+            : h("p", { class: "note" }, "No other artist in your library sounds close yet."),
+          h("p", { class: "note" }, "From your songs' Last.fm tags and measured sound: the artists whose songs sit nearest theirs on the map.")));
+    };
+    drawSound();
+    if (!mapReady() && L.songs.length >= 8) builderData().then(() => { if (sound.isConnected) drawSound(); }, () => sound.replaceChildren());
+    else if (!mapReady()) sound.replaceChildren();
+    return h("div", { class: "ar-page", style: `--ring:hsl(${hue},70%,55%)` },
+      head(a.name, sep(plural(a.albums.length, "album"), plural(a.songs, "song"), `mostly ${info.genre}`, years),
+        h("button", { class: "btn primary", type: "button", id: "artistPlay", onclick: () => playSongs(songs.map(i => L.songs[i].id)) }, icon("play"), "Play All"),
+        IN_APP && a.mbid ? h("a", { class: "btn", id: "profileBtn", href: "#mbartist-" + a.mbid }, icon("search"), "Artist Profile")
           : h("button", { class: "btn", type: "button", onclick: () => { getState.q = a.name; getState.tab = "albums"; go("get"); } }, icon("search"), "Find More by " + a.name)),
-      h("div", { class: "grid" }, a.albums.map(albumTile)),
+      sound,
+      h("h2", { class: "section-title" }, "Albums"), h("div", { class: "grid" }, a.albums.map(albumTile)),
       h("h2", { class: "section-title" }, "Songs"), songTable(songs, { artist: false }));
   }
 
@@ -2159,6 +2364,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     notfound: ["warn", "Not on YouTube Music"], searchfail: ["bad", "Search failed"], downloading: ["acc", "Downloading"],
     downloaded: ["acc", "Downloaded"], done: ["ok", "Done"], archived: ["mute", "Downloaded before"], failed: ["bad", "Failed"],
     have: ["ok", "Already in library"], agegated: ["warn", "Age-restricted"],
+    retry: ["mute", "Waiting to retry"], replaced: ["ok", "Replaced"],
   };
   function runSong(s) {
     const [cls, text] = SONG_CHIP[s.state] || ["mute", s.state];
@@ -2348,7 +2554,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   };
   Object.assign(MOODS, { rain: MOODS.rainy, relax: MOODS.calm, relaxing: MOODS.calm, pump: MOODS.gym, hype: MOODS.energetic, upbeat: MOODS.happy });
   const MOOD_CHIPS = ["rainy", "calm", "sad", "happy", "focus", "gym", "party"];
-  const BX = { forL: null, loading: null, S: [], byId: new Map(), areas: [], axes: [["", ""], ["", ""]], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
+  const BX = { forL: null, loading: null, S: [], byId: new Map(), areas: [], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
   const PL = (() => { try { const s = JSON.parse(localStorage.getItem("phx-builder") || "null");
     if (s && Array.isArray(s.ids)) return { ids: s.ids, name: s.name || "New playlist", from: s.from || "", past: [] }; } catch (e) {}
     return { ids: [], name: "New playlist", from: "", past: [] }; })();
@@ -2397,7 +2603,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     d.songs.forEach((m, k) => { const i = at.get(m.id); if (i == null) return; const s = L.songs[i];
       pos[k] = S.length; S.push({ ...m, t: s.t, a: s.a, al: s.al, alb: s.alb, len: s.len, g: s.g, yr: s.y, add: s.add, tm: new Map(m.tags) }); });
     S.forEach(s => { s.nb = s.nb.map(j => pos[j]).filter(j => j >= 0); });
-    BX.S = S; BX.byId = new Map(S.map(s => [s.id, s])); BX.areas = d.areas || []; BX.axes = d.tagAxes || BX.axes;
+    BX.S = S; BX.byId = new Map(S.map(s => [s.id, s])); BX.areas = d.areas || [];
     BX.measured = d.measured || 0; BX.total = d.total || S.length;
     BX.tagCount = new Map(); S.forEach(s => s.tags.forEach(([t]) => BX.tagCount.set(t, (BX.tagCount.get(t) || 0) + 1)));
     BX.common = new Set([...(d.common || []), ...[...BX.tagCount].filter(([, n]) => n > S.length * 0.6).map(([t]) => t)]);
@@ -2467,25 +2673,58 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   // ---- the map ----
   // Custom layout: any two of the table's attributes, each ranked within your library (so the dots spread evenly)
   const AXIS_ATTRS = { e: ["Energy", "calmer", "louder"], m: ["Mood", "darker", "brighter"], d: ["Beat", "looser", "steadier beat"],
-    b: ["Bright", "warmer", "brighter sound"], bpm: ["BPM", "slower", "faster"], len: ["Length", "shorter", "longer"], y: ["Year", "older", "newer"] };
-  const CUSTOM = (() => { try { const c = JSON.parse(localStorage.getItem("phx-builder-axes") || "null"); if (c && AXIS_ATTRS[c.x] && AXIS_ATTRS[c.y]) return c; } catch (e) {} return { x: "y", y: "e" }; })();
-  const attrVal = (s, k) => ["e", "m", "d", "b"].includes(k) ? s[k] : (BX.rank?.[k]?.get(s.id) ?? .5);
+    b: ["Bright", "warmer", "brighter sound"], bpm: ["BPM", "slower", "faster"], len: ["Length", "shorter", "longer"], y: ["Year", "older", "newer"],
+    tags: ["Two tags…", "", ""] };   // tags: one tag at each end (CUSTOM.xt / .yt), songs placed by how much they lean to either
+  const CUSTOM = (() => { const base = { x: "y", y: "e", xt: ["", ""], yt: ["", ""] };
+    try { const c = JSON.parse(localStorage.getItem("phx-builder-axes") || "null"); if (c && AXIS_ATTRS[c.x] && AXIS_ATTRS[c.y]) return { ...base, ...c }; } catch (e) {} return base; })();
+  const attrVal = (s, k, which) => k === "tags" ? (tagAxis(which).get(s.id) ?? .5) : ["e", "m", "d", "b"].includes(k) ? s[k] : (BX.rank?.[k]?.get(s.id) ?? .5);
+  // A tag axis: each song's lean, (weight of the far tag) - (weight of the near tag) from its kept Last.fm tags.
+  // A song with neither leans half as far as its similar songs that have one. Then ranked (ties share a rank),
+  // so the dots spread across the map instead of piling up at the two ends.
+  const TAGAX = { x: { key: "", vals: new Map() }, y: { key: "", vals: new Map() } };
+  function tagAxis(which) {
+    const pair = CUSTOM[which + "t"].map(t => (t || "").trim().toLowerCase()), memo = TAGAX[which], key = pair.join("\u0000") + "|" + BX.S.length;
+    if (memo.key === key && memo.forL === BX.forL) return memo.vals;
+    const own = BX.S.map(s => { const a = s.tm.get(pair[0]) || 0, b = s.tm.get(pair[1]) || 0; return a || b ? b - a : null; });
+    const lean = BX.S.map((s, i) => { if (own[i] != null) return own[i]; let t = 0, n = 0; for (const j of s.nb) if (own[j] != null) { t += own[j]; n++; } return n ? .5 * t / n : 0; });
+    const order = BX.S.map((s, i) => i).sort((a, b) => lean[a] - lean[b]), vals = new Map(), last = Math.max(1, order.length - 1);
+    for (let k = 0; k < order.length;) { let e = k; while (e + 1 < order.length && lean[order[e + 1]] === lean[order[k]]) e++;
+      const mid = (k + e) / 2 / last, half = Math.min(.04, (e - k) / 2 / last);   // a tie spreads a little round its rank, so it isn't one stripe
+      for (let q = k; q <= e; q++) { const id = BX.S[order[q]].id; vals.set(id, mid + half * ((((id * 2246822519) >>> 0) % 1000) / 500 - 1)); }
+      k = e + 1; }
+    Object.assign(memo, { key, forL: BX.forL, vals });
+    return vals;
+  }
+  // first time Two tags… is picked: two common tags that rarely go together, so the axis means something
+  function defaultTagPair(skip = []) {
+    const top = [...BX.tagCount].filter(([t]) => !BX.common.has(t) && !skip.includes(t)).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([t]) => t);
+    if (top.length < 2) return ["", ""];
+    const with1 = BX.S.filter(s => s.tm.has(top[0]));
+    const overlap = t => with1.filter(s => s.tm.has(t)).length / Math.max(1, BX.tagCount.get(t));
+    return [top[0], top.slice(1).sort((a, b) => overlap(a) - overlap(b))[0]];
+  }
+  const axisEnds = which => { const k = CUSTOM[which]; return k === "tags" ? ["Tags", ...CUSTOM[which + "t"].map(t => t || "?")] : AXIS_ATTRS[k]; };
   function mapTarget(s, axes) {
-    if (axes === "pca") return [s.px, s.py];
     if (axes === "mood") return [s.m, 1 - s.e];
     if (axes === "custom") {   // a little jitter from the song id, so equal values don't stack on one spot
       const j = k => (((s.id * (k ? 2654435761 : 40503)) >>> 0) % 1000 / 1000 - .5) * .012;
-      return [Math.min(1, Math.max(0, attrVal(s, CUSTOM.x) + j(0))), Math.min(1, Math.max(0, 1 - attrVal(s, CUSTOM.y) + j(1)))];
+      return [Math.min(1, Math.max(0, attrVal(s, CUSTOM.x, "x") + j(0))), Math.min(1, Math.max(0, 1 - attrVal(s, CUSTOM.y, "y") + j(1)))];
     }
     return [s.x, s.y];
   }
   function setCustomAxis(which, key) {
-    CUSTOM[which] = key; try { localStorage.setItem("phx-builder-axes", JSON.stringify(CUSTOM)); } catch (e) {}
+    CUSTOM[which] = key;
+    if (key === "tags" && !CUSTOM[which + "t"].every(Boolean)) CUSTOM[which + "t"] = defaultTagPair(which === "y" ? CUSTOM.xt : CUSTOM.yt);
+    try { localStorage.setItem("phx-builder-axes", JSON.stringify(CUSTOM)); } catch (e) {}
+    const tb = $(which === "x" ? "blTagsX" : "blTagsY");
+    if (tb) { tb.hidden = key !== "tags"; tb.querySelectorAll("input").forEach((inp, k) => { inp.value = CUSTOM[which + "t"][k]; }); }
     if (MAP.axes !== "custom") { setMapAxes("custom"); return; }
     if (MAP.poly) { MAP.poly = null; showSel([]); }
     MAP.from = MAP.cur; MAP.to = BX.S.map(s => mapTarget(s, "custom")); MAP.t0 = performance.now();
     requestAnimationFrame(animateMap);
   }
+  // the mockup only (never the app): where each song sits on the map now, for dev/gui-mockup/tests/builder_test.mjs
+  if (!IN_APP) window.__phxMap = () => BX.S.map((s, i) => ({ tm: Object.fromEntries(s.tm), x: MAP.cur?.[i]?.[0], y: MAP.cur?.[i]?.[1] }));
   const BL_PAD = 40;
   function mapScreen(v) {   // the whole stage is the map; the circled-songs panel opens on the side away from the loop
     return [BL_PAD + v[0] * (MAP.W - 2 * BL_PAD), BL_PAD + 18 + v[1] * (MAP.H - 2 * BL_PAD - 30)];
@@ -2526,12 +2765,12 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     ctx.font = "600 11px InterApp, Inter, system-ui, sans-serif"; ctx.fillStyle = label;
     if (MAP.axes !== "alike") {
       const lo = mapScreen([0, 1]), hi = mapScreen([1, 0]);
-      const ax = AXIS_ATTRS[CUSTOM.x], ay = AXIS_ATTRS[CUSTOM.y];
-      const xs = MAP.axes === "pca" ? BX.axes[0] : MAP.axes === "custom" ? [ax[1], ax[2]] : ["darker, minor keys", "brighter, major keys"];
+      const ax = axisEnds("x"), ay = axisEnds("y");
+      const xs = MAP.axes === "custom" ? [ax[1], ax[2]] : ["darker, minor keys", "brighter, major keys"];
       ctx.textAlign = "left"; ctx.fillText(xs[0], lo[0], lo[1] + 26); ctx.textAlign = "right"; ctx.fillText(xs[1], hi[0], lo[1] + 26);
       if (MAP.axes === "custom") { ctx.textAlign = "center"; ctx.fillText(ax[0], (lo[0] + hi[0]) / 2, lo[1] + 26); }
       ctx.save(); ctx.translate(lo[0] - 22, (lo[1] + hi[1]) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center";
-      ctx.fillText(MAP.axes === "pca" ? `${BX.axes[1][0]}   ↔   ${BX.axes[1][1]}` : MAP.axes === "custom" ? `${ay[1]}    ${ay[0].toLowerCase()}    ${ay[2]}` : "calmer    energy    louder", 0, 0); ctx.restore();
+      ctx.fillText(MAP.axes === "custom" ? `${ay[1]}    ${ay[0].toLowerCase()}    ${ay[2]}` : "calmer    energy    louder", 0, 0); ctx.restore();
     }
     const mine = new Set(PL.ids.map(id => BX.byId.get(id)).filter(Boolean).map(s => S.indexOf(s)));
     if (mine.size) {   // where the playlist lives: a soft cloud around its songs
@@ -2541,7 +2780,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
       ctx.restore();
     }
     const pick = MAP.preview || new Set(MAP.sel), lit = MAP.lit, busy = pick.size > 0;
-    const byArea = MAP.axes === "alike" || MAP.axes === "pca";   // area colours where area names are drawn; else genre colours (the side list is the key)
+    const byArea = MAP.axes === "alike";   // area colours where area names are drawn; else genre colours (the side list is the key)
     S.forEach((s, i) => {
       if (!shownSong(s)) return;   // its genre is unticked
       const [x, y] = P[i], on = pick.has(i), inPl = mine.has(i), hov = i === MAP.hover, glow = lit && lit.has(i);
@@ -2553,7 +2792,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
       if (on) { ctx.lineWidth = 2; ctx.strokeStyle = accent; ctx.beginPath(); ctx.arc(x, y, r + 2.6, 0, 7); ctx.stroke(); }
       else if (inPl) { ctx.lineWidth = 1.4; ctx.strokeStyle = ink; ctx.beginPath(); ctx.arc(x, y, r + 2.2, 0, 7); ctx.stroke(); }
     });
-    if (MAP.axes === "alike" || MAP.axes === "pca") {   // each area's name at its middle; small areas and overlapping names are left out
+    if (MAP.axes === "alike") {   // each area's name at its middle; small areas and overlapping names are left out
       const groups = new Map();
       S.forEach((s, i) => { if (!shownSong(s)) return; const g = groups.get(s.c) || { x: 0, y: 0, n: 0 }; g.x += P[i][0]; g.y += P[i][1]; g.n++; groups.set(s.c, g); });
       ctx.font = "750 11.5px InterApp, Inter, system-ui, sans-serif"; ctx.textAlign = "center";
@@ -2898,7 +3137,9 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     if (which === "table") { old.replaceWith(tableCard()); renderTable(); return; }
     const viz = { eras: ["exEras", "Your songs by release year, stacked by genre. Hover for a year's genres; click to list that year's songs."],
       stars: ["exStars", "Each star is an artist, placed where their songs sit on the map and sized by songs; lines join artists that sound alike. Click a star for its sound and songs."],
-      tree: ["exTree", "Genre, then map area, then artist: each box is sized by its songs. Click an artist."] }[which];
+      tree: ["exTree", "Genre, then map area, then artist: each box is sized by its songs. Click an artist."],
+      sound: ["exSound", "How each genre spreads along one measurement (the line marks its middle). Click a genre to list its songs."],
+      tags: ["exTags", "Your songs' Last.fm tags, sized by how many songs carry them. Click one to light those songs up on the map."] }[which];
     if (viz) { old.replaceWith(vizCard(...viz)); watchPane(viz[0]); renderPane(); return; }
     old.replaceWith(mapCard());
     const cv = $("blCv"); wireMap(cv); new ResizeObserver(() => sizeMap()).observe(cv); sizeMap(); showSel(MAP.sel);
@@ -2948,7 +3189,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   }
 
   // ---------- Explore: more ways to see the library (all follow the genre list on the left) ----------
-  const EX_PANES = [["map", "Map"], ["table", "Table"], ["eras", "Eras"], ["stars", "Artists"], ["tree", "Treemap"]];
+  const EX_PANES = [["map", "Map"], ["table", "Table"], ["eras", "Eras"], ["stars", "Artists"], ["tree", "Treemap"], ["sound", "Sound"], ["tags", "Tags"]];
   const shownSongs = () => BX.S.filter(shownSong);
   const svgEl = (tag, attrs = {}, ...kids) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); kids.flat().forEach(k => k != null && e.append(k.nodeType ? k : document.createTextNode(String(k)))); return e; };
   function vizCard(id, note) {   // a pane: the genre list, then a box the pane draws into (it redraws when the box resizes)
@@ -2957,7 +3198,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     return card;
   }
   function renderPane() {
-    ({ eras: renderEras, stars: renderStars, tree: renderTree })[TB.pane]?.();
+    ({ eras: renderEras, stars: renderStars, tree: renderTree, sound: renderSound, tags: renderTags })[TB.pane]?.();
   }
   function watchPane(id) {
     const el = $(id); if (!el) return;
@@ -3165,6 +3406,84 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     box.replaceChildren(out);
   }
 
+  // ---- album covers' average colours (the Albums page's colour wall), cached by cover file ----
+  const COVER_HSL = (() => { try { return new Map(JSON.parse(localStorage.getItem("phx-cover-hsl") || "[]")); } catch (e) { return new Map(); } })();
+  const COVER_CACHE_MAX = 50000;
+  function coverColour(al) {
+    if (!al.cover) return Promise.resolve(null);
+    if (COVER_HSL.has(al.cover)) return Promise.resolve(COVER_HSL.get(al.cover));
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas"); c.width = c.height = 8; const x = c.getContext("2d"); x.drawImage(img, 0, 0, 8, 8);
+        const d = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+        r /= 64 * 255; g /= 64 * 255; b /= 64 * 255;
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+        let hh = 0; if (mx !== mn) hh = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+        const hsl = [Math.round((hh * 60 + 360) % 360), +s.toFixed(3), +l.toFixed(3)]; COVER_HSL.set(al.cover, hsl); res(hsl);
+      };
+      img.onerror = () => res(null);   // not cached: the thumbnail may be made later
+      img.src = al.cover;
+    });
+  }
+  // colours for many albums, a few covers at a time; progress(n, total) as they come
+  function coverColours(albums, progress) {
+    const out = new Array(albums.length), before = COVER_HSL.size; let next = 0, done = 0;
+    const worker = () => { if (next >= albums.length) return Promise.resolve(); const k = next++;
+      return coverColour(albums[k]).then(c => { out[k] = c; done++; if (done % 50 === 0) progress(done, albums.length); }).then(worker); };
+    return Promise.all(Array.from({ length: 16 }, worker)).then(() => {
+      if (COVER_HSL.size !== before) try { localStorage.setItem("phx-cover-hsl", JSON.stringify([...COVER_HSL].slice(-COVER_CACHE_MAX))); } catch (e) {}
+      return out;
+    });
+  }
+
+  // ---- Sound: how each genre spreads along one measurement (ridgelines) ----
+  let soundAttr = "e";
+  function renderSound() {
+    const box = $("exSound"); if (!box) return;
+    const W = box.clientWidth, attrs = [["e", "Energy"], ["m", "Mood"], ["d", "Beat"], ["b", "Bright"], ["bpm", "BPM"]];
+    const val = s => soundAttr === "bpm" ? s.bpm : s[soundAttr];
+    const songs = shownSongs().filter(s => soundAttr !== "bpm" || s.bpm > 0);
+    const byG = new Map(); songs.forEach(s => (byG.get(genreOf(s)) || byG.set(genreOf(s), []).get(genreOf(s))).push(s));
+    const genres = [...byG].filter(([, l]) => l.length >= 5).sort((a, b) => b[1].length - a[1].length).slice(0, 14);
+    const [lo, hi] = soundAttr === "bpm" ? [60, 200] : [0, 1], bins = 40, rowH = 34, pad = 110, top = 24;
+    const H = top + genres.length * rowH + 40;
+    const X = v => pad + (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * (W - pad - 20);
+    const svg = svgEl("svg", { width: W, height: H, class: "ex-ridge", role: "img", "aria-label": `How each genre spreads along ${attrs.find(a => a[0] === soundAttr)[1]}` });
+    genres.forEach(([g, list], k) => {
+      const hist = new Float64Array(bins); list.forEach(s => { const i = Math.min(bins - 1, Math.max(0, Math.floor((val(s) - lo) / (hi - lo) * bins))); hist[i]++; });
+      const sm = hist.map((v, i) => (hist[i - 2] || 0) * .1 + (hist[i - 1] || 0) * .2 + v * .4 + (hist[i + 1] || 0) * .2 + (hist[i + 2] || 0) * .1), mx = Math.max(...sm) || 1;
+      const base = top + (k + 1) * rowH, hue = genreHue(g);
+      const pts = [...sm].map((v, i) => `${X(lo + (i + .5) / bins * (hi - lo)).toFixed(1)},${(base - v / mx * rowH * 1.5).toFixed(1)}`);
+      const med = list.map(val).sort((a, b) => a - b)[Math.floor(list.length / 2)];
+      const grp = svgEl("g", { class: "ex-rg" },
+        svgEl("path", { d: `M${X(lo)},${base} L${pts.join(" L")} L${X(hi)},${base} Z`, fill: `hsl(${hue},68%,55%)`, "fill-opacity": .55, stroke: `hsl(${hue},70%,${isDark() ? 70 : 40}%)`, "stroke-width": 1.4 }),
+        svgEl("line", { x1: X(med), x2: X(med), y1: base, y2: base - rowH * .9, class: "med" }),
+        svgEl("text", { x: pad - 10, y: base - 4, "text-anchor": "end", class: "lbl" }, `${g} (${list.length})`),
+        svgEl("title", {}, `${g}: ${list.length} songs, middle ${soundAttr === "bpm" ? Math.round(med) + " BPM" : Math.round(med * 100)}`));
+      grp.addEventListener("click", () => showSongsSide(null, list.slice().sort((a, b) => val(b) - val(a)), `${g}, by ${attrs.find(a => a[0] === soundAttr)[1].toLowerCase()}`, g));
+      svg.append(grp);
+    });
+    const ends = soundAttr === "bpm" ? ["60 BPM", "200 BPM"] : { e: ["calmer", "louder"], m: ["darker", "brighter"], d: ["looser", "steadier beat"], b: ["warmer", "brighter sound"] }[soundAttr];
+    svg.append(svgEl("text", { x: pad, y: H - 12, class: "tick" }, ends[0]), svgEl("text", { x: W - 20, y: H - 12, "text-anchor": "end", class: "tick" }, ends[1]));
+    box.replaceChildren(h("div", { class: "seg", role: "group", "aria-label": "Measurement" }, attrs.map(([k, n]) => h("button", { type: "button", "aria-pressed": String(soundAttr === k),
+      onclick: () => { soundAttr = k; renderSound(); } }, n))), genres.length ? svg : h("p", { class: "note" }, "Not enough songs per genre to draw."));
+  }
+
+  // ---- Tags: the library's tags, sized by how many songs carry them; a click lights them up on the map ----
+  function renderTags() {
+    const box = $("exTags"); if (!box) return;
+    const count = new Map(); shownSongs().forEach(s => s.tags.forEach(([t]) => { if (!BX.common.has(t)) count.set(t, (count.get(t) || 0) + 1); }));
+    const top = [...count].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 90);
+    if (!top.length) { box.replaceChildren(h("p", { class: "note" }, "No tags yet.")); return; }
+    const mx = top[0][1], mn = top.at(-1)[1];
+    const size = n => 11 + 22 * Math.sqrt((n - mn) / Math.max(1, mx - mn));
+    box.replaceChildren(h("div", { class: "ex-cloud" }, top.sort((a, b) => a[0].localeCompare(b[0])).map(([t, n]) => h("button", { type: "button", class: "ex-tag",
+      style: `font-size:${size(n).toFixed(1)}px;color:hsl(${genreHue(t)},62%,${isDark() ? 68 : 38}%)`, title: `${t}: ${plural(n, "song")}. Click to light it up on the map`,
+      onclick: () => { showPane("map"); const v = $("blVibe"); if (v) { v.value = t; v.dispatchEvent(new Event("input")); } } }, t))));
+  }
+
   // ---------- Playlist Builder: one playlist, and the tools to grow it ----------
   function viewBuilder() {
     const body = h("div", { class: "pb-body" }, h("div", { class: "empty" }, "Getting your library ready…"));
@@ -3175,6 +3494,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
       RX.open = true; if (!RX.filled) RX.filled = recipeDefaults();
       body.replaceChildren(plPanel(), h("div", { class: "pb-side" }, startCard(), h("section", { class: "pb-card" }, h("h3", {}, "Recipe"), recipePanel()), suggestCard(), miniCard()));
       renderPl(); renderRecipe(); renderSuggest(); drawMini();
+      if (pendingOpen) { const n = pendingOpen; pendingOpen = null; openPlaylist(n); }   // "Edit in Playlist Builder" on a playlist's page
     }, e => body.replaceChildren(h("div", { class: "empty" }, `Couldn't read your library (${errText(e)}).`)));
     return page;
   }
@@ -3235,19 +3555,29 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   }
   function mapCard() {
     const axes = [["alike", "Sounds alike", "Songs that sound alike sit close together; the directions don't mean anything"],
-      ["pca", "Tag directions", `Left to right: ${BX.axes[0].join(" → ")}. Bottom to top: ${BX.axes[1].join(" → ")}`],
       ["mood", "Mood × Energy", "Measured: darker to brighter across, calmer to louder up"],
-      ["custom", "Custom", "Choose what goes across and what goes up"]].filter(([k]) => k !== "pca" || BX.axes[0][0]);
+      ["custom", "Custom", "Choose what goes across and what goes up: a measurement, the year, or two tags (folk ↔ electronic)"]];
     const unmeasured = BX.total - BX.measured;
     const pickAxis = (which, label) => h("select", { class: "btn small", id: which === "x" ? "blAxisX" : "blAxisY", "aria-label": label,
       onchange: e => setCustomAxis(which, e.target.value) }, Object.entries(AXIS_ATTRS).map(([k, [name]]) => h("option", { value: k, selected: CUSTOM[which] === k }, name)));
+    const tagBoxes = (which, label) => {   // "folk ↔ electronic": typed or picked from your tags; Enter or leaving the box applies it
+      const apply = () => { const v = [...box.querySelectorAll("input")].map(i => i.value.trim().toLowerCase());
+        if (v.join("\u0000") === CUSTOM[which + "t"].join("\u0000")) return;
+        CUSTOM[which + "t"] = v; setCustomAxis(which, "tags"); };
+      const inp = (k, ph) => h("input", { type: "text", class: "bl-tagend", list: "blTagList", value: CUSTOM[which + "t"][k], placeholder: ph, autocomplete: "off",
+        "aria-label": `${label}: tag at the ${k ? "far" : "near"} end`, onchange: apply, onkeydown: e => { if (e.key === "Enter") apply(); } });
+      const box = h("span", { class: "bl-tagpair", id: which === "x" ? "blTagsX" : "blTagsY", hidden: CUSTOM[which] !== "tags" }, inp(0, which === "x" ? "left" : "bottom"), "↔", inp(1, which === "x" ? "right" : "top"));
+      return box;
+    };
+    const tagList = h("datalist", { id: "blTagList" }, [...BX.tagCount].filter(([t]) => !BX.common.has(t)).sort((a, b) => b[1] - a[1]).slice(0, 300).map(([t, n]) => h("option", { value: t }, `${n} songs`)));
     const selIds = () => MAP.sel.map(i => BX.S[i].id);
     return h("section", { class: "bl-map", "aria-label": "Map of your library" },
       h("div", { class: "bl-bar" },
         h("div", { class: "seg", id: "blAxes", role: "group", "aria-label": "Layout" }, axes.map(([k, t, tt]) =>
           h("button", { type: "button", "data-axes": k, "aria-pressed": String(MAP.axes === k), title: tt, onclick: () => setMapAxes(k) }, t))),
         h("span", { class: "row", id: "blCustom", hidden: MAP.axes !== "custom", style: "gap:6px" },
-          h("span", { class: "note" }, "Across"), pickAxis("x", "What goes across"), h("span", { class: "note" }, "Up"), pickAxis("y", "What goes up")),
+          h("span", { class: "note" }, "Across"), pickAxis("x", "What goes across"), tagBoxes("x", "Across"),
+          h("span", { class: "note" }, "Up"), pickAxis("y", "What goes up"), tagBoxes("y", "Up"), tagList),
         h("label", { class: "bl-vibebox" }, icon("search"), h("input", { type: "search", id: "blVibe", class: "bl-vibe", autocomplete: "off",
           placeholder: "Light up a vibe: a tag or a mood (indie folk, rainy, gym…)", "aria-label": "Light up songs by tag or mood", oninput: onVibe }),
           h("span", { class: "chip mute", id: "blVibeN", hidden: true }))),
@@ -3296,10 +3626,12 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
         onclick: () => startDownload({ kind: "playlists", urls: L.playlists.map(p => p.url) }) }, icon("get"), "Update All") : null));
     if (!L.playlists.length) {
       frag.append(h("div", { class: "empty" }, "No playlists yet. Add a YouTube or YouTube Music playlist and Update gets its new songs whenever you like."));
+      frag.append(h("h2", { class: "section-title" }, "Playlist Files"), playlistFilesSection());
       return frag;
     }
     frag.append(h("div", { class: "plist", id: "plist" }, L.playlists.map(plCard)));
     frag.append(h("p", { class: "note", style: "margin-top:16px" }, "Songs YouTube no longer plays are swapped for another upload of the same song when one exists (same artist, same version, within 10 seconds)."));
+    frag.append(h("h2", { class: "section-title" }, "Playlist Files"), h("p", { class: "note", style: "margin:-6px 0 12px" }, "Every playlist in your music folder's Playlists, yours and the synced ones. Click one to see its songs."), playlistFilesSection());
     if (!plChecking && L.playlists.some(p => !plChecks.has(p.url))) checkPlaylists();
     return frag;
   }
@@ -3313,8 +3645,9 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     const thumbs = ready ? c.thumbs : [];
     const mos = thumbs.length >= 4 ? h("div", { class: "pmos" }, thumbs.slice(0, 4).map(t => h("img", { src: t, alt: "", loading: "lazy" })))
       : thumbs.length ? h("div", { class: "pmos one" }, h("img", { src: thumbs[0], alt: "" })) : h("div", { class: "pmos" }, placeholder(p.name, "art-ph"));
+    const file = fileFor(p.name, ready ? c.title : "");
     return h("div", { class: "pcard", "data-url": p.url }, mos,
-      h("div", {}, h("b", {}, p.name), h("p", { class: "note", title: ready ? c.title : "" }, desc),
+      h("div", {}, file ? h("a", { class: "pcard-name", href: plFileHref(file.name), title: "See its songs" }, h("b", {}, p.name)) : h("b", {}, p.name), h("p", { class: "note", title: ready ? c.title : "" }, desc),
         h("div", { class: "row" }, status,
           h("button", { class: "btn ghost small", type: "button", onclick: () => startDownload({ kind: "playlists", urls: [p.url] }) }, "Update"),
           h("button", { class: "btn ghost small", type: "button", onclick: () => removePlaylistSheet(p) }, "Remove"))));
@@ -3335,7 +3668,10 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     apiReady.then(next);
   }
   function drawNavPlaylists() {
-    $("navPlaylists").replaceChildren(...L.playlists.map(p => h("a", { href: "#playlists" }, icon("list"), p.name)));
+    // a synced playlist opens its file when Update has written one (its YouTube title or your label)
+    $("navPlaylists").replaceChildren(...L.playlists.map(p => { const f = fileFor(p.name, plChecks.get(p.url)?.title);
+      return h("a", { href: f ? plFileHref(f.name) : "#playlists" }, icon("list"), p.name); }));
+    if (plFiles === null && IN_APP) { plFiles = []; loadPlFiles(); }
   }
   function redrawCard(p) {
     const old = [...document.querySelectorAll("#plist .pcard")].find(x => x.dataset.url === p.url);
@@ -3366,6 +3702,57 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
         h("button", { class: "btn primary", type: "button", onclick: () => window.pywebview.api.remove_playlist(p.url)
           .then(list => { close(); plChecks.delete(p.url); playlistsChanged(list); toast(`Removed ${p.name}`); }, e => toast(`Couldn't remove it (${errText(e)})`)) }, "Remove"),
         h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
+  }
+
+
+  // ---------- one playlist file, song by song (any .m3u8 in Playlists, synced ones too) ----------
+  let plFiles = null;   // [{name, songs, synced}] from Python, for links to the files
+  let pendingOpen = null;   // a playlist file the builder opens once it's ready
+  const plFileHref = name => "#playlist-" + encodeURIComponent(name);
+  function loadPlFiles() {
+    if (!IN_APP) { plFiles = []; return Promise.resolve(plFiles); }
+    return apiReady.then(() => window.pywebview.api.playlist_files()).then(list => { plFiles = list; drawNavPlaylists(); return list; }, () => (plFiles = plFiles || []));
+  }
+  const fileFor = (...names) => (plFiles || []).find(f => names.some(n => n && norm(f.name) === norm(n)));
+  function editInBuilder(name) {
+    if (!IN_APP) { toast(`Would open “${name}” in the Playlist Builder`); go("builder"); return; }   // the mockup has no playlist files
+    pendingOpen = name; go("builder");
+  }
+  function viewPlaylistFile(name) {
+    const sample = !IN_APP;   // the mockup: some library songs stand in
+    const ask = sample ? Promise.resolve({ name, ids: L.songs.slice(0, 25).map(s => s.id), missing: 0, synced: false })
+      : apiReady.then(() => window.pywebview.api.open_playlist_file(name));
+    return later(ask, playlistFilePage, "Reading the playlist…");
+  }
+  function playlistFilePage(r) {
+    const at = new Map(L.songs.map((s, i) => [s.id, i])), songs = r.ids.map(id => L.songs[at.get(id)]).filter(Boolean);
+    const total = songs.reduce((t, s) => t + (s.len || 0), 0);
+    const sub = [plural(songs.length, "song"), songs.length ? `${total >= 3600 ? `${Math.floor(total / 3600)} h ` : ""}${Math.round(total % 3600 / 60)} min` : "",
+      r.missing ? `${r.missing} not in your library` : "", r.synced ? "kept in sync with YouTube by Update" : ""].filter(Boolean).join(" · ");
+    return h("div", { class: "plfile" },
+      head(r.name, sub,
+        h("button", { class: "btn primary", type: "button", id: "plPlay", disabled: !songs.length, onclick: () => playSongs(songs.map(s => s.id)) }, icon("play"), "Play"),
+        h("button", { class: "btn", type: "button", id: "plEdit", title: r.synced ? "Update rewrites this file from YouTube, so the builder works on your own copy" : "Open it in the Playlist Builder to change it",
+          onclick: () => editInBuilder(r.name) }, icon("list"), r.synced ? "Open a Copy in the Builder" : "Edit in Playlist Builder"),
+        h("a", { class: "btn ghost", href: "#playlists" }, "All Playlists")),
+      songs.length ? h("table", { class: "tbl", id: "plSongs" },
+        h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "Artist"), h("th", {}, "Album"), h("th", { class: "time" }, "Time"))),
+        h("tbody", {}, songs.map((s, i) => { const a = artistOf(s.a);
+          return h("tr", { class: "r", ondblclick: playOnDouble(s) },
+            h("td", { class: "num" }, h("span", { class: "n" }, i + 1), playBtn(s)), h("td", {}, s.t),
+            h("td", {}, a ? h("a", { class: "dim", href: "#artist-" + a.id }, s.a) : s.a),
+            h("td", {}, L.albums[s.alb] ? h("a", { class: "dim", href: "#album-" + s.alb }, s.al) : s.al), h("td", { class: "time" }, mins(s.len))); })))
+        : h("div", { class: "empty" }, r.missing ? "None of this playlist's songs are in your library any more." : "This playlist is empty."));
+  }
+  function playlistFilesSection() {   // My Playlists page: every playlist file, yours and synced
+    const box = h("div", { class: "plist", id: "plFiles" }, h("p", { class: "note" }, "Reading your playlist files…"));
+    loadPlFiles().then(list => {
+      if (!box.isConnected) return;
+      if (!list.length) { box.replaceChildren(h("p", { class: "note" }, "No playlist files yet. Save one from the Playlist Builder, or turn on Playlist files in Preferences so Update writes them.")); return; }
+      box.replaceChildren(...list.map(f => h("a", { class: "pcard plf", href: plFileHref(f.name) }, h("div", { class: "pmos" }, placeholder(f.name, "art-ph")),
+        h("div", {}, h("b", {}, f.name), h("p", { class: "note" }, sep(plural(f.songs, "song"), f.synced ? "synced from YouTube" : "yours"))))));
+    });
+    return box;
   }
 
   // ---------- my playlists ----------
@@ -3438,6 +3825,12 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     load();
     return h("div", { class: "group" }, h("h3", {}, "Updates"), card);
   }
+  function soundStatus() {   // "640 of 670 measured", once the map is read
+    const out = h("span", { class: "note", id: "soundStatus" }, "…");
+    builderData().then(() => { out.textContent = BX.total ? (BX.measured >= BX.total ? `All ${BX.total.toLocaleString()} measured` : `${BX.measured.toLocaleString()} of ${BX.total.toLocaleString()} measured`) : "No songs yet"; },
+      () => { out.textContent = "Not available"; });
+    return out;
+  }
   function prefsPage(r) {
     const s = { ...r.settings };
     const save = changes => window.pywebview.api.save_settings(changes)
@@ -3472,7 +3865,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
       h("div", { class: "prefs" },
         h("div", { class: "group" }, h("h3", {}, "Downloads"), h("div", { class: "card" },
           pref("Format", "AAC (.m4a) keeps YouTube's audio as it is. MP3 (about 190 kbps) plays on everything, car stereos included.", seg("format", { aac: "AAC", mp3: "MP3" })),
-          pref("Pause between songs", "Waiting after each song keeps YouTube from blocking you. No wait can get you blocked after 50 or so songs.",
+          pref("Pause between songs", "A wait after each song avoids blocking. With no wait, YouTube can start refusing downloads after 50 or so songs.",
             h("div", { class: "range" }, h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs",
               oninput: e => { pauseOut.textContent = pauseText(+e.target.value); }, onchange: e => save({ pause: +e.target.value }).catch(() => {}) }), pauseOut)))),
         h("div", { class: "group" }, h("h3", {}, "Library"), h("div", { class: "card" },
@@ -3484,7 +3877,11 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
           pref("Square cover art", "Crops YouTube's widescreen thumbnails to square.", sw("square_art", "sqArt", syncSmall)),
           pref("Small cover art", "300 px instead of 500, for players that struggle with big images.", small),
           pref("Even out loudness", "ReplayGain tags (and iTunes Sound Check), so songs play at the same volume. Tagging gets a bit slower.", sw("replaygain", "rg")),
-          pref("Playlist files", "Writes an .m3u8 for each of My Playlists when you update them.", sw("playlist_files", "plf")))),
+          pref("Playlist files", "Writes an .m3u8 for each of My Playlists when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf")),
+          pref("Import a folder", "Brings in music you already have: copies it into your library and tags it like a download. Songs you have are skipped, unless the folder's copy is better quality.",
+            h("button", { class: "btn", type: "button", id: "prefImport", onclick: () => importFolder() }, icon("folder"), "Import a Folder…")),
+          pref("Deleting songs", "Delete (on a song's row or an album page) sends the files to the Recycle Bin, so you can put them back from there.", h("span", {})),
+          pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after downloads, up to 1,000 songs a run.", soundStatus()))),
         h("div", { class: "group" }, h("h3", {}, "Genres"), h("div", { class: "card" },
           pref("Genre settings", "Which genres to use, where tags come from and how sub-genres group are set in the Genres tab, which shows how many songs a change moves.",
             h("button", { class: "btn", type: "button", onclick: () => go("genres") }, icon("chart"), "Open Genres")),
@@ -3520,7 +3917,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
       h("div", { class: "prefs" },
         h("div", { class: "group" }, h("h3", {}, "Downloads"), h("div", { class: "card" },
           pref("Format", "AAC (.m4a) sounds better at the same size. MP3 plays everywhere.", seg("format", { aac: "AAC", mp3: "MP3" })),
-          pref("Pause between songs", "Spacing downloads out keeps YouTube from blocking you.", h("div", { class: "range" },
+          pref("Pause between songs", "A wait after each song avoids blocking.", h("div", { class: "range" },
             h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs", oninput: e => { s.pause = +e.target.value; pauseOut.textContent = s.pause + " s"; }, onchange: saved }), pauseOut)))),
         h("div", { class: "group" }, h("h3", {}, "Library"), h("div", { class: "card" },
           pref("Music folder", "Where finished songs go.", h("div", { class: "row" }, h("code", {}, L.folder), h("button", { class: "btn", type: "button", onclick: () => toast("Would open a folder picker") }, "Change…"))),

@@ -66,7 +66,7 @@ try {
   check("the bundled Inter font loads (no Google Fonts in the app)", await waitFor(`document.fonts.ready.then(() =>
     [...document.fonts].some(f => f.family.includes('InterApp') && f.status === 'loaded') && !document.querySelector('link[href*="fonts.googleapis"]'))`, 10000));
   await js(`location.hash = 'albums'`);
-  check("Albums shows the library's albums", await waitFor(`document.querySelectorAll('#view .tile').length > 50`), (await js(`document.querySelectorAll('#view .tile').length`)) + " tiles");
+  check("Albums shows the library's albums (colour wall)", await waitFor(`document.querySelectorAll('#view .al-wtile').length > 50`, 20000), (await js(`document.querySelectorAll('#view .al-wtile').length`)) + " covers");
   check("album covers come through", await js(`[...document.querySelectorAll('#view img')].filter(i => i.src.startsWith('data:image/jpeg')).length > 50`));
 
   await js(`location.hash = 'genres'`);

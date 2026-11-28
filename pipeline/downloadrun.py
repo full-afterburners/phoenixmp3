@@ -8,9 +8,11 @@
 #    picked album and recording into the files before beets sees them.
 # After downloading, the same steps as the classic window run, in the same order:
 # squareart, cleantitles, (presettags), prunelib, beets import, fixartists, fillalbums,
-# fillgenres, then beets write when ReplayGain is on. The classic window's helpers
+# dedupe, fillgenres, then beets write when ReplayGain is on. The classic window's helpers
 # (settings, run-config, download archive, unavailable songs, newdownloads cleanup)
 # come from core.py.
+# A song that failed but will be tried again (an age-restricted album track, or an unavailable song
+# of a pasted playlist, both looked for elsewhere) shows as "retry" until that settles.
 # KEEP IN STEP with get-music.ps1 (the command line version) when steps change.
 import collections
 import datetime
@@ -38,8 +40,8 @@ MAX_QUEUE = 20           # downloads waiting behind the running one
 FINISHED_KEEP = 10       # finished downloads listed in Activity
 VIDEO_ID = re.compile(r"^[0-9A-Za-z_-]{11}$")
 ID_IN_NAME = re.compile(r"\[([0-9A-Za-z_-]{11})\]")
-AGE_NOTE = "YouTube wants a sign-in to confirm your age, and no other upload matched"
-REUPLOAD_NOTE = "Someone else's upload: YouTube's own needs a sign-in to confirm your age"
+AGE_NOTE, REUPLOAD_NOTE = core.AGE_NOTE, core.REUPLOAD_NOTE
+AGE_FAIL = "age-restricted: YouTube wants a sign-in to confirm your age"
 # How much of the bar each step fills
 STEPS = [("find", "Find", 0.12), ("download", "Download", 0.5), ("clean", "Clean up", 0.06),
          ("tag", "Tag", 0.14), ("albums", "Albums", 0.08), ("genres", "Genres", 0.1), ("sound", "Sound", 0.04), ("lists", "Playlist files", 0.02)]
@@ -389,7 +391,7 @@ class DownloadRun:
         and download what's found. Returns the album's [(track index, video id)] with the new videos in place."""
         with self._lock:
             gated = {x["i"]: x["video"] for x in self._state["songs"]
-                     if x["state"] == "agegated" and x.get("i") is not None and x.get("video")}
+                     if x["state"] == "retry" and AGE_FAIL in x["note"] and x.get("i") is not None and x.get("video")}
         if not gated:
             return get
         used = {v for i, v in get if i not in gated}
@@ -398,7 +400,7 @@ class DownloadRun:
             return get
         for i, v in more:
             self._song(lambda x, i=i: x["i"] == i, video=v)
-        again = self._download([f"https://music.youtube.com/watch?v={v}" for _, v in more], s)
+        again = self._download([f"https://music.youtube.com/watch?v={v}" for _, v in more], s)   # no second retry
         yt["songs"] += again["songs"]
         yt["dead"] += again["dead"]
         yt["blocked"] = yt["blocked"] or again["blocked"]
@@ -419,9 +421,21 @@ class DownloadRun:
             out.append((i, v))
         return out
 
-    def _download(self, targets: list[str], s: dict, known_only: bool = False) -> dict:
+    def _settle_retries(self) -> None:
+        """Songs still waiting to be retried when the run moves on without trying them (Stop, YouTube
+        blocking the run, the search stopping early) get their final state; they weren't searched."""
+        with self._lock:
+            for x in self._state["songs"]:
+                if x["state"] == "retry":
+                    age = AGE_FAIL in x["note"]
+                    x["state"] = "agegated" if age else "failed"
+                    x["note"] = AGE_FAIL if age else "not available on YouTube (no other upload was looked for this time)"
+
+    def _download(self, targets: list[str], s: dict, known_only: bool = False, retry: bool = False) -> dict:
         """yt-dlp on the targets, with the classic window's options. Returns {"songs", "blocked", "dead"}.
-        known_only: a playlist lists every song it has had; only new ones (already in the list) get a row."""
+        known_only: a playlist lists every song it has had; only new ones (already in the list) get a row.
+        retry: songs YouTube won't serve (unavailable or age-restricted) are looked for elsewhere afterwards,
+        so they show as "retry" instead of failed until that's done."""
         if s["format"] == "mp3":
             fmt_args = ["-f", "bestaudio", "-x", "--audio-format", "mp3", "--audio-quality", "2"]
         else:
@@ -475,7 +489,7 @@ class DownloadRun:
                 self._set(now=f"Downloading {st['n'] or st['songs']} of {st['total']}: {st['title']}")
                 return f"  {st['title']}"
             if m := SLEEP_RE.search(line):
-                self._set(now=f"Waiting {round(float(m.group(1)))} s before the next song (so YouTube doesn't block you)")
+                self._set(now=f"Waiting {round(float(m.group(1)))} s before the next song (avoids blocking)")
                 return None
             if m := PCT_RE.search(line):
                 if st["title"]:
@@ -489,18 +503,22 @@ class DownloadRun:
                         st["blocked"], self._cut = True, True
                     why = "YouTube refused the download"
                 elif any(w in reason.lower() for w in core.AGE_WORDS):
-                    why = "age-restricted: YouTube wants a sign-in to confirm your age"
+                    why = AGE_FAIL
                 elif "unavailable" in reason.lower() or "not available" in reason.lower():
                     why = "not available on YouTube"
                 else:
                     why = reason
                 state = "agegated" if why.startswith("age-restricted") else "failed"
+                # album tracks: only age-restricted ones are looked for again (_retry_age_gated); a pasted
+                # playlist's unavailable songs too (Update's swap)
+                if retry and (state == "agegated" or (why == "not available on YouTube" and not self._state.get("release_id"))):
+                    state, why = "retry", f"{why}; looking for another upload next"
                 # A line naming no video is about the song in progress: never flip one that already finished
                 unfinished = ("queued", "found", "downloading")
                 if not self._song(lambda x: x["video"] == vid and (m.group(1) or x["state"] in unfinished), state=state, note=why) \
                         and m.group(1) and not known_only:
                     self._add_song(title=vid, artist="", video=vid, state=state, note=why)
-                return f"  Failed: {why}"
+                return f"  Will retry: {why}" if state == "retry" else f"  Failed: {why}"
             return None
 
         try:
@@ -516,6 +534,22 @@ class DownloadRun:
         finish_current()
         self._step("download", "done", st["total"])
         return {"songs": st["songs"], "blocked": st["blocked"], "dead": core.record_unavailable(ytlog)}
+
+    def _swap_pasted(self, s: dict, plists: list[dict], listed: dict, yt: dict) -> None:
+        """A pasted playlist's songs YouTube won't serve: Update My Playlists' search for another
+        upload (playlistrun.swap, the same code), then download what it found."""
+        with self._lock:   # failed rows only know the video id; the playlist knows the song
+            for x in self._state["songs"]:
+                info = listed.get(x["video"]) or {}
+                if x["title"] == x["video"] and info.get("title"):
+                    x["title"], x["artist"] = info["title"], info.get("artist") or ""
+        more = playlistrun.swap(self, plists, listed)
+        if not more:
+            return
+        again = self._download([f"https://music.youtube.com/watch?v={v}" for v in more], s, known_only=True)
+        yt["songs"] += again["songs"]
+        yt["dead"] += again["dead"]
+        yt["blocked"] = yt["blocked"] or again["blocked"]
 
     def _tag(self, s: dict, run_cfg: str, preset: dict | None) -> dict:
         """Everything after downloading, in the classic window's order."""
@@ -571,6 +605,17 @@ class DownloadRun:
             return counting_albums(line)
 
         self._stream([core.PY, str(PIPELINE / "fillalbums.py"), run_cfg], on_albums)
+        dupes_gone = []   # songs that turned out to be in the library twice: one copy stays (dedupe.py)
+
+        def on_dupes(line: str):
+            if line.strip().startswith("dupe:") and "kept the second" in line:
+                dupes_gone.append(line)
+            return core.only_problems(line)
+
+        self._stream([core.PY, str(PIPELINE / "dedupe.py"), run_cfg], on_dupes)
+        if dupes_gone:
+            self._log(f"  {core.plural(len(dupes_gone), 'song')} turned out to be in your library already: the extra "
+                      f"cop{'y' if len(dupes_gone) == 1 else 'ies'} went to the Recycle Bin")
         self._step("albums", "done")
 
         n_new = max(n_files - len(dupes), 0)
@@ -599,9 +644,9 @@ class DownloadRun:
                 core.runlog(f"\n{datetime.datetime.now():%Y-%m-%d %H:%M}  Next in the queue: {job['label']}")
             else:
                 core.start_runlog(f"New window: {job['label']}")
-            preset, plists, targets = None, None, list(job.get("urls") or [])
-            if job["kind"] == "links" and s["playlist_files"]:
-                plists = playlistrun.pasted_playlists(self, targets)   # a pasted playlist gets its .m3u8 too
+            preset, plists, targets, listed = None, None, list(job.get("urls") or []), {}
+            if job["kind"] == "links":   # a pasted playlist gets its .m3u8 too, and other uploads of songs YouTube won't serve
+                plists, listed = playlistrun.pasted_playlists(self, targets)
             if job["kind"] == "playlists":
                 plan = playlistrun.check(self, job)
                 plists, targets = plan["plists"], plan["targets"]
@@ -631,9 +676,13 @@ class DownloadRun:
                     self._song(lambda x, i=i: x["i"] == i, video=v)
             yt = {"songs": 0, "blocked": False, "dead": 0}
             if targets:
-                yt = self._download(targets, s, known_only=job["kind"] == "playlists")
+                yt = self._download(targets, s, known_only=job["kind"] == "playlists",
+                                    retry=job["kind"] == "album" or (job["kind"] == "links" and bool(plists)))
                 if job["kind"] == "album" and not yt["blocked"]:
                     get = self._retry_age_gated(job, s, get, yt)
+                if job["kind"] == "links" and plists and not yt["blocked"]:   # Update My Playlists swaps before downloading (check)
+                    self._swap_pasted(s, plists, listed, yt)
+                self._settle_retries()
                 if yt["blocked"]:
                     self._log("  YouTube is refusing downloads right now, so downloading stopped. "
                               "The songs that did download still get tagged.")
@@ -680,6 +729,7 @@ class DownloadRun:
             self._problem(f"{type(e).__name__}: {e}")
             self._set(summary="The download stopped with a problem.")
         finally:
+            self._settle_retries()
             self._end(result)
 
 
@@ -720,6 +770,8 @@ def _summary(yt: dict, tagged: dict | None, songs: list[dict]) -> str:
         parts.append(f"{count['archived']} downloaded before")
     if yt["dead"]:
         parts.append(f"{yt['dead']} unavailable")
+    if count["replaced"]:
+        parts.append(f"{count['replaced']} replaced by another upload")
     if count["agegated"]:
         parts.append(f"{count['agegated']} age-restricted")
     reuploads = sum(1 for x in songs if x.get("note") == REUPLOAD_NOTE and x["state"] in ("done", "downloaded"))

@@ -9,6 +9,8 @@
 #  3. the playlists themselves are downloaded (yt-dlp skips what it has) plus the
 #     other uploads found.
 #  4. after tagging, .m3u8 files are written when Preferences say so.
+# A pasted playlist link (a "links" download) gets step 2 too, after its download, for the
+# songs YouTube wouldn't serve: their rows wait as "retry" until the search settles them.
 import json
 
 import core
@@ -61,6 +63,12 @@ def _swap(run, plists: list[dict], songs: dict) -> list[str]:
     get = [rep[i] for i in ids if rep.get(i) and rep[i] not in have and rep[i] not in dead]
     for v in get:
         run._add_song(title=v, artist="", video=v, state="found", note="another copy of an unavailable song")
+    for i in ids:   # a pasted playlist's failed rows for songs searched on an earlier run
+        if i in rep:
+            run._song(lambda x, i=i: x["video"] == i and x["state"] == "retry",
+                      **({"state": "replaced", "note": "another upload was found before"} if rep[i]
+                         else {"state": "agegated", "note": core.AGE_NOTE} if i in age
+                         else {"state": "failed", "note": "not available on YouTube; no other upload matched before"}))
     if not look:
         return get
     names = {x["id"]: x["title"] for x in look}
@@ -75,28 +83,39 @@ def _swap(run, plists: list[dict], songs: dict) -> list[str]:
         done[0] += 1
         run._set(now=f"Looking for another copy {done[0]} of {len(look)}")
         old = parts[1]
+        waiting = lambda x: x["video"] == old and x["state"] == "retry"   # noqa: E731 - a pasted playlist's failed row
         if parts[0] == "error":   # not written to replaced.txt, so it's searched again next run
             why = line.split(" ", 2)[2] if len(parts) > 2 else "unknown error"
+            run._song(waiting, state="failed", note=f"couldn't look for another upload ({why}); tried again next time")
             return f"  Couldn't search for {names[old]} ({why}), will try again next time"
         with core.REPLACED.open("a", encoding="utf-8") as f:
             if parts[0] == "found" and len(parts) == 4:
                 f.write(f"{old} {parts[2]}  # {parts[3]}\n")
                 get.append(parts[2])
-                run._add_song(title=parts[3], artist="", video=parts[2], state="found",
-                              note=f"another copy of {names[old]}")
+                pasted = run._song(waiting, state="replaced", note=f"another upload found: {parts[3]}")
+                run._add_song(title=parts[3], artist="", video=parts[2], state="found",   # (Update's rows keep their old note)
+                              note=core.REUPLOAD_NOTE if pasted and old in age else f"another copy of {names[old]}")
                 return f"  Found another copy: {parts[3]}"
             f.write(f"{old} -  # no other copy found: {names[old]}\n")
+        run._song(waiting, **({"state": "agegated", "note": core.AGE_NOTE} if old in age
+                              else {"state": "failed", "note": "not available on YouTube, and no other upload matched"}))
         return f"  No other copy found: {names[old]}"
 
     run._stream([core.PY, str(core.PIPELINE / "findcopy.py"), str(FINDCOPY_FILE)], on_line)
     return get
 
 
-def pasted_playlists(run, urls: list[str]) -> list[dict]:
-    """[{"title", "ids"}] for the YouTube playlists among pasted links, so a pasted playlist
-    gets its .m3u8 like a saved one. A playlist that can't be read is reported and skipped:
+def swap(run, plists: list[dict], songs: dict) -> list[str]:
+    """Step 2 for pasted playlists, after their download: video ids of other uploads to download."""
+    return _swap(run, plists, songs)
+
+
+def pasted_playlists(run, urls: list[str]) -> tuple[list[dict], dict]:
+    """([{"title", "ids"}], {id: {"title", "artist", "duration"}}) for the YouTube playlists among
+    pasted links, so a pasted playlist gets its .m3u8 like a saved one, and its songs YouTube
+    won't serve get looked for elsewhere. A playlist that can't be read is reported and skipped:
     its songs still download."""
-    plists = []
+    plists, songs = [], {}
     for url in urls:
         if "list=" not in url:
             continue
@@ -105,10 +124,12 @@ def pasted_playlists(run, urls: list[str]) -> list[dict]:
         except Exception as e:   # noqa: BLE001 - only the playlist file is lost, not the download
             run._log(f"  couldn't read the playlist's track list, so no playlist file for it: {e}")
             continue
-        ids = [e["id"] for e in data.get("entries") or [] if e and e.get("id")]
-        if ids:
-            plists.append({"title": data.get("title") or "Playlist", "ids": ids})
-    return plists
+        entries = [e for e in data.get("entries") or [] if e and e.get("id")]
+        songs.update({e["id"]: {"title": e.get("title"), "artist": e.get("channel") or e.get("uploader"),
+                                "duration": e.get("duration")} for e in entries})
+        if entries:
+            plists.append({"title": data.get("title") or "Playlist", "ids": [e["id"] for e in entries]})
+    return plists, songs
 
 
 def write_files(run, s: dict, plists: list[dict]) -> None:

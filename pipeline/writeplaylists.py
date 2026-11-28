@@ -5,8 +5,11 @@
 # playlists.json comes from the app: [{"title": ..., "ids": [video ids]}].
 # Songs are matched to files by the YouTube link yt-dlp stores in their tags.
 # Paths are relative so the playlists still work after copying to a player.
-# relink() is used by fillalbums.py: when a song file is moved or renamed, every
-# .m3u8 line pointing at it is updated.
+# relink() is used by fillalbums.py and dedupe.py: when a song file is moved or renamed (or a
+# duplicate copy is dropped for the one kept), every .m3u8 line pointing at it is updated.
+# A song is written once per playlist, even when the YouTube playlist has two uploads of it;
+# unique_lines() tidies files written before that. A song dedupe.py kept also answers to the
+# YouTube ids of the copies it replaced (flexible attribute also_youtube).
 import json
 import os
 import re
@@ -69,6 +72,33 @@ def relink(moves: dict, out_root: Path) -> int:
     return changed
 
 
+def unique_lines(out_root: Path) -> int:
+    """Take repeats of a song out of every .m3u8 in <out_root>/Playlists (its later line and that
+    line's #EXTINF). Returns how many lines went."""
+    pl_dir = out_root / "Playlists"
+    if not pl_dir.is_dir():
+        return 0
+    removed = 0
+    for m3u in pl_dir.glob("*.m3u8"):
+        lines = m3u.read_text(encoding="utf-8-sig").splitlines()
+        out, seen = [], set()
+        for ln in lines:
+            if ln and not ln.startswith("#"):
+                key = os.path.normcase(os.path.abspath(pl_dir / ln))
+                if key in seen:
+                    if out and out[-1].startswith("#EXTINF"):
+                        out.pop()
+                    removed += 1
+                    continue
+                seen.add(key)
+            out.append(ln)
+        if out != lines:
+            tmp = m3u.with_suffix(".m3u8.tmp")
+            tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+            os.replace(tmp, m3u)
+    return removed
+
+
 def drop(paths, out_root: Path) -> int:
     """Take songs deleted from the library out of every .m3u8 in <out_root>/Playlists (the line and
     its #EXTINF line). Returns how many songs were taken out."""
@@ -107,23 +137,29 @@ def main():
             vid = video_id(item, path)
             if vid:
                 by_id[vid] = (item, path)
+            for alias in (item.get("also_youtube") or "").split(","):   # uploads of copies dedupe.py dropped
+                if alias and alias not in by_id:
+                    by_id[alias] = (item, path)
 
     out_dir = Path(config["directory"].as_filename()) / "Playlists"
     out_dir.mkdir(parents=True, exist_ok=True)
     for pl in plists:
         lines = ["#EXTM3U"]
-        found = 0
+        found, written = 0, set()
         for vid in pl["ids"]:
             if vid not in by_id:
                 continue
             item, path = by_id[vid]
+            found += 1
+            if item.id in written:   # two uploads of one song in the YouTube playlist: listed once
+                continue
+            written.add(item.id)
             rel = Path(os.path.relpath(path, out_dir)).as_posix()
             lines += [f"#EXTINF:{round(item.length or 0)},{item.artist} - {item.title}", rel]
-            found += 1
         target = out_dir / f"{safe_name(pl['title'])}.m3u8"
         target.write_text("\n".join(lines) + "\n", encoding="utf-8")
         missing = len(pl["ids"]) - found
-        print(f"playlist: {target.name}, {found} song" + ("" if found == 1 else "s")
+        print(f"playlist: {target.name}, {len(written)} song" + ("" if len(written) == 1 else "s")
               + (f" ({missing} not downloaded)" if missing else ""), flush=True)
 
 

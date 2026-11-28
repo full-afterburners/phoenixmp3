@@ -7,7 +7,6 @@
 #  - areas: k-means on the fingerprints (k grows with the library), each named after the tags most
 #    typical of it compared with the whole library (an all-pop library gets "k-pop", not "pop")
 #  - "Sounds alike" map: t-SNE on at most LANDMARKS songs; every other song sits among its nearest
-#  - "Tag directions": the two directions the tags vary along most, each end named after its tags
 #  - similar songs: each song's NEIGHBOURS closest, searched in its own and the 2 nearest areas
 #  - sound: energy, brightness, pulse ranked 0-1 in this library, mood (major/minor leaning mixed
 #    with brightness and tempo), BPM. Songs not measured yet sit in the middle (0.5).
@@ -26,7 +25,7 @@ import appdata
 CACHE = appdata.CACHE / "playlistmap.json"
 DIMS, MAX_VOCAB, LANDMARKS, NEIGHBOURS, CHUNK = 32, 4000, 1000, 40, 2048
 TAG_WEIGHT = {"lastfm_track": 1.0, "lastfm_album": 0.8, "lastfm_artist": 0.5, "lastfm_track1": 0.9, "lastfm_artist1": 0.5}
-JUNK = {"vinyl", "albums", "testing", "test", "personal", "seen live", "favorites", "favourite", "favorite", "my music",
+JUNK = {"vinyl", "albums", "testing", "test", "personal", "seen live", "totec radio", "favorites", "favourite", "favorite", "my music",
         "under 2000 listeners", "spotify", "check out", "awesome", "love", "loved"}
 SOUND = ("sound_bpm", "sound_energy", "sound_bright", "sound_pulse", "sound_modality")
 _lock = threading.Lock()
@@ -138,27 +137,6 @@ def fingerprints(songs, snd, bpm):
     return X, vocab, E
 
 
-def tag_directions(X, vocab):
-    """The two directions the tags vary along most (randomized PCA), each end named after its strongest tags."""
-    if len(vocab) < 3:
-        return np.full((len(X), 2), 0.5), [["", ""], ["", ""]]
-    mu = X.mean(0)
-    Om = np.random.default_rng(2).normal(size=(X.shape[1], 10)).astype(np.float32)
-    Q, _ = np.linalg.qr(X @ Om - np.outer(np.ones(len(X)), mu @ Om))
-    B = Q.T @ X - np.outer(Q.T @ np.ones(len(X)), mu)
-    _, _, Vt = np.linalg.svd(B, full_matrices=False)
-    Y = X @ Vt[:2].T - mu @ Vt[:2].T
-    names = []
-    for c in range(2):
-        if np.abs(Vt[c].min()) > np.abs(Vt[c].max()):   # the stronger end is the "high" end
-            Vt[c] *= -1
-            Y[:, c] *= -1
-        o = np.argsort(Vt[c])
-        names.append([" · ".join(vocab[j] for j in o[:2]), " · ".join(vocab[j] for j in o[::-1][:2])])
-    lo, hi = np.percentile(Y, 1, 0), np.percentile(Y, 99, 0)
-    return np.clip((Y - lo) / np.where(hi - lo == 0, 1, hi - lo), 0, 1), names
-
-
 def kmeans(E, k, iters=25, seed=3):
     C = E[np.random.default_rng(seed).choice(len(E), k, replace=False)].copy()
     for _ in range(iters):
@@ -213,10 +191,9 @@ def build() -> dict:
     songs = _read()
     n = len(songs)
     if n < 8:   # too few songs for a map
-        return {"songs": [], "areas": [], "tagAxes": [["", ""], ["", ""]], "common": [], "measured": 0, "total": n}
+        return {"songs": [], "areas": [], "common": [], "measured": 0, "total": n}
     snd, bpm = sound_table(songs)
     X, vocab, E = fingerprints(songs, snd, bpm)
-    TD, td_names = tag_directions(X, vocab)
     k = int(min(40, max(6, round(math.sqrt(n / 3))), n // 2))
     lab, C = kmeans(E, k)
     overall = X.mean(0) + 1e-6
@@ -277,11 +254,11 @@ def build() -> dict:
         tags = sorted(((t, round(float(X[i, col[t]]), 3)) for t in s["bag"] if t in col and X[i, col[t]] > 0),
                       key=lambda p: -p[1])[:10]
         out.append({"id": s["id"], "x": round(float(Y[i, 0]), 4), "y": round(float(Y[i, 1]), 4),
-                    "px": round(float(TD[i, 0]), 4), "py": round(float(1 - TD[i, 1]), 4), "c": int(lab[i]),
+                    "c": int(lab[i]),
                     "nb": nbrs[i], "tags": tags, "bpm": round(float(bpm[i])),
                     "e": round(float(snd["e"][i]), 3), "b": round(float(snd["b"][i]), 3),
                     "d": round(float(snd["d"][i]), 3), "m": round(float(snd["m"][i]), 3), "ms": bool(s["snd"])})
-    return {"songs": out, "areas": areas, "tagAxes": td_names,
+    return {"songs": out, "areas": areas,
             "common": [t for t, k2 in df.items() if k2 > n * 0.6],   # tags most songs have: useless for searching
             "measured": sum(1 for s in songs if s["snd"]), "total": n}
 
