@@ -13,6 +13,9 @@
 #    (and not called "live") gets the studio recording instead, and its album
 #  - a song YouTube filed under a compilation or someone else's album (festival
 #    and hits collections) moves to the artist's own studio album
+#  - songs of one album get one album name: "Overexposed (Deluxe)" and "Overexposed (Deluxe
+#    Version)" or "Quest For Fire" and "Quest for Fire" become one (edition labels, feat. notes and
+#    capitals only; Live, Remix and other versions stay separate albums)
 #  - playlist files follow any song file that gets moved or renamed
 # Each song is only looked up once (older songs get the studio check once too,
 # without rewriting files that need no change).
@@ -311,6 +314,42 @@ def searched_album_year(api, artist, album):
     return min(years) if years else 0
 
 
+# Album names that only differ by an edition label, a "feat." note or capitals are one album
+# ("Overexposed (Deluxe)" and "Overexposed (Deluxe Version)"; "Quest For Fire" and "Quest for Fire").
+# Brackets that mean a different recording (Live, Remix, Acoustic...) are never merged.
+EDITION = re.compile(r"\s*[\(\[](?:[^\)\]]*\b(?:deluxe|edition|version|bonus|remaster(?:ed)?|expanded|anniversary|special|"
+                     r"explicit|clean|reissue|collector'?s|international)\b[^\)\]]*|feat\.?[^\)\]]*|ft\.?[^\)\]]*|with [^\)\]]*)[\)\]]", re.I)
+
+
+def album_key(artist, album):
+    return (plain(artist), re.sub(r"[^0-9a-z]+", "", EDITION.sub("", album or "").lower()))
+
+
+def tidy_album_names(lib):
+    """Give every song of one album the same album name. Prefers a name without an edition label
+    (the most common one when several are plain), else the most common name with the label taken
+    off. Returns {item: (old name, new name)} for the songs whose name changed."""
+    groups = {}
+    for item in lib.items():
+        if item.album:
+            groups.setdefault(album_key(item.albumartist or item.artist, item.album), []).append(item)
+    changed = {}
+    for items in groups.values():
+        names = {}
+        for it in items:
+            names[it.album] = names.get(it.album, 0) + 1
+        if len(names) < 2:
+            continue
+        plain_names = [n for n in names if not EDITION.search(n)]
+        pick = max(plain_names or names, key=lambda n: (names[n], not n.isupper(), -len(n)))   # ties: not ALL CAPS, shorter
+        if not plain_names:
+            pick = EDITION.sub("", pick).strip() or pick
+        for it in items:
+            if it.album != pick:
+                changed[it] = (it.album, pick)
+    return changed
+
+
 def main():
     config.read()
     if len(sys.argv) > 1:
@@ -391,6 +430,21 @@ def main():
             notes.append("cover from the album")
         item.store()
         print(f"  album: {name}: {', '.join(notes) or 'nothing to change'}", flush=True)
+    for item, (old, new) in tidy_album_names(lib).items():   # one album, one name
+        name = f"{item.artist} - {item.title}"
+        item.album = new
+        if not item.try_write():
+            print(f"  album: couldn't write tags, will try again next time - {name}", flush=True)
+            continue
+        old_path = os.fsdecode(item.path)
+        try:
+            item.move()
+        except Exception as e:
+            print(f"  album: couldn't move file ({e}) - {name}", flush=True)
+        if os.fsdecode(item.path) != old_path:
+            moves[old_path] = os.fsdecode(item.path)
+        item.store()
+        print(f'  album: {name}: album "{old}" -> "{new}" (same album as its other songs)', flush=True)
     if moves:   # moved or renamed files: keep every playlist file pointing at them
         n = writeplaylists.relink(moves, Path(config["directory"].as_filename()))
         if n:
