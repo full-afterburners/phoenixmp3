@@ -62,7 +62,11 @@ try:
     import genrerules  # noqa: E402
     import installdir  # noqa: E402
     import musicinfo  # noqa: E402
+    import importfolder  # noqa: E402
+    import librarydelete  # noqa: E402
+    import localplaylists  # noqa: E402
     import myplaylists  # noqa: E402
+    import playlistmap  # noqa: E402
     import updates  # noqa: E402
 except Exception:
     # pythonw has no console: without this a broken install would just show nothing at all
@@ -102,6 +106,16 @@ class Api:
             if updates.installing():
                 raise ValueError("yt-dlp is being updated; download again in a minute")
             return _logged("starting a download", self._downloads.start, checked)
+
+    def delete_songs(self, song_ids: list) -> dict:
+        """Files to the Recycle Bin, songs out of the library and the playlist files. Not while a
+        download or a genre re-file changes the library."""
+        with self._busy:
+            if self._downloads.running():
+                raise ValueError("a download is running; delete when it's finished")
+            if self._refile.running():
+                raise ValueError("genres are being re-filed; delete when that's finished")
+            return _logged("deleting songs", librarydelete.delete, song_ids)
 
     def download_status(self) -> dict:
         return self._downloads.status()
@@ -198,6 +212,14 @@ class Api:
     def set_theme(self, theme: str) -> dict:
         return _logged("saving the theme", appsettings.set_theme, theme)
 
+    def scan_import_folder(self) -> dict | None:
+        """Pick a folder of music you already have and see what importing it would do (reads only;
+        nothing is copied until an import job starts). None if the picker was cancelled."""
+        picked = webview.windows[0].create_file_dialog(webview.FileDialog.FOLDER, directory=str(Path.home() / "Music"))
+        if not picked:
+            return None
+        return _logged("scanning a folder to import", importfolder.scan, picked[0])
+
     def choose_folder(self) -> dict | None:
         """Ask for the music folder with Windows' folder picker; None if cancelled."""
         self._not_downloading()
@@ -218,6 +240,22 @@ class Api:
     def check_playlist(self, url: str) -> dict:
         """New songs in one saved playlist (yt-dlp lists it; nothing downloads)."""
         return _logged("checking a playlist", myplaylists.check, url)
+
+    # ---------- the Playlist Builder ----------
+
+    def playlist_map(self) -> dict:
+        """The map of the library (areas, positions, similar songs, sound); built once per library change."""
+        return _logged("building the playlist map", playlistmap.load)
+
+    def playlist_files(self) -> list:
+        """Every .m3u8 in the music folder's Playlists, with whether My Playlists owns it."""
+        return _logged("listing playlist files", localplaylists.list_all)
+
+    def open_playlist_file(self, name: str) -> dict:
+        return _logged("opening a playlist file", localplaylists.read, name)
+
+    def save_playlist_file(self, name: str, song_ids: list, replace: bool = False) -> dict:
+        return _logged("saving a playlist file", localplaylists.save, name, song_ids, bool(replace))
 
     # ---------- the music folder and the files around the app ----------
 

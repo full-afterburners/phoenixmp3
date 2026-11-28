@@ -21,6 +21,7 @@ import threading
 from pathlib import Path
 
 import core
+import importfolder
 import musicinfo
 import myplaylists
 import playlistrun
@@ -41,7 +42,7 @@ AGE_NOTE = "YouTube wants a sign-in to confirm your age, and no other upload mat
 REUPLOAD_NOTE = "Someone else's upload: YouTube's own needs a sign-in to confirm your age"
 # How much of the bar each step fills
 STEPS = [("find", "Find", 0.12), ("download", "Download", 0.5), ("clean", "Clean up", 0.06),
-         ("tag", "Tag", 0.14), ("albums", "Albums", 0.08), ("genres", "Genres", 0.1), ("lists", "Playlist files", 0.02)]
+         ("tag", "Tag", 0.14), ("albums", "Albums", 0.08), ("genres", "Genres", 0.1), ("sound", "Sound", 0.04), ("lists", "Playlist files", 0.02)]
 
 # yt-dlp's output
 ITEM_RE = re.compile(r"\[download\] Downloading item (\d+) of (\d+)")
@@ -102,12 +103,18 @@ def parse_job(job) -> dict:
         urls = list(dict.fromkeys(urls))
         return {"kind": "playlists", "urls": urls, "names": {u: saved[u] for u in urls},
                 "label": saved[urls[0]] if len(urls) == 1 else f"My Playlists ({len(urls)})"}
+    if job.get("kind") == "import":
+        plan = importfolder.load(job.get("token"))   # the folder's songs, as the last scan found them
+        if not isinstance(job.get("better"), bool) or not isinstance(job.get("covers"), bool):
+            raise ValueError("bad import request")
+        return {"kind": "import", "token": plan["token"], "better": job["better"], "covers": job["covers"],
+                "label": f"Import · {Path(plan['folder']).name or plan['folder']}"}
     raise ValueError("unknown kind of download")
 
 
 def _job_key(job: dict) -> str:
     """What makes two checked jobs the same download, to refuse queueing one twice."""
-    return json.dumps({"kind": job["kind"], "urls": job.get("urls"), "picks": job.get("picks"),
+    return json.dumps({"kind": job["kind"], "urls": job.get("urls"), "picks": job.get("picks"), "token": job.get("token"),
                        "release": (job.get("release") or {}).get("id")}, sort_keys=True)
 
 
@@ -574,6 +581,12 @@ class DownloadRun:
             # beets doesn't always write the loudness values into files it couldn't match
             self._stream([core.PY, "-m", "beets", "-c", run_cfg, "write"])
         self._step("genres", "done")
+
+        # how each song sounds, for the Playlist Builder (library only; older songs catch up a batch a run)
+        self._step("sound", "active", 0, n_new)
+        self._set(now="Measuring how the songs sound")
+        self._stream([core.PY, str(PIPELINE / "soundfeatures.py"), run_cfg])
+        self._step("sound", "done")
         return {"files": n_files, "dupes": len(dupes), "asis": n_asis, "matched": n_matched,
                 "albums": sum(1 for ln in album_log if 'album "' in ln)}
 
@@ -593,13 +606,23 @@ class DownloadRun:
                 plan = playlistrun.check(self, job)
                 plists, targets = plan["plists"], plan["targets"]
                 if not targets and not core.raw_songs():   # like the classic window: nothing to download or tag
-                    for k in ("download", "clean", "tag", "albums", "genres"):
+                    for k in ("download", "clean", "tag", "albums", "genres", "sound"):
                         self._step(k, "skipped")
                     if s["playlist_files"] and plists:
                         playlistrun.write_files(self, s, plists)
                     result = "done"
                     self._set(summary="Up to date: no new songs")
                     return
+            imported = None
+            if job["kind"] == "import":   # music you already have: copied (or converted) in, then tagged like downloads
+                self._step("find", "active")
+                self._set(now="Copying songs from the folder")
+                imported = importfolder.stage(importfolder.load(job["token"]), job["better"], job["covers"], RAW, self._log)
+                self._step("find", "done", imported["copied"], imported["copied"])
+                self._log(f"  Copied {core.plural(imported['copied'], 'song')}" + (f", {imported['converted']} converted" if imported["converted"] else "")
+                          + (f", {imported['replaced']} replacing lower-quality copies" if imported["replaced"] else "")
+                          + (f"; {imported['failed']} couldn't be copied" if imported["failed"] else ""))
+                self._check()
             get = []
             if job["kind"] == "album":
                 get = self._one_track_per_video(self._find(job), job["tracks"])
@@ -627,6 +650,8 @@ class DownloadRun:
             # Always, like the classic window, even with nothing new: prunelib forgets deleted songs
             # and fillgenres backfills Last.fm tags for older songs on every run.
             tagged = self._tag(s, run_cfg, preset)
+            if imported:
+                importfolder.relink(imported["links"])   # playlist files follow songs replaced by better copies
             if plists and s["playlist_files"]:
                 playlistrun.write_files(self, s, plists)
             core.clean_raw()
@@ -635,7 +660,17 @@ class DownloadRun:
                     if x["state"] == "downloaded":
                         x["state"] = "done"
             result = "done"
-            self._set(summary=_summary(yt, tagged, self.status()["songs"]))
+            if imported:
+                parts = [f"{core.plural(imported['copied'], 'song')} imported"]
+                if imported["replaced"]:
+                    parts.append(f"{imported['replaced']} replaced by better copies")
+                if tagged and tagged["matched"]:
+                    parts.append(f"{tagged['matched']} matched on MusicBrainz")
+                if tagged and tagged["dupes"]:
+                    parts.append(f"{tagged['dupes']} already in library")
+                self._set(summary=", ".join(parts))
+            else:
+                self._set(summary=_summary(yt, tagged, self.status()["songs"]))
         except Stopped:
             result = "stopped"
             core.clean_raw()   # half-finished files; finished ones stay and are tagged next time
@@ -653,8 +688,9 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
     playlist updates and pasted playlist links write playlist files (when Preferences say so)."""
     playlists = job["kind"] == "playlists"
     has_lists = playlists or (job["kind"] == "links" and any("list=" in u for u in job.get("urls") or []))
-    skipped = (key == "find" and job["kind"] == "links") or (key == "lists" and not (has_lists and s.get("playlist_files")))
-    return {"key": key, "name": "Check" if key == "find" and playlists else name,
+    skipped = (key == "find" and job["kind"] == "links") or (key == "lists" and not (has_lists and s.get("playlist_files")))         or (key == "download" and job["kind"] == "import")
+    name = "Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] == "import" else name
+    return {"key": key, "name": name,
             "state": "skipped" if skipped else "waiting", "done": 0, "total": 0}
 
 

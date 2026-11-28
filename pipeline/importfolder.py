@@ -1,0 +1,243 @@
+# Imports music you already have (a folder, an iPod export, an old library) into the library, so it
+# meshes with what phoenixmp3 downloads. app.pyw's scan_import_folder() calls scan(); an "import" job in
+# downloadrun.py calls stage(), then runs the usual tagging steps on the copies (MusicBrainz, albums,
+# genres, sound), then relink().
+#  - scan(folder): reads the tags of every audio file (read-only) and sorts them: new songs; songs you
+#    already have (same artist, title and version: a live take isn't a copy of the studio one); songs
+#    in the folder twice (the best copy is kept); tribute / karaoke / cover-band tracks; copy-protected
+#    .m4p files (can't be played outside iTunes: skipped); files that can't be read.
+#  - stage(plan, ...): copies (never moves) the chosen files into newdownloads. m4a and mp3 are copied
+#    as they are; FLAC, WAV, OGG, Opus, WMA and AIFF are converted to the format setting (AAC 256 kbps
+#    or MP3 V0) so iPods and other players can play them. A song you already have is replaced only when
+#    the folder's copy has a higher bitrate (with "keep the better copy"); the old file goes to the
+#    Recycle Bin and its YouTube link moves into the new file, so My Playlists still find it.
+#  - relink(): playlist files that listed a replaced song point at its new file.
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import mutagen
+from mutagen.id3 import COMM, ID3
+
+import appdata
+import core
+import librarydelete
+import writeplaylists
+
+sys.path.insert(0, str(core.PIPELINE / "beetsplugins"))
+from versionguard import versions  # noqa: E402  (the same version words the tagging uses)
+
+PLAN_FILE = core.PIPELINE / "cache" / "import-plan.json"
+KEEP = {".m4a", ".mp3"}
+CONVERT = {".flac", ".wav", ".ogg", ".oga", ".opus", ".wma", ".aif", ".aiff", ".ape", ".wv"}
+PROTECTED = {".m4p"}
+MAX_FILES = 100000
+SONGS_PER_MINUTE = 5   # tagging speed, set by MusicBrainz's one-request-a-second limit
+COVER = re.compile(r"tribute|karaoke|hits band|cover band|made famous by|originally performed|in the style of|"
+                   r"party hits|sound-?alike|re-?recorded by", re.I)
+
+
+def _norm(s: str) -> str:
+    s = re.sub(r"\(.*?\)|\[.*?\]", " ", (s or "").lower().replace("’", "'"))
+    s = re.split(r"\s+(?:feat\.?|ft\.?|featuring)\s", s)[0]
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
+def _key(artist: str, title: str) -> tuple:
+    return _norm(artist), _norm(title), tuple(sorted(versions(title)))
+
+
+def _tags(path: Path) -> dict:
+    """artist, title, album, bitrate (kbps) and length of one file; artist/title from the file name
+    ("Artist - Title") when the tags have none."""
+    m = mutagen.File(path, easy=True)
+    if m is None:
+        raise ValueError("not an audio file mutagen knows")
+    g = lambda k: ((m.tags or {}).get(k) or [""])[0] if m.tags else ""
+    artist, title = g("artist"), g("title")
+    if not title:
+        stem = re.sub(r"^\d+[\s.\-_]+", "", path.stem)   # "03 - Song" -> "Song"
+        artist, title = (stem.split(" - ", 1) if " - " in stem and not artist else (artist, stem))
+    return {"artist": artist.strip(), "title": title.strip(), "album": g("album"),
+            "bitrate": int(getattr(m.info, "bitrate", 0) or 0) // 1000, "length": round(getattr(m.info, "length", 0) or 0)}
+
+
+def scan(folder: str) -> dict:
+    src = Path(folder)
+    if not src.is_dir():
+        raise ValueError("that folder isn't there")
+    out_dir = appdata.output_dir(core.load_settings())
+    if src.resolve() == out_dir.resolve() or out_dir.resolve() in src.resolve().parents:
+        raise ValueError("that's your music folder already; pick the folder you want to bring in")
+    lib = {}
+    if appdata.has_library():
+        with appdata.open_db() as db:
+            for rid, a, t, path, comments, br in db.execute("select id, artist, title, path, comments, bitrate from items"):
+                p = Path(appdata.as_text(path))
+                lib.setdefault(_key(a, t), {"id": rid, "path": str(p if p.is_absolute() else out_dir / p),
+                                            "comments": comments or "", "bitrate": (br or 0) // 1000})
+    plan = {"token": secrets.token_hex(8), "folder": str(src), "made": int(time.time()),
+            "songs": [], "covers": [], "twice": [], "protected": [], "unreadable": []}
+    best = {}
+    files = 0
+    for f in src.rglob("*"):
+        ext = f.suffix.lower()
+        if not f.is_file() or ext not in KEEP | CONVERT | PROTECTED:
+            continue
+        files += 1
+        if files > MAX_FILES:
+            raise ValueError(f"that folder has more than {MAX_FILES:,} songs; import it in parts")
+        if ext in PROTECTED:
+            plan["protected"].append(str(f))
+            continue
+        try:
+            t = _tags(f)
+        except Exception:   # noqa: BLE001 - one broken file mustn't stop the scan
+            plan["unreadable"].append(str(f))
+            continue
+        rec = {"path": str(f), **t, "convert": ext in CONVERT}
+        if COVER.search(f"{t['artist']} | {t['album']}"):
+            plan["covers"].append(rec)
+            continue
+        k = _key(t["artist"], t["title"])
+        if k in best:   # the same song twice in the folder: keep the better copy
+            other = best[k]
+            keep, drop = (rec, other) if (rec["bitrate"], f.stat().st_size) > (other["bitrate"], Path(other["path"]).stat().st_size) else (other, rec)
+            best[k] = keep
+            plan["twice"].append(drop)
+            continue
+        best[k] = rec
+    for k, rec in best.items():
+        old = lib.get(k) if k[1] else None
+        plan["songs"].append(rec | ({"kind": "have", "old": old} if old else {"kind": "new"}))
+    PLAN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PLAN_FILE.write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
+    return summary(plan)
+
+
+def summary(plan: dict) -> dict:
+    songs = plan["songs"]
+    have = [s for s in songs if s["kind"] == "have"]
+    better = [s for s in have if s["bitrate"] > (s["old"]["bitrate"] or 0)]
+    n_new = len(songs) - len(have)
+    ex = lambda lst: [f"{s['artist']} - {s['title']}" for s in lst[:6]]
+    return {"token": plan["token"], "folder": plan["folder"], "new": n_new, "have": len(have), "better": len(better),
+            "twice": len(plan["twice"]), "covers": len(plan["covers"]), "protected": len(plan["protected"]),
+            "unreadable": len(plan["unreadable"]), "convert": sum(1 for s in songs if s["convert"]),
+            "examples": {"new": ex([s for s in songs if s["kind"] == "new"]), "covers": ex(plan["covers"]), "better": ex(better)},
+            "minutes": max(1, round((n_new + len(better)) / SONGS_PER_MINUTE))}
+
+
+def load(token: str) -> dict:
+    try:
+        plan = json.loads(PLAN_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise ValueError("scan the folder again: the list of its songs is gone")
+    if plan.get("token") != token:
+        raise ValueError("scan the folder again: that list is out of date")
+    return plan
+
+
+def _safe(s: str) -> str:
+    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", s or "").strip(" .")[:120] or "song"
+
+
+def _convert(src: Path, dst: Path, fmt: str) -> None:
+    codec = ["-c:a", "aac", "-b:a", "256k"] if fmt == "m4a" else ["-c:a", "libmp3lame", "-q:a", "0", "-id3v2_version", "3"]
+    p = subprocess.run([str(core.BIN / "ffmpeg.exe"), "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
+                        "-map", "0:a:0", "-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic", "-map_metadata", "0",
+                        *codec, str(dst)], capture_output=True, creationflags=core.NO_WINDOW)
+    if p.returncode or not dst.exists():
+        dst.unlink(missing_ok=True)
+        raise RuntimeError((p.stderr.decode(errors="replace").strip().splitlines() or ["ffmpeg failed"])[-1][:200])
+
+
+def _carry_link(dst: Path, link: str) -> None:
+    """The old copy's YouTube link goes into the new file, so My Playlists find the song by it."""
+    if dst.suffix == ".m4a":
+        m = mutagen.File(dst)
+        m.tags["\xa9cmt"] = [link]
+        m.save()
+    else:
+        t = ID3(dst)
+        t.delall("COMM")
+        t.add(COMM(encoding=3, lang="eng", desc="", text=[link]))
+        t.save(v2_version=3)
+
+
+def stage(plan: dict, better: bool, covers: bool, raw: Path, log) -> dict:
+    """Copy (or convert) the chosen songs into raw for tagging. better: replace songs you have when the
+    folder's copy has a higher bitrate (else they're skipped); covers: bring in tribute/karaoke tracks too.
+    Returns counts and {YouTube link: old path} for relink()."""
+    fmt = "mp3" if core.load_settings().get("format") == "mp3" else "m4a"
+    raw.mkdir(exist_ok=True)
+    picked = [s for s in plan["songs"] if s["kind"] == "new" or (better and s["bitrate"] > (s["old"]["bitrate"] or 0))]
+    if covers:
+        picked += [s | {"kind": "new"} for s in plan["covers"]]
+    copied = converted = failed = 0
+    replaced, links = [], {}
+    for s in picked:
+        src = Path(s["path"])
+        ext = f".{fmt}" if s["convert"] else src.suffix.lower()
+        base = f"{_safe(s['artist'])} - {_safe(s['title'])}" if s["artist"] else _safe(s["title"])
+        dst, n = raw / f"{base}{ext}", 2
+        while dst.exists():
+            dst, n = raw / f"{base} ({n}){ext}", n + 1
+        try:
+            if s["convert"]:
+                _convert(src, dst, fmt)
+                converted += 1
+            else:
+                shutil.copy2(src, dst)
+            if s["kind"] == "have" and s["old"]["comments"]:
+                _carry_link(dst, s["old"]["comments"])
+                links[s["old"]["comments"]] = s["old"]["path"]
+            if s["kind"] == "have":
+                replaced.append(s["old"])
+            copied += 1
+        except Exception as e:   # noqa: BLE001 - reported per song, the rest still come in
+            dst.unlink(missing_ok=True)
+            failed += 1
+            log(f"  Couldn't copy {src.name}: {e}")
+    if replaced:   # the copies they replace: to the Recycle Bin, out of the library
+        gone = []
+        for o in replaced:
+            p = Path(o["path"])
+            try:
+                if p.exists():
+                    librarydelete.to_recycle_bin(p)
+                gone.append(o["id"])
+            except OSError as e:
+                log(f"  Couldn't replace {p.name} (kept the one you had): {e}")
+        if gone:
+            q = []
+            for rid in gone:
+                q += [f"id:{rid}", ","]
+            r = subprocess.run([core.PY, "-m", "beets", "-c", str(core.write_run_config(core.load_settings())), "remove", "-f", *q[:-1]],
+                               cwd=core.PIPELINE, env=core.child_env(), capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", creationflags=core.NO_WINDOW)
+            if r.returncode:
+                raise RuntimeError("couldn't take the replaced songs out of the library: " + ((r.stderr or r.stdout).strip().splitlines() or ["beets failed"])[-1])
+    return {"copied": copied, "converted": converted, "replaced": len(replaced), "failed": failed, "links": links}
+
+
+def relink(links: dict) -> int:
+    """After tagging: playlist files that listed a replaced song point at the new file (found by the link it carries)."""
+    if not links or not appdata.has_library():
+        return 0
+    out_dir = appdata.output_dir(core.load_settings())
+    moves = {}
+    with appdata.open_db() as db:
+        for path, comments in db.execute("select path, comments from items where comments like '%youtu%'"):
+            if comments in links:
+                p = Path(appdata.as_text(path))
+                new = str(p if p.is_absolute() else out_dir / p)
+                if os.path.normcase(new) != os.path.normcase(links[comments]):
+                    moves[links[comments]] = new
+    return writeplaylists.relink(moves, out_dir) if moves else 0
