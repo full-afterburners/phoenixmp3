@@ -65,5 +65,6 @@ Write-Host "`nArtists, albums, years and genres" -ForegroundColor Cyan
 & $Py (Join-Path $Pipeline "fixartists.py")
 & $Py (Join-Path $Pipeline "fillalbums.py")
 & $Py (Join-Path $Pipeline "fillgenres.py")
+& $Py (Join-Path $Pipeline "soundfeatures.py")   # for the Playlist Builder: library only
 
 Write-Host "`nDone. Songs are in $Final" -ForegroundColor Green

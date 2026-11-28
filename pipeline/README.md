@@ -41,7 +41,12 @@ This is the technical side. The README in the top folder covers normal use.
    new settings would move (kept tags only, changes nothing), and `--rules <folder>`
    reads those two files from another folder. YouTube's category ("Music") is blanked when downloading. Songs Last.fm doesn't
    know get no genre and are tried again next run.
-9. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
+9. `soundfeatures.py` measures how each song sounds for the Playlist Builder:
+   tempo, loudness, brightness, beat strength and a major/minor leaning, from 45 s
+   of audio (ffmpeg + numpy, about 0.25 s a song). The numbers go into the library
+   only (`sound_*` fields), never into the files. New songs first, then older
+   ones, at most 1000 a run; a replaced file is measured again.
+10. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
    saved playlist into `Playlists\` in the output folder.
 
 The app shows a short summary. Everything each step prints goes to `last-run.log`.
@@ -70,6 +75,20 @@ The "pause between songs" setting spaces downloads out to avoid that, and if
 YouTube refuses 3 songs in a row the app stops downloading and tags what it got.
 Stop (or closing the window) ends a run, and anything that finished downloading
 gets tagged on the next run.
+
+## The Playlist Builder
+
+The window's Playlist Builder page makes playlists from a map of your library.
+`playlistmap.py` builds the map from the kept Last.fm tags and the measured sound
+(cached in `cache/playlistmap.json` until the library changes): areas named after
+their most typical tags, three layouts (Sounds alike, Tag directions, Mood ×
+Energy), each song's similar songs, and sound ranked within your library, so mood
+words like "rainy" or "gym" mean "compared with your other songs". Circling an area
+picks songs spread over it with no artist taking over; Recipe (mood, required and
+banned tags, energy and BPM ranges, songs per artist) drives Refill, which grows the
+playlist from what's in it and stops before the vibe drifts. `localplaylists.py`
+saves playlists as .m3u8 files in `Playlists\`, the same folder My Playlists uses;
+files belonging to My Playlists open as a copy, since Update rewrites them.
 
 ## The app window
 
