@@ -69,6 +69,31 @@ def relink(moves: dict, out_root: Path) -> int:
     return changed
 
 
+def drop(paths, out_root: Path) -> int:
+    """Take songs deleted from the library out of every .m3u8 in <out_root>/Playlists (the line and
+    its #EXTINF line). Returns how many songs were taken out."""
+    pl_dir = out_root / "Playlists"
+    if not paths or not pl_dir.is_dir():
+        return 0
+    gone = {os.path.normcase(os.path.abspath(p)) for p in paths}
+    removed = 0
+    for m3u in pl_dir.glob("*.m3u8"):
+        lines = m3u.read_text(encoding="utf-8-sig").splitlines()
+        out = []
+        for ln in lines:
+            if ln and not ln.startswith("#") and os.path.normcase(os.path.abspath(pl_dir / ln)) in gone:
+                if out and out[-1].startswith("#EXTINF"):
+                    out.pop()
+                removed += 1
+                continue
+            out.append(ln)
+        if out != lines:
+            tmp = m3u.with_suffix(".m3u8.tmp")
+            tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+            os.replace(tmp, m3u)
+    return removed
+
+
 def main():
     config.read()
     config.set_file(sys.argv[1])
