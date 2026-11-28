@@ -16,6 +16,8 @@
 #  - songs of one album get one album name: "Overexposed (Deluxe)" and "Overexposed (Deluxe
 #    Version)" or "Quest For Fire" and "Quest for Fire" become one (edition labels, feat. notes and
 #    capitals only; Live, Remix and other versions stay separate albums)
+#  - a song file without a cover gets its album's (from another song of the album, else the Cover Art
+#    Archive); each song is checked once
 #  - playlist files follow any song file that gets moved or renamed
 # Each song is only looked up once (older songs get the studio check once too,
 # without rewriting files that need no change).
@@ -39,6 +41,7 @@ ALLOW_SINGLES = True
 DONE_FLAG = "mbfill_checked"
 SINGLE_FLAG = "single_checked"
 STUDIO_FLAG = "studio_checked"
+ART_FLAG = "art_checked"   # the file was checked for a cover once (and given one if it had none)
 VERSION = re.compile(r"[\(\[][^\)\]]*\b(?:remix|mix|edit|version|live|acoustic|instrumental|demo)\b", re.I)
 VERSION_NOTE = re.compile(r"\b(?:remix|mix|edit|version|live|acoustic|instrumental|demo|karaoke|cover)\b", re.I)
 LIVE_WORD = re.compile(r"\blive\b", re.I)
@@ -196,7 +199,38 @@ def fetch_cover(group_id: str) -> bytes | None:
     return p.stdout
 
 
-def adopt_album_art(lib, item, rec=None) -> bool:
+def searched_album_group(api, artist, album) -> str | None:
+    """The release group of an album found by searching MusicBrainz for it by name (earliest release)."""
+    want = {norm(album), norm(main_title(album))} - {""}
+    best = None
+    for rg in api.search("release-group", {"releasegroup": album, "artist": artist}, limit=10):
+        names = [n for c in rg.get("artist_credit") or [] for n in (c.get("name"), (c.get("artist") or {}).get("name")) if n]
+        if want & {norm(rg.get("title")), norm(main_title(rg.get("title")))} and names and by_artist(names, artist):
+            key = rg.get("first_release_date") or "9999"
+            if best is None or key < best[0]:
+                best = (key, rg.get("id"))
+    return best[1] if best else None
+
+
+def has_art(item) -> bool:
+    from mediafile import MediaFile
+    try:
+        return bool(MediaFile(os.fsdecode(item.path)).art)
+    except Exception:
+        return True   # unreadable: leave it alone
+
+
+def add_missing_cover(lib, api, item) -> bool:
+    """A song whose file has no cover gets its album's: from another song of the album that has one,
+    else from the Cover Art Archive (the album found by the song's recording, or by name)."""
+    rec = None
+    if item.mb_trackid:
+        rec = api.get_base_recording_with_releases(item.mb_trackid, includes=["release-groups", "artist-credits"])
+    group = (album_group_id(rec, item) if rec else None) or (searched_album_group(api, item.albumartist or item.artist, item.album) if item.album else None)
+    return adopt_album_art(lib, item, rec, loose=True, group=group)
+
+
+def adopt_album_art(lib, item, rec=None, loose=False, group=None) -> bool:
     """Give a song moved onto another album that album's cover: copied from a song in the library
     tagged with the album's exact release (its art came with it), else fetched from the Cover Art
     Archive. The old picture was usually a compilation's or the YouTube video's. Returns True if
@@ -205,7 +239,7 @@ def adopt_album_art(lib, item, rec=None) -> bool:
     who, art = item.albumartist or item.artist, None
     for other in lib.items():
         if other.id == item.id or other.album != item.album or (other.albumartist or other.artist) != who \
-                or not other.mb_releasegroupid or not other.track:
+                or (not loose and (not other.mb_releasegroupid or not other.track)):   # loose: any song of the album
             continue
         try:
             art = MediaFile(os.fsdecode(other.path)).art
@@ -214,8 +248,8 @@ def adopt_album_art(lib, item, rec=None) -> bool:
         if art:
             break
     name = f"{item.artist} - {item.title}"
-    if not art and rec is not None:
-        group = album_group_id(rec, item)
+    if not art and (rec is not None or group):
+        group = group or album_group_id(rec, item)
         try:
             art = fetch_cover(group) if group else None
         except Exception as e:
@@ -445,6 +479,20 @@ def main():
             moves[old_path] = os.fsdecode(item.path)
         item.store()
         print(f'  album: {name}: album "{old}" -> "{new}" (same album as its other songs)', flush=True)
+    unchecked = [i for i in lib.items() if not i.get(ART_FLAG)]   # files without a cover get their album's
+    if unchecked:
+        api = api or MusicBrainzAPI()
+        for item in unchecked:
+            name = f"{item.artist} - {item.title}"
+            if not has_art(item):
+                try:
+                    if add_missing_cover(lib, api, item):
+                        print(f"  album: {name}: added the album's cover (the file had none)", flush=True)
+                except Exception as e:
+                    print(f"  album: lookup failed ({e}) - {name}", flush=True)
+                    continue   # not flagged: tried again next run
+            item[ART_FLAG] = 1
+            item.store()   # library only: the flag isn't written into the file
     if moves:   # moved or renamed files: keep every playlist file pointing at them
         n = writeplaylists.relink(moves, Path(config["directory"].as_filename()))
         if n:
