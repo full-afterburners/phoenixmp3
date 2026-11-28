@@ -163,6 +163,35 @@ def filed_on_compilation(rec, item) -> bool:
                                for g in filed)
 
 
+def adopt_album_art(lib, item) -> bool:
+    """Give a song moved onto another album that album's cover: copied from a song in the library
+    tagged with the album's exact release (its art came with it). The old picture was usually a
+    compilation's or the YouTube video's. Returns True if the file's art changed."""
+    from mediafile import MediaFile
+    who = item.albumartist or item.artist
+    for other in lib.items():
+        if other.id == item.id or other.album != item.album or (other.albumartist or other.artist) != who \
+                or not other.mb_releasegroupid or not other.track:
+            continue
+        try:
+            art = MediaFile(os.fsdecode(other.path)).art
+            if not art:
+                continue
+            mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for iPods
+            mf.art = art
+            mf.save()
+        except Exception as e:
+            print(f"  album: couldn't copy the album's cover ({e}) - {item.artist} - {item.title}", flush=True)
+            return False
+        try:   # the window caches thumbnails by path: drop this file's, so the new cover shows
+            import appdata
+            appdata.cover_cache_file(Path(os.fsdecode(item.path))).unlink(missing_ok=True)
+        except Exception:
+            pass
+        return True
+    return False
+
+
 def set_album(item, album) -> None:
     """File the song under another album. The old release's ids no longer apply to it."""
     item.album = album
@@ -259,6 +288,7 @@ def main():
         notes = []
         first_time = not item.get(DONE_FLAG)
         older = item.get(DONE_FLAG) and item.get(SINGLE_FLAG)   # only the studio check is new for it
+        album_before = item.album
         if not item.get(STUDIO_FLAG):
             try:
                 rec = fix_studio(api, rec, item, notes)
@@ -314,6 +344,8 @@ def main():
             print(f"  album: couldn't move file ({e}) - {name}", flush=True)
         if os.fsdecode(item.path) != old_path:
             moves[old_path] = os.fsdecode(item.path)
+        if album_before and item.album != album_before and adopt_album_art(lib, item):
+            notes.append("cover from the album")
         item.store()
         print(f"  album: {name}: {', '.join(notes) or 'nothing to change'}", flush=True)
     if moves:   # moved or renamed files: keep every playlist file pointing at them

@@ -84,13 +84,18 @@ def as_text(value) -> str:
     return value.decode("utf-8", "replace") if isinstance(value, bytes) else (value or "")
 
 
+def cover_cache_file(path: Path) -> Path:
+    """Where a file's cover thumbnail is cached. A script that changes a file's embedded art deletes this."""
+    return COVERS / (hashlib.sha1(str(path).encode("utf-8")).hexdigest() + ".jpg")
+
+
 def cover_for(path: Path) -> str | None:
     """A square JPEG thumbnail of the file's embedded art as a data URI, cached by path. (Not by
     modified time: re-filing genres rewrites every file's tags, which would redo every thumbnail.)"""
     if not path.exists():
         return None
     COVERS.mkdir(parents=True, exist_ok=True)
-    cached = COVERS / (hashlib.sha1(str(path).encode("utf-8")).hexdigest() + ".jpg")
+    cached = cover_cache_file(path)
     if not cached.exists():
         scale = f"scale={THUMB}:{THUMB}:force_original_aspect_ratio=increase,crop={THUMB}:{THUMB}"
         try:
@@ -160,8 +165,14 @@ def _library() -> dict:
                       "rg": as_text(rg)})    # MusicBrainz release group: "Get the Rest" opens the album's page
         paths.append(full)
     keys = list(groups)
+
+    def cover_song(idxs: list[int]) -> int:
+        # A song tagged with the album's exact release (album download, full MusicBrainz match) carries the
+        # album's own art; one moved onto the album later may still have a compilation's or a video's picture.
+        return next((i for i in idxs if songs[i]["rg"] and songs[i]["n"]), idxs[0])
+
     with ThreadPoolExecutor(max_workers=4) as pool:
-        covers = list(pool.map(lambda k: cover_for(paths[groups[k][0]]), keys))
+        covers = list(pool.map(lambda k: cover_for(paths[cover_song(groups[k])]), keys))
     albums = []
     for (artist, name), cover in zip(keys, covers):
         idxs = groups[(artist, name)]
