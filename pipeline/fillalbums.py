@@ -20,6 +20,7 @@
 #   python fillalbums.py [run-config.yaml]
 import os
 import re
+import subprocess
 import sys
 import unicodedata
 from pathlib import Path
@@ -39,6 +40,7 @@ VERSION = re.compile(r"[\(\[][^\)\]]*\b(?:remix|mix|edit|version|live|acoustic|i
 VERSION_NOTE = re.compile(r"\b(?:remix|mix|edit|version|live|acoustic|instrumental|demo|karaoke|cover)\b", re.I)
 LIVE_WORD = re.compile(r"\blive\b", re.I)
 STUDIO_SEARCH = 50   # MusicBrainz search results checked for the studio recording
+COVER_AGENT = "phoenixmp3 (https://github.com/full-afterburners/phoenixmp3)"   # generic, no personal details
 
 
 def year_of(date):
@@ -163,33 +165,74 @@ def filed_on_compilation(rec, item) -> bool:
                                for g in filed)
 
 
-def adopt_album_art(lib, item) -> bool:
+def album_group_id(rec, item) -> str | None:
+    """The release group of the song's album among its recording's releases."""
+    want = norm(item.album)
+    return next((rg.get("id") for _, rg, _, names in release_groups(rec)
+                 if want and norm(rg.get("title")) == want and by_artist(names, item.artist)), None)
+
+
+def fetch_cover(group_id: str) -> bytes | None:
+    """The album's front cover from the Cover Art Archive (MusicBrainz's cover store), squared and
+    sized like the app's other art (500 px, or 300 with "smaller cover art"). None if it has none."""
+    import requests
+
+    import core
+    r = requests.get(f"https://coverartarchive.org/release-group/{group_id}/front-500",
+                     headers={"User-Agent": COVER_AGENT}, timeout=30)
+    if r.status_code == 404:
+        return None
+    r.raise_for_status()
+    size = 300 if core.load_settings().get("small_art") else 500
+    p = subprocess.run([str(core.BIN / "ffmpeg.exe"), "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
+                        "-vf", f"crop='min(iw,ih)':'min(iw,ih)',scale='min({size},iw)':'min({size},ih)'",
+                        "-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3", "-f", "image2pipe", "pipe:1"],
+                       input=r.content, capture_output=True, creationflags=core.NO_WINDOW)
+    if p.returncode or not p.stdout:
+        raise RuntimeError(p.stderr.decode(errors="replace").strip() or "ffmpeg couldn't read the cover")
+    return p.stdout
+
+
+def adopt_album_art(lib, item, rec=None) -> bool:
     """Give a song moved onto another album that album's cover: copied from a song in the library
-    tagged with the album's exact release (its art came with it). The old picture was usually a
-    compilation's or the YouTube video's. Returns True if the file's art changed."""
+    tagged with the album's exact release (its art came with it), else fetched from the Cover Art
+    Archive. The old picture was usually a compilation's or the YouTube video's. Returns True if
+    the file's art changed."""
     from mediafile import MediaFile
-    who = item.albumartist or item.artist
+    who, art = item.albumartist or item.artist, None
     for other in lib.items():
         if other.id == item.id or other.album != item.album or (other.albumartist or other.artist) != who \
                 or not other.mb_releasegroupid or not other.track:
             continue
         try:
             art = MediaFile(os.fsdecode(other.path)).art
-            if not art:
-                continue
-            mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for iPods
-            mf.art = art
-            mf.save()
-        except Exception as e:
-            print(f"  album: couldn't copy the album's cover ({e}) - {item.artist} - {item.title}", flush=True)
-            return False
-        try:   # the window caches thumbnails by path: drop this file's, so the new cover shows
-            import appdata
-            appdata.cover_cache_file(Path(os.fsdecode(item.path))).unlink(missing_ok=True)
         except Exception:
-            pass
-        return True
-    return False
+            art = None
+        if art:
+            break
+    name = f"{item.artist} - {item.title}"
+    if not art and rec is not None:
+        group = album_group_id(rec, item)
+        try:
+            art = fetch_cover(group) if group else None
+        except Exception as e:
+            print(f"  album: couldn't fetch the album's cover ({e}) - {name}", flush=True)
+            return False
+    if not art:
+        return False
+    try:
+        mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for iPods
+        mf.art = art
+        mf.save()
+    except Exception as e:
+        print(f"  album: couldn't write the album's cover ({e}) - {name}", flush=True)
+        return False
+    try:   # the window caches thumbnails by path: drop this file's, so the new cover shows
+        import appdata
+        appdata.cover_cache_file(Path(os.fsdecode(item.path))).unlink(missing_ok=True)
+    except Exception:
+        pass
+    return True
 
 
 def set_album(item, album) -> None:
@@ -344,7 +387,7 @@ def main():
             print(f"  album: couldn't move file ({e}) - {name}", flush=True)
         if os.fsdecode(item.path) != old_path:
             moves[old_path] = os.fsdecode(item.path)
-        if album_before and item.album != album_before and adopt_album_art(lib, item):
+        if album_before and item.album != album_before and adopt_album_art(lib, item, rec):
             notes.append("cover from the album")
         item.store()
         print(f"  album: {name}: {', '.join(notes) or 'nothing to change'}", flush=True)
