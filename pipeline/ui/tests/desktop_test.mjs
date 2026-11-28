@@ -256,6 +256,23 @@ try {
       `${elsewhere} elsewhere`);
   } else console.log("SKIP  couldn't find the album on MusicBrainz");
 
+  // Playlist Builder with the real Python side (read-only: nothing is saved)
+  await js(`location.hash = 'explore'`);
+  check("Explore gets its map from Python", await waitFor(`!!document.getElementById('blCv') && document.getElementById('blCv').width > 0`, 60000),
+    await js(`document.getElementById('view').innerText.slice(0, 160)`));
+  await js(`location.hash = 'builder'`);
+  check("the Playlist Builder opens with Recipe and Suggestions", await waitFor(`!!document.getElementById('blRecipe') && !!document.getElementById('pbSuggest')`, 30000));
+  const files = await js(`window.pywebview.api.playlist_files()`);
+  check("it lists the playlist files", Array.isArray(files) && files.length > 0, files.map(f => `${f.name}${f.synced ? "*" : ""}`).join(", "));
+  const own = files.find(f => !f.synced) || files[0];
+  if (own) {
+    const opened = await js(`window.pywebview.api.open_playlist_file(${JSON.stringify(own.name)})`);
+    check("a playlist file opens as library songs", opened.ids.length > 0 && opened.ids.length + opened.missing >= own.songs - 1, `${own.name}: ${opened.ids.length} songs, ${opened.missing} not in library`);
+  }
+  const synced = files.find(f => f.synced);   // only with one: any other name would really be saved
+  if (synced) check("saving over one of My Playlists is refused", /My Playlists/.test(await js(`window.pywebview.api.save_playlist_file(${JSON.stringify(synced.name)}, [1], true).then(() => 'saved', e => e.message)`)));
+  else console.log("SKIP  no synced playlist file to try saving over");
+
   // preferences survive a restart: the theme comes back from Python even if WebView2 lost the page's copy
   await js(`window.pywebview.api.set_theme('light').then(() => localStorage.removeItem('phx-theme'))`);
   ws.close(); await stop(app); await sleep(1000);

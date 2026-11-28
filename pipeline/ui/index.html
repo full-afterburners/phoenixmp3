@@ -210,6 +210,15 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
   border-radius: 4px; opacity: 0; transition: opacity .12s; }
 .playbtn svg.i { width: 14px; height: 14px; fill: currentColor; }
 .tbl tr.r:hover .playbtn, .playbtn:focus-visible { opacity: 1; }
+.tbl .delcol { width: 30px; padding: 0 2px; }
+.delbtn { width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); display: grid; place-items: center; opacity: 0; cursor: pointer; }
+.delbtn svg { width: 13px; height: 13px; }
+.tbl tr.r:hover .delbtn, .delbtn:focus-visible { opacity: 1; }
+.delbtn:hover { color: var(--bad); background: var(--bad-soft); }
+.imp-list { margin: 8px 0 4px 18px; display: grid; gap: 3px; font-size: 13px; }
+.imp-opt { gap: 8px; margin-top: 6px; align-items: center; }
+.mode-switch { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.btn.primary.danger { background: var(--bad); border-color: var(--bad); }
 .tbl .thumb { position: relative; flex: none; width: 30px; height: 30px; }
 .tbl .thumb .playbtn, .tbl td.num .playbtn { position: absolute; inset: 0; }
 .tbl td.num { position: relative; }
@@ -533,6 +542,184 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
 .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 10px; font-weight: 500; box-shadow: var(--shadow-pop); z-index: 50; max-width: min(90vw, 520px); }
 .mock-tag { font-size: 11px; color: var(--ink-3); }
 
+/* ---------- Playlist Builder ---------- */
+.bl-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+.ex-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.ex-album { width: 260px; position: sticky; top: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 110px); overflow: hidden; }
+.ex-album > * { flex: none; }
+.ex-album > .ex-tracks { flex: 1 1 auto; min-height: 60px; }
+.ex-album[hidden] { display: none; }
+.ex-album .art { width: 100%; }
+.ex-x { position: absolute; top: 16px; right: 16px; background: rgba(0,0,0,.55); color: #fff; z-index: 1; }
+.ex-x:hover { background: rgba(0,0,0,.75); color: #fff; }
+.ex-atitle { display: grid; gap: 2px; }
+.ex-atitle b { font-size: 15px; }
+.ex-atitle span { font-size: 12px; color: var(--ink-2); }
+.ex-tracks { overflow-y: auto; min-height: 0; display: grid; align-content: start; }
+.ex-track { display: grid; grid-template-columns: 24px minmax(0, 1fr) 26px; gap: 6px; align-items: center; padding: 3px 2px; border-radius: 6px; font-size: 12.5px; }
+.ex-track:hover { background: var(--hover); }
+.ex-track.cur { background: var(--accent-soft); font-weight: 600; }
+.ex-track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-play { border: 0; background: none; color: var(--ink-3); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
+.ex-play:hover { color: var(--accent); background: var(--hover); }
+.ex-play svg { width: 12px; height: 12px; }
+.ex-track .bl-add { width: 24px; height: 24px; }
+.bl-tscroll tr.r { cursor: pointer; }
+.ex-x2 { justify-self: end; margin-bottom: -6px; }
+.ex-fp { display: grid; justify-items: center; gap: 4px; }
+.ex-radar .grid { fill: none; stroke: var(--line); }
+.ex-radar text { font-size: 10px; fill: var(--ink-2); font-family: var(--font); }
+.ex-fplegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--ink-2); align-items: center; }
+.ex-fplegend span { display: inline-flex; align-items: center; gap: 5px; }
+.ex-fplegend i { width: 10px; height: 10px; border-radius: 3px; border: 2px solid transparent; display: inline-block; }
+.ex-track small { color: var(--ink-3); font-weight: 400; }
+.ex-viz { position: relative; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.ex-viz .bl-tip { z-index: 4; }
+.ex-eras .tick { font-size: 10.5px; fill: var(--ink-3); font-family: var(--font); }
+.ex-eras .guide { stroke: var(--ink-2); stroke-dasharray: 3 3; }
+.ex-eras { cursor: pointer; display: block; }
+.ex-stars { width: 100%; display: block; border-radius: 10px; background: var(--sunk); }
+.ex-tree { position: relative; width: 100%; }
+.ex-tg { position: absolute; border-radius: 6px; overflow: hidden; background: var(--sunk); outline: 2px solid var(--raised); outline-offset: -1px; }
+.ex-tgl { position: absolute; left: 6px; top: 2px; font-size: 11.5px; white-space: nowrap; z-index: 1; }
+.ex-tb { position: absolute; border: 0; padding: 3px 5px; text-align: left; overflow: hidden; color: #fff; display: grid; align-content: start; font: inherit; cursor: pointer; }
+.ex-tb:hover, .ex-tb:focus-visible { filter: brightness(1.15); outline: 2px solid var(--ink); outline-offset: -2px; z-index: 2; }
+.ex-tb span { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+.ex-tb small { font-size: 10.5px; opacity: .85; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+
+.pb-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.pb-main { background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pb-plhead { display: grid; gap: 6px; }
+.pb-plhead .bl-name { font-size: 26px; font-weight: 800; }
+.pb-list { max-height: calc(100vh - 290px); }
+.pb-row { display: grid; grid-template-columns: 38px minmax(0, 2fr) minmax(0, 1.4fr) 48px 28px; gap: 12px; align-items: center; padding: 4px 6px; border-radius: 8px; }
+.pb-row:hover { background: var(--hover); }
+.pb-row .art { width: 38px; height: 38px; border-radius: 5px; font-size: 14px; box-shadow: none; }
+.pb-row > div { display: grid; min-width: 0; }
+.pb-row b, .pb-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-row b { font-weight: 500; }
+.pb-row div span { font-size: 12px; color: var(--ink-2); }
+.pb-row .dim { color: var(--ink-2); font-size: 12.5px; }
+.pb-row > span:nth-of-type(2) { text-align: right; font-variant-numeric: tabular-nums; }
+.pb-row button { border: 0; background: none; color: var(--ink-3); width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; }
+.pb-row button:hover, .pb-row button:focus-visible { background: var(--sel); color: var(--ink); }
+.pb-row button svg { width: 14px; height: 14px; }
+.pb-empty { padding: 30px 6px; text-align: center; }
+.pb-side { display: grid; gap: 14px; }
+.pb-card { background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 9px; }
+.pb-card h3 { font-size: 14px; margin: 0; }
+.pb-card .bl-recipe { border: 0; padding: 0; background: none; }
+.pb-cardhead { display: flex; align-items: center; justify-content: space-between; }
+.pb-card .bl-list { max-height: 330px; }
+.pb-mini { width: 100%; height: 170px; border-radius: 9px; background: var(--sunk); cursor: pointer; display: block; }
+@media (max-width: 1100px) { .pb-body, .ex-body { grid-template-columns: minmax(0, 1fr); } .ex-album { position: static; width: auto; } }
+.bl-map { background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
+.bl-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bl-vibebox { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); }
+.bl-vibebox:focus-within { border-color: var(--accent); }
+.bl-vibebox svg { width: 14px; height: 14px; color: var(--ink-3); flex: none; }
+.bl-vibe { flex: 1; border: 0; background: none; outline: none; font: inherit; color: var(--ink); min-width: 0; }
+.bl-sugg { display: flex; gap: 6px; flex-wrap: wrap; }
+.bl-sugg button { border: 1px solid var(--line); background: var(--raised); border-radius: 99px; height: 22px; padding: 0 9px; font-size: 11.5px; color: var(--ink); }
+.bl-sugg button:hover { border-color: var(--accent); }
+.bl-sugg b { color: var(--ink-3); font-weight: 500; }
+.bl-stage { position: relative; height: clamp(420px, calc(100vh - 250px), 820px); border-radius: 10px; background: var(--sunk); overflow: hidden; }
+.bl-stage canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+.bl-tip { position: absolute; display: none; gap: 8px; align-items: center; padding: 6px 10px 6px 6px; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow-pop); pointer-events: none; max-width: 290px; z-index: 2; }
+.bl-tip.on { display: flex; }
+.bl-tip .art { width: 38px; height: 38px; border-radius: 5px; flex: none; font-size: 14px; box-shadow: none; }
+.bl-tip div { display: grid; min-width: 0; }
+.bl-tip b, .bl-tip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-tip span { font-size: 11.5px; color: var(--ink-2); }
+.bl-sel { position: absolute; top: 10px; right: 10px; bottom: 10px; width: 300px; max-width: calc(100% - 20px); background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; padding: 12px; gap: 8px; z-index: 3; }
+.bl-sel[hidden] { display: none; }
+.bl-sel.left { right: auto; left: 10px; }
+.bl-selhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bl-selhead b { font-size: 14px; }
+.bl-groups, .bl-tags { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.bl-groups[hidden] { display: none; }
+.bl-groups button { border: 1.5px solid; background: none; border-radius: 99px; height: 22px; padding: 0 9px; font-size: 11.5px; color: var(--ink); }
+.bl-list, .bl-pllist { overflow-y: auto; min-height: 0; display: grid; align-content: start; }
+.bl-list { flex: 1; }
+.bl-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 4px; border-radius: 7px; }
+.bl-row:hover { background: var(--hover); }
+.bl-row .art { width: 32px; height: 32px; border-radius: 4px; font-size: 13px; box-shadow: none; }
+.bl-row div { display: grid; min-width: 0; }
+.bl-row b, .bl-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-row b { font-weight: 500; }
+.bl-row span { font-size: 11.5px; color: var(--ink-2); }
+.bl-row button { border: 0; background: none; color: var(--ink-3); width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; }
+.bl-row button:hover, .bl-row button:focus-visible { background: var(--sel); color: var(--ink); }
+.bl-row button svg { width: 14px; height: 14px; }
+.bl-pl { position: sticky; top: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 110px); min-width: 0; }
+.bl-name { font: inherit; font-size: 19px; font-weight: 750; letter-spacing: -0.02em; border: 1px solid transparent; border-radius: 7px; padding: 3px 6px; margin: -3px -6px; background: none; color: var(--ink); width: calc(100% + 12px); }
+.bl-name:hover, .bl-name:focus { border-color: var(--line); background: var(--sunk); outline: none; }
+.bl-pllist { flex: 1; }
+.bl-namerow { display: flex; align-items: center; gap: 6px; }
+.bl-namerow .bl-name { flex: 1; min-width: 0; width: auto; margin-right: 0; }
+.bl-close { flex: none; width: 28px; height: 28px; border-radius: 7px; border: 0; background: none; color: var(--ink-3); display: grid; place-items: center; }
+.bl-close:hover, .bl-close:focus-visible { background: var(--sel); color: var(--ink); }
+.bl-close svg { width: 15px; height: 15px; }
+.bl-plfoot { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.bl-recipe { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 9px; background: var(--sunk); }
+.bl-recipe[hidden] { display: none; }
+.bl-recipe h4 { margin: 0; font-size: 11px; color: var(--ink-3); font-weight: 650; letter-spacing: .02em; }
+.bl-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.bl-chips button { height: 24px; border-radius: 99px; border: 1px solid var(--line); background: var(--raised); padding: 0 10px; font-size: 12px; color: var(--ink); }
+.bl-chips button:hover { border-color: var(--ink-3); }
+.bl-chips button.need { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.bl-chips button.ban { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); text-decoration: line-through; }
+.bl-ranges { display: grid; grid-template-columns: auto auto auto auto; gap: 6px 8px; align-items: center; font-size: 12px; color: var(--ink-2); justify-content: start; }
+.bl-ranges input { width: 60px; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; padding: 0 6px; }
+.bl-addtag { position: relative; }
+.bl-addtag input { width: 100%; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; font-size: 12px; padding: 0 8px; }
+.bl-res { position: absolute; left: 0; right: 0; top: 30px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-pop); z-index: 5; display: grid; padding: 4px; }
+.bl-res[hidden] { display: none; }
+.bl-res button { border: 0; background: none; text-align: left; padding: 5px 8px; border-radius: 6px; color: var(--ink); display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.bl-res button:hover, .bl-res button:focus-visible { background: var(--hover); }
+.bl-res button span { color: var(--ink-3); }
+.bl-split { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; align-items: start; }
+.bl-genres { display: flex; flex-direction: column; gap: 4px; width: max-content; max-width: 150px; height: clamp(420px, calc(100vh - 250px), 820px); min-height: 0; }
+.bl-table .bl-genres { height: clamp(420px, calc(100vh - 290px), 820px); }
+.bl-ghead { display: flex; align-items: center; gap: 2px; padding: 0 0 3px; border-bottom: 1px solid var(--line); }
+.bl-ghead b { font-size: 12px; margin-right: auto; }
+.bl-ghead small { display: none; }
+.bl-ghead .btn { padding: 0 4px; height: 20px; font-size: 11px; }
+.bl-glist { overflow-y: auto; display: grid; align-content: start; gap: 1px; min-height: 0; }
+.bl-gitem { display: grid; grid-template-columns: 13px 7px minmax(0, 1fr) auto; gap: 5px; align-items: center; font-size: 11.5px; padding: 2px 3px; border-radius: 5px; cursor: pointer; }
+.bl-gitem:hover { background: var(--hover); }
+.bl-gitem input { margin: 0; width: 13px; height: 13px; accent-color: var(--accent); }
+.bl-gitem .bl-dot { width: 7px; height: 7px; }
+.bl-gitem .bl-dot { margin: 0; }
+.bl-gitem span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-gitem small { color: var(--ink-3); font-size: 10.5px; font-variant-numeric: tabular-nums; padding-left: 4px; }
+.bl-gitem.off span, .bl-gitem.off .bl-dot { opacity: .45; }
+@media (max-width: 900px) { .bl-split { grid-template-columns: minmax(0, 1fr); } .bl-genres, .bl-table .bl-genres { height: auto; max-height: 180px; } }
+.bl-tnum { width: 62px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); color: var(--ink); font: inherit; padding: 0 8px; }
+.bl-tscroll { height: clamp(420px, calc(100vh - 290px), 820px); overflow: auto; border-radius: 10px; border: 1px solid var(--line); }
+.bl-tscroll .tbl { table-layout: fixed; min-width: 820px; }
+.bl-tscroll .tbl th { top: 0; }
+.bl-tscroll .tbl td { font-size: 13px; }
+.bl-tscroll .tbl td { height: 44px; }
+.bl-tscroll .tbl .art { width: 32px; height: 32px; border-radius: 4px; font-size: 13px; box-shadow: none; }
+.bl-tscroll tr.in td { background: var(--accent-soft); }
+.bl-t { max-width: 0; }
+.bl-t > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bl-t > div > div { min-width: 0; }
+.bl-t .art { flex: none; }
+.bl-t b, .bl-t span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.bl-t b { font-weight: 500; }
+.bl-t span { font-size: 11.5px; color: var(--ink-2); }
+.bl-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.bl-add { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: var(--raised); color: var(--ink-2); display: grid; place-items: center; }
+.bl-add svg { width: 13px; height: 13px; }
+.bl-add:hover { border-color: var(--accent); color: var(--accent); }
+.bl-add[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.bl-bar-v { display: flex; align-items: center; gap: 6px; }
+.bl-bar-v span { flex: 1; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--v), var(--line) var(--v)); }
+.bl-bar-v small { width: 22px; text-align: right; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) { .bl-body { grid-template-columns: minmax(0, 1fr); } .bl-pl { position: static; max-height: none; } .bl-pllist { max-height: 420px; } }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* ---------- narrow windows / phones ---------- */
@@ -591,6 +778,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
         <a href="#get"><svg class="i"><use href="#i-get"/></svg>Get Music</a>
         <a href="#activity"><svg class="i"><use href="#i-pulse"/></svg>Activity<span class="dot" id="actDot" hidden></span></a>
         <a href="#playlists" title="Add, remove and update the YouTube playlists phoenixmp3 keeps in sync"><svg class="i"><use href="#i-list"/></svg>My Playlists</a>
+        <a href="#builder" title="Make a playlist: from a mood, a few songs, or songs circled in Explore"><svg class="i"><use href="#i-plus"/></svg>Playlist Builder</a>
       </div>
       <div>
         <h4>Library</h4>
@@ -599,6 +787,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
         <a href="#albums"><svg class="i"><use href="#i-album"/></svg>Albums<span class="badge" id="nAlbums"></span></a>
         <a href="#songs"><svg class="i"><use href="#i-note"/></svg>Songs<span class="badge" id="nSongs"></span></a>
         <a href="#genres"><svg class="i"><use href="#i-tag"/></svg>Genres</a>
+        <a href="#explore" title="Your library on a map, by how it sounds"><svg class="i"><use href="#i-chart"/></svg>Explore</a>
       </div>
       <div>
         <h4>My Playlists</h4>
@@ -718,7 +907,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   const VIEWS = {
     recent: viewRecent, albums: viewAlbums, album: viewAlbum, artists: viewArtists, artist: viewArtist,
     songs: viewSongs, genres: viewGenres, genre: viewGenre, get: viewGet, activity: viewActivity,
-    playlists: viewPlaylists, prefs: viewPrefs, mbartist: viewMbArtist, mbalbum: viewMbAlbum,
+    playlists: viewPlaylists, prefs: viewPrefs, mbartist: viewMbArtist, mbalbum: viewMbAlbum, builder: viewBuilder, explore: viewExplore,
   };
   function route() {
     const raw = (location.hash || "#recent").slice(1);
@@ -747,7 +936,8 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   function viewRecent() {
     const sorted = [...L.albums].sort((a, b) => b.added - a.added);
     if (!sorted.length) return h("div", {}, head("Recently Added"), h("div", { class: "empty" }, "No music yet. ",
-      h("a", { href: "#get", style: "color:var(--accent)" }, "Get Music"), " to download your first songs."));
+      h("a", { href: "#get", style: "color:var(--accent)" }, "Get Music"), " to download your first songs, or ",
+      h("a", { href: "#", style: "color:var(--accent)", onclick: e => { e.preventDefault(); importFolder(); } }, "import the music you already have"), "."));
     return h("div", {}, head("Recently Added"), h("div", { class: "grid" }, sorted.slice(0, 60).map(albumTile)));
   }
   function lastRun() {   // songs added in the most recent session (within 3 h of the newest)
@@ -760,7 +950,12 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     return [...c].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g, n]) => `${g} ${n}`).join(", ");
   }
 
-  let albumSort = "recent";
+  let albumSort = "recent", albumFilter = "", artistFilter = "";
+  // a filter box: every typed word has to appear somewhere in the item's text
+  const matchesAll = (text, q) => { const words = norm(q).split(" ").filter(Boolean); const t = norm(text); return words.every(w => t.includes(w)); };
+  function filterBox(id, label, value, onInput) {
+    return h("input", { class: "select", id, type: "search", placeholder: label, "aria-label": label, value, style: "width:200px", autocomplete: "off", oninput: e => onInput(e.target.value) });
+  }
   function viewAlbums() {
     const sorts = {
       recent: (a, b) => b.added - a.added,
@@ -768,12 +963,17 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
       title: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
       year: (a, b) => (b.year || 0) - (a.year || 0),
     };
-    const grid = h("div", { class: "grid" });
-    const fill = () => grid.replaceChildren(...[...L.albums].sort(sorts[albumSort]).map(albumTile));
+    const grid = h("div", { class: "grid" }), sub = h("span", {});
+    const fill = () => {
+      const shown = [...L.albums].filter(a => !albumFilter.trim() || matchesAll(`${a.name} ${a.artist} ${a.genre || ""} ${a.year || ""}`, albumFilter)).sort(sorts[albumSort]);
+      grid.replaceChildren(...(shown.length ? shown.map(albumTile) : [h("div", { class: "empty" }, `No albums match “${albumFilter.trim()}”.`)]));
+      sub.textContent = albumFilter.trim() ? `${shown.length} of ${plural(L.albums.length, "album")}` : `${plural(L.albums.length, "album")}, singles included`;
+    };
     const sel = h("select", { class: "select", id: "albumSort", "aria-label": "Sort albums", onchange: e => { albumSort = e.target.value; fill(); } },
       ...Object.entries({ recent: "Recently Added", artist: "Artist", title: "Title", year: "Year" }).map(([v, t]) => h("option", { value: v, selected: v === albumSort }, t)));
+    const find = filterBox("albumFilter", "Filter albums", albumFilter, v => { albumFilter = v; fill(); });
     fill();
-    return h("div", {}, head("Albums", `${plural(L.albums.length, "album")}, singles included`, sel), grid);
+    return h("div", {}, head("Albums", sub, find, sel), grid);
   }
 
   // "You have 5 of 14 songs · Get the Rest" on an album page, only when some are missing. The count
@@ -809,6 +1009,27 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     if (!IN_APP) { toast(`Would play ${plural(ids.length, "song")} in your music player`); return; }
     apiReady.then(() => window.pywebview.api.play(ids)).catch(e => toast(`Couldn't play it (${errText(e)})`));
   }
+  // Delete songs: files to the Recycle Bin, out of the library and your playlist files (librarydelete.py)
+  function deleteSongs(songs, what) {
+    if (!songs.length) return;
+    const one = songs.length === 1;
+    const close = sheet("Delete from library", h("h3", {}, `Delete ${what}?`),
+      h("p", { class: "note", style: "margin-top:6px" }, one ? `“${songs[0].t}” by ${songs[0].a}` : plural(songs.length, "song")),
+      h("p", { class: "note" }, `${one ? "The file goes" : "The files go"} to the Recycle Bin, so you can put ${one ? "it" : "them"} back from there. ${one ? "It leaves" : "They leave"} your library and your playlist files, and Update My Playlists won't download ${one ? "it" : "them"} again.`),
+      h("div", { class: "row", style: "margin-top:10px" },
+        h("button", { class: "btn primary danger", type: "button", id: "confirmDelete", onclick: e => {
+          e.currentTarget.disabled = true;
+          if (!IN_APP) { close(); toast(`Would delete ${plural(songs.length, "song")} (mockup)`); return; }
+          apiReady.then(() => window.pywebview.api.delete_songs(songs.map(x => x.id))).then(r => {
+            close();
+            toast(r.failed.length ? `Deleted ${plural(r.deleted, "song")}; ${r.failed.length} couldn't be moved (open in a player?)` : `Deleted ${plural(r.deleted, "song")} (in the Recycle Bin)`);
+            reloadLibrary();
+          }, err => { close(); toast(`Couldn't delete (${errText(err)})`); });
+        } }, "Delete"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
+  }
+  const delBtn = s => h("button", { class: "delbtn", type: "button", title: "Delete from your library", "aria-label": `Delete ${s.t}`,
+    onclick: e => { e.stopPropagation(); deleteSongs([s], `“${s.t}”`); } }, icon("x"));
   const playBtn = s => h("button", { class: "playbtn", type: "button", title: "Play in your music player", "aria-label": `Play ${s.t}`,
     onclick: e => { e.stopPropagation(); playSongs([s.id]); } }, icon("play"));
   const playOnDouble = s => e => {   // double-click a row: play, unless it was on a link
@@ -838,12 +1059,13 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
           h("button", { class: "btn", type: "button", id: "showInFolder", onclick: () => IN_APP
             ? window.pywebview.api.show_song(songs[0].id).catch(e => toast(`Couldn't show it (${errText(e)})`))
             : toast(`Would open ${L.folder}\\${songs[0].f}`) }, icon("folder"), "Show in Folder"),
-          h("button", { class: "btn", type: "button", onclick: () => toast("Would re-pick this album's genre with your current genre settings") }, icon("refresh"), "Re-file Genre")),
+          h("button", { class: "btn", type: "button", onclick: () => toast("Would re-pick this album's genre with your current genre settings") }, icon("refresh"), "Re-file Genre"),
+          h("button", { class: "btn", type: "button", id: "deleteAlbum", title: "Delete this album's songs from your library", onclick: () => deleteSongs(songs, `“${al.name}” (${plural(songs.length, "song")})`) }, icon("x"), "Delete")),
         isSingle ? null : getRest(al, songs.length, tickets))));
     frag.append(h("table", { class: "tbl" },
-      h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "File"), h("th", { class: "time" }, "Time"))),
+      h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "File"), h("th", { class: "time" }, "Time"), h("th", { class: "delcol" }))),
       h("tbody", {}, songs.map((s, i) => h("tr", { class: "r", ondblclick: playOnDouble(s) },
-        h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s)), h("td", {}, s.t), h("td", { class: "dim" }, s.f), h("td", { class: "time" }, mins(s.len)))))));
+        h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s)), h("td", {}, s.t), h("td", { class: "dim" }, s.f), h("td", { class: "time" }, mins(s.len)), h("td", { class: "delcol" }, delBtn(s)))))));
     return frag;
   }
 
@@ -854,14 +1076,19 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
       songs: (a, b) => b.songs - a.songs || a.name.localeCompare(b.name),
       recent: (a, b) => Math.max(...b.albums.map(x => x.added)) - Math.max(...a.albums.map(x => x.added)),
     };
-    const grid = h("div", { class: "avatars" });
-    const fill = () => grid.replaceChildren(...[...artists].sort(sorts[artistSort]).map(a => h("a", { class: "avatar", href: "#artist-" + a.id },
-      a.albums[0].cover ? h("img", { src: a.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(a.name, "art-ph"),
-      h("span", {}, a.name), h("small", {}, plural(a.songs, "song")))));
+    const grid = h("div", { class: "avatars" }), sub = h("span", {});
+    const fill = () => {
+      const shown = [...artists].filter(a => !artistFilter.trim() || matchesAll(`${a.name} ${a.albums.map(x => x.name).join(" ")}`, artistFilter)).sort(sorts[artistSort]);
+      grid.replaceChildren(...(shown.length ? shown.map(a => h("a", { class: "avatar", href: "#artist-" + a.id },
+        a.albums[0].cover ? h("img", { src: a.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(a.name, "art-ph"),
+        h("span", {}, a.name), h("small", {}, plural(a.songs, "song")))) : [h("div", { class: "empty" }, `No artists match “${artistFilter.trim()}”.`)]));
+      sub.textContent = artistFilter.trim() ? `${shown.length} of ${plural(artists.length, "artist")}` : plural(artists.length, "artist");
+    };
     const sel = h("select", { class: "select", id: "artistSort", "aria-label": "Sort artists", onchange: e => { artistSort = e.target.value; fill(); } },
       Object.entries({ name: "Name", songs: "Most Songs", recent: "Recently Added" }).map(([v, t]) => h("option", { value: v, selected: v === artistSort }, t)));
+    const find = filterBox("artistFilter", "Filter artists", artistFilter, v => { artistFilter = v; fill(); });
     fill();
-    return h("div", {}, head("Artists", plural(artists.length, "artist"), sel), grid);
+    return h("div", {}, head("Artists", sub, find, sel), grid);
   }
   function viewArtist(id) {
     const a = artists[+id];
@@ -893,15 +1120,15 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
       if (f && opts.filterable) rows = rows.filter(s => norm(`${s.t} ${s.a} ${s.al} ${s.g}`).includes(f));
       const k = songSort.key, d = songSort.dir;
       rows.sort((x, y) => { const a = x[k] ?? "", b = y[k] ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
-      thead.replaceChildren(h("tr", {}, cols.map(c => h("th", {
+      thead.replaceChildren(h("tr", {}, h("th", { class: "delcol" }), cols.map(c => h("th", {
         class: "sortable " + (c.cls || ""), scope: "col", tabindex: "0",
         "aria-sort": songSort.key === c.key ? (songSort.dir > 0 ? "ascending" : "descending") : "none",
         onclick: () => { songSort = { key: c.key, dir: songSort.key === c.key ? -songSort.dir : 1 }; draw(); },
         onkeydown: e => { if (e.key === "Enter") e.target.click(); },
-      }, c.label + (songSort.key === c.key ? (songSort.dir > 0 ? " ↑" : " ↓") : "")))));
+      }, c.label + (songSort.key === c.key ? (songSort.dir > 0 ? " ↑" : " ↓") : ""))).concat([])));
       tbody.replaceChildren(...rows.slice(0, 600).map(s => {
         const al = L.albums[s.alb], ar = artistOf(s.a);
-        return h("tr", { class: "r", ondblclick: playOnDouble(s) }, cols.map(c => {
+        return h("tr", { class: "r", ondblclick: playOnDouble(s) }, h("td", { class: "delcol" }, delBtn(s)), cols.map(c => {
           if (c.key === "t") return h("td", {}, h("div", { class: "ttl" }, h("span", { class: "thumb" }, cover(al, ""), playBtn(s)), h("span", {}, s.t)));
           if (c.key === "a") return h("td", { class: "dim" }, ar ? h("a", { href: "#artist-" + ar.id }, s.a) : s.a);
           if (c.key === "al") return h("td", { class: "dim" }, h("a", { href: "#album-" + s.alb }, s.al || al.name));
@@ -951,7 +1178,39 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   function modeSwitch() {
     return h("div", { class: "mode-switch" }, h("div", { class: "seg", role: "group", "aria-label": "How to find music" },
       [["search", "Search"], ["browse", "Browse by Genre"]].map(([m, t]) => h("button", { type: "button", "aria-pressed": String(getState.mode === m),
-        onclick: () => { getState.mode = m; route(); } }, t))));
+        onclick: () => { getState.mode = m; route(); } }, t))),
+      h("button", { class: "btn", type: "button", id: "importFolder", title: "Bring in music you already have: a folder, an old library, an iPod export", onclick: importFolder }, icon("folder"), "Import a Folder"));
+  }
+  // Import music you already have (importfolder.py): pick a folder, see what would happen, then it runs like a download
+  function importFolder() {
+    if (!IN_APP) { toast("Would ask for a folder of music to bring in"); return; }
+    toast("Choose the folder with your music…");
+    apiReady.then(() => window.pywebview.api.scan_import_folder()).then(r => { if (r) importSheet(r); }, e => toast(`Couldn't read that folder (${errText(e)})`));
+  }
+  function importSheet(r) {
+    const total = r.new + r.have;
+    if (!total && !r.covers) { toast(r.protected || r.unreadable ? "No songs there that can be imported" : "No music found in that folder"); return; }
+    const opt = { better: true, covers: false };
+    const line = (n, text) => n ? h("li", {}, text) : null;
+    const eta = m => m < 60 ? `about ${plural(m, "minute")}` : `about ${Math.round(m / 6) / 10} hours`;
+    const close = sheet("Import a folder", h("h3", {}, `Import from “${r.folder.split(/[\/]/).pop() || r.folder}”`),
+      h("ul", { class: "imp-list" },
+        line(r.new, `${plural(r.new, "song")} you don't have yet`),
+        line(r.have, `${plural(r.have, "song")} you already have` + (r.better ? ` (${r.better} in better quality here)` : "")),
+        line(r.twice, `${plural(r.twice, "song")} in the folder twice: the better copy is used`),
+        line(r.covers, `${plural(r.covers, "tribute, karaoke or cover-band track")}` + (r.examples.covers.length ? ` (e.g. ${r.examples.covers[0]})` : "")),
+        line(r.convert, `${plural(r.convert, "file")} in other formats (FLAC, WAV…), converted so any player can play them`),
+        line(r.protected, `${plural(r.protected, "copy-protected iTunes file")} (.m4p): can't be imported`),
+        line(r.unreadable, `${plural(r.unreadable, "file")} that couldn't be read`)),
+      r.better ? h("label", { class: "row note imp-opt" }, h("input", { type: "checkbox", class: "chk", checked: true, onchange: e => { opt.better = e.target.checked; } }),
+        "Replace songs I have when this folder's copy is better quality") : null,
+      r.covers ? h("label", { class: "row note imp-opt" }, h("input", { type: "checkbox", class: "chk", onchange: e => { opt.covers = e.target.checked; } }),
+        "Bring in the tribute / karaoke tracks too") : null,
+      h("p", { class: "note" }, `Your folder isn't changed: songs are copied in and tagged like downloads (album, year, genre, sound). Tagging takes ${eta(r.minutes)}; it shows in Activity.`),
+      h("div", { class: "row", style: "margin-top:10px" },
+        h("button", { class: "btn primary", type: "button", id: "startImport", onclick: () => {
+          close(); startDownload({ kind: "import", token: r.token, better: opt.better, covers: opt.covers }); } }, "Import"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
   }
 
   // ----- the genre tree: one explorer for the Genres tab (with Edit) and Get Music -----
@@ -1849,7 +2108,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
   // ---------- real downloads (the app: downloadrun.py, polled) ----------
   let dl = null, dlWatching = false, dlLogOpen = false;
   const STEP_VERB = { find: "Finding songs on YouTube Music", download: "Downloading", clean: "Cleaning titles and art",
-    tag: "Matching on MusicBrainz", albums: "Albums and years", genres: "Genres from Last.fm" };
+    tag: "Matching on MusicBrainz", albums: "Albums and years", genres: "Genres from Last.fm", sound: "Measuring how songs sound" };
   // A download started while one runs waits in Python's queue; Activity lists it under Up Next.
   function startDownload(job) {
     return apiReady.then(() => window.pywebview.api.start_download(job)).then(st => {
@@ -1945,7 +2204,7 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     })));
     if (dl.running && dl.now) kids.push(h("p", { class: "note", style: "margin:-10px 0 14px" }, dl.now));
     kids.push(h("div", { class: "runlist", id: "runSongs" }, dl.songs.map(runSong)));
-    const KIND = { album: "Album", links: "YouTube link", playlists: "Playlist update" };
+    const KIND = { album: "Album", links: "YouTube link", playlists: "Playlist update", import: "Import" };
     if (queue.length) kids.push(h("h2", { class: "section-title" }, "Up Next"), h("div", { class: "runlist", id: "runQueue" },
       queue.map(q => h("div", { class: "runrow" }, placeholder(q.label), h("div", {}, h("b", {}, q.label), h("small", {}, q.kind === "links" && q.urls.length ? q.urls.join(" · ") : KIND[q.kind] || "")),
         h("div", { class: "act" }, h("button", { class: "btn ghost small", type: "button", title: "Take it out of the queue",
@@ -2065,6 +2324,964 @@ body.dragging-box, body.dragging-box * { cursor: grabbing !important; user-selec
     document.addEventListener("keydown", onKey);
     setTimeout(() => (back.querySelector("input") || back.querySelector(".btn.primary"))?.focus(), 0);
     return close;
+  }
+
+  // ---------- Playlist Builder: circle a vibe on a map of your library, or describe it in Recipe ----------
+  // The map comes from playlistmap.py (Python builds it once per library change): areas named after their tags,
+  // positions for three layouts, each song's similar songs, and how it sounds (energy, brightness, beat, mood,
+  // BPM; ranked within YOUR library). Playlists are saved as .m3u8 files in the music folder's Playlists.
+  const MOODS = {   // e energy, m mood (darker..brighter), t tempo, d beat: ranks 0-1 within this library
+    rainy: { e: [0, .4], m: [0, .5], tags: ["acoustic", "piano", "jazz", "mellow", "sad", "chill", "ambient", "lo-fi"], say: "calm and darker" },
+    calm: { e: [0, .35], tags: ["chill", "mellow", "acoustic", "ambient"], say: "calm" },
+    chill: { e: [0, .45], tags: ["chill", "lo-fi", "mellow", "chillout"], say: "calm" },
+    sad: { m: [0, .35], e: [0, .55], tags: ["sad", "melancholy", "emotional", "ballad"], say: "darker, not loud" },
+    happy: { m: [.6, 1], e: [.4, 1], tags: ["happy", "upbeat", "summer", "feel good"], say: "brighter, lively" },
+    summer: { m: [.55, 1], e: [.45, 1], tags: ["summer", "upbeat", "latin", "reggae"], say: "brighter, lively" },
+    gym: { e: [.7, 1], t: [.55, 1], tags: ["workout", "edm", "hard rock", "metal", "rap", "dance"], say: "loud and fast" },
+    workout: { e: [.7, 1], t: [.55, 1], tags: ["workout", "edm", "dance", "rap"], say: "loud and fast" },
+    energetic: { e: [.7, 1], tags: ["upbeat", "energetic"], say: "loud" },
+    party: { e: [.6, 1], d: [.6, 1], tags: ["party", "dance", "club", "house"], say: "loud with a strong beat" },
+    dance: { d: [.6, 1], e: [.5, 1], tags: ["dance", "house", "disco", "club"], say: "strong beat" },
+    focus: { e: [0, .5], tags: ["instrumental", "ambient", "lo-fi", "jazz", "piano"], say: "calm, fewer words" },
+    study: { e: [0, .5], tags: ["instrumental", "lo-fi", "ambient", "classical"], say: "calm, fewer words" },
+    sleep: { e: [0, .2], t: [0, .45], tags: ["ambient", "piano", "sleep"], say: "very calm and slow" },
+  };
+  Object.assign(MOODS, { rain: MOODS.rainy, relax: MOODS.calm, relaxing: MOODS.calm, pump: MOODS.gym, hype: MOODS.energetic, upbeat: MOODS.happy });
+  const MOOD_CHIPS = ["rainy", "calm", "sad", "happy", "focus", "gym", "party"];
+  const BX = { forL: null, loading: null, S: [], byId: new Map(), areas: [], axes: [["", ""], ["", ""]], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
+  const PL = (() => { try { const s = JSON.parse(localStorage.getItem("phx-builder") || "null");
+    if (s && Array.isArray(s.ids)) return { ids: s.ids, name: s.name || "New playlist", from: s.from || "", past: [] }; } catch (e) {}
+    return { ids: [], name: "New playlist", from: "", past: [] }; })();
+  const MAP = { axes: "alike", cur: null, from: null, to: null, t0: 0, stroke: null, sel: [], pool: 0, want: 30, seed: 7, preview: null, poly: null, hover: -1, lit: null, W: 0, H: 0 };
+  const RX = { tags: new Map(), mood: "", e0: "", e1: "", b0: "", b1: "", cap: 3, size: 50, open: false, filled: false };
+  let saveArmed = "";   // a name the next Save may replace (asked once)
+  // genres unticked in the side list: their songs leave the map and the table (Recipe's Refill still uses everything)
+  const GF = (() => { try { return new Set(JSON.parse(localStorage.getItem("phx-builder-genres") || "[]")); } catch (e) { return new Set(); } })();
+  const genreOf = s => s.g || "No genre";
+  const shownSong = s => !GF.has(genreOf(s));
+  const genreHue = g => { const k = g.toLowerCase(); if (k in FAMILY_HUE) return FAMILY_HUE[k]; let x = 0; for (const c of k) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
+  function genreList() {
+    const counts = new Map(); BX.S.forEach(s => counts.set(genreOf(s), (counts.get(genreOf(s)) || 0) + 1));
+    const names = [...counts.keys()].sort((a, b) => (a === "No genre") - (b === "No genre") || counts.get(b) - counts.get(a) || a.localeCompare(b));
+    const hidden = names.filter(g => GF.has(g)).length;
+    return h("aside", { class: "bl-genres", "aria-label": "Genres to show" },
+      h("div", { class: "bl-ghead" }, h("b", {}, "Genres"), h("small", { class: "note" }, hidden ? `${names.length - hidden} of ${names.length}` : "all"),
+        h("button", { type: "button", class: "btn ghost small", title: "Show every genre", onclick: () => { GF.clear(); genresChanged(); } }, "All"),
+        h("button", { type: "button", class: "btn ghost small", title: "Hide every genre, then tick the ones you want", onclick: () => { names.forEach(g => GF.add(g)); genresChanged(); } }, "None")),
+      h("div", { class: "bl-glist" }, names.map(g => h("label", { class: "bl-gitem" + (GF.has(g) ? " off" : "") },
+        h("input", { type: "checkbox", checked: !GF.has(g), "aria-label": `Show ${g}`, onchange: e => { e.target.checked ? GF.delete(g) : GF.add(g); genresChanged(); } }),
+        h("i", { class: "bl-dot", style: `background:hsl(${genreHue(g)},70%,55%)` }), h("span", {}, g), h("small", {}, counts.get(g))))));
+  }
+  function genresChanged() {
+    try { localStorage.setItem("phx-builder-genres", JSON.stringify([...GF])); } catch (e) {}
+    document.querySelectorAll(".bl-genres").forEach(el => { const top = el.querySelector(".bl-glist")?.scrollTop; const nu = genreList(); el.replaceWith(nu); nu.querySelector(".bl-glist").scrollTop = top || 0; });
+    if (MAP.sel.length) showSel(MAP.sel.filter(i => shownSong(BX.S[i])));   // a circle keeps only what's still shown
+    const v = $("blVibe"); if (v && v.value.trim()) v.dispatchEvent(new Event("input")); else drawMap();
+    if (TB.pane === "table") { TB.limit = 300; renderTable(); }
+    renderPane();
+  }
+
+  function savePL() { try { localStorage.setItem("phx-builder", JSON.stringify({ ids: PL.ids, name: PL.name, from: PL.from })); } catch (e) {} }
+  function builderData() {
+    if (BX.forL !== L) BX.loading = null;   // the library reloaded (a download): the map may have changed
+    if (BX.loading) return BX.loading;
+    BX.forL = L;
+    const get = IN_APP ? apiReady.then(() => window.pywebview.api.playlist_map())
+      : fetch("playlistmap.json").then(r => { if (!r.ok) throw new Error("the sample map isn't here"); return r.json(); });
+    BX.loading = get.then(d => { prepareMap(d); return d; }, e => { BX.loading = null; throw e; });
+    return BX.loading;
+  }
+  function prepareMap(d) {
+    const at = new Map(L.songs.map((s, i) => [s.id, i]));
+    const pos = new Int32Array(d.songs.length).fill(-1), S = [];
+    d.songs.forEach((m, k) => { const i = at.get(m.id); if (i == null) return; const s = L.songs[i];
+      pos[k] = S.length; S.push({ ...m, t: s.t, a: s.a, al: s.al, alb: s.alb, len: s.len, g: s.g, yr: s.y, add: s.add, tm: new Map(m.tags) }); });
+    S.forEach(s => { s.nb = s.nb.map(j => pos[j]).filter(j => j >= 0); });
+    BX.S = S; BX.byId = new Map(S.map(s => [s.id, s])); BX.areas = d.areas || []; BX.axes = d.tagAxes || BX.axes;
+    BX.measured = d.measured || 0; BX.total = d.total || S.length;
+    BX.tagCount = new Map(); S.forEach(s => s.tags.forEach(([t]) => BX.tagCount.set(t, (BX.tagCount.get(t) || 0) + 1)));
+    BX.common = new Set([...(d.common || []), ...[...BX.tagCount].filter(([, n]) => n > S.length * 0.6).map(([t]) => t)]);
+    BX.bpmRank = new Map(); S.slice().sort((a, b) => a.bpm - b.bpm).forEach((s, i) => BX.bpmRank.set(s.id, i / Math.max(1, S.length - 1)));
+    // ranks 0-1 for the Custom layout's axes that aren't ranks already; songs without a value sit in the middle
+    const rankBy = f => { const have = S.filter(s => f(s)), m = new Map(); have.slice().sort((a, b) => f(a) - f(b)).forEach((s, i) => m.set(s.id, i / Math.max(1, have.length - 1))); return m; };
+    BX.rank = { bpm: BX.bpmRank, len: rankBy(s => s.len), y: rankBy(s => s.yr) };   // (yr: s.y is the map position)
+    PL.ids = PL.ids.filter(id => BX.byId.has(id));
+    MAP.cur = MAP.from = MAP.to = S.map(s => mapTarget(s, MAP.axes)); MAP.sel = []; MAP.poly = null; MAP.lit = null;
+  }
+
+  // similarity: kept Last.fm tags (75%) + measured sound (25%); double-time tempo counts as close
+  const tempoGap = (a, b) => { const d = Math.abs(Math.log2(a.bpm || 120) - Math.log2(b.bpm || 120)) % 1; return Math.min(d, 1 - d); };
+  function tagSim(a, b) { let s = 0; for (const [t, w] of a.tags) { const v = b.tm.get(t); if (v) s += w * v; } return s; }
+  function soundSim(a, b) { const d = (a.e - b.e) ** 2 + (a.b - b.b) ** 2 + (a.d - b.d) ** 2 + (a.m - b.m) ** 2 + (2 * tempoGap(a, b)) ** 2; return Math.exp(-d / 0.25); }
+  const vibeSim = (a, b) => 0.75 * tagSim(a, b) + 0.25 * soundSim(a, b);
+  function vibeTags(songs, n = 5) {
+    const w = new Map(); songs.forEach(s => s.tags.forEach(([t, v]) => { if (!BX.common.has(t)) w.set(t, (w.get(t) || 0) + v); }));
+    return [...w].sort((a, b) => b[1] - a[1]).slice(0, n).map(([t]) => t);
+  }
+  function inMood(s, mood) {
+    const v = { e: s.e, m: s.m, d: s.d, t: BX.bpmRank.get(s.id) ?? .5 };
+    return ["e", "m", "d", "t"].every(k => !mood[k] || (v[k] >= mood[k][0] && v[k] <= mood[k][1]));
+  }
+  const songCover = s => cover(L.albums[s.alb], "art");
+
+  // ---- the playlist: every change can be undone (Undo or Ctrl+Z) ----
+  function plRemember(label) { PL.past.push({ ids: PL.ids.slice(), name: PL.name, from: PL.from, label }); if (PL.past.length > 50) PL.past.shift(); }
+  function plChanged() { savePL(); renderPl(); drawMap(); if (RX.open) renderRecipe(); if (TB.pane === "table") renderTable(); renderSuggest(); drawMini(); }
+  function plAdd(ids, quiet) {
+    const fresh = ids.filter(id => BX.byId.has(id) && !PL.ids.includes(id));
+    if (!fresh.length) { if (!quiet) toast("Already in the playlist"); return; }
+    plRemember(fresh.length === 1 ? `Adding ${BX.byId.get(fresh[0]).t}` : `Adding ${fresh.length} songs`);
+    PL.ids.push(...fresh); plChanged();
+    if (!quiet) toast(fresh.length === 1 ? `Added ${BX.byId.get(fresh[0]).t}` : `Added ${fresh.length} songs`);
+  }
+  function plRemove(id) { const s = BX.byId.get(id); plRemember(`Removing ${s ? s.t : "a song"}`); PL.ids = PL.ids.filter(x => x !== id); plChanged(); }
+  function plUndo() {
+    const prev = PL.past.pop(); if (!prev) { toast("Nothing to undo"); return; }
+    PL.ids = prev.ids; PL.name = prev.name; PL.from = prev.from ?? PL.from; if ($("blName")) $("blName").value = PL.name; plChanged(); toast(`${prev.label} undone`);
+  }
+  addEventListener("keydown", e => {
+    if (!(location.hash || "").startsWith("#builder") || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.target.matches?.("input, textarea")) return;
+    e.preventDefault(); plUndo();
+  });
+  function blRow(s, act) {
+    return h("div", { class: "bl-row" }, songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)),
+      act === "add" ? h("button", { type: "button", title: "Add to the playlist", "aria-label": `Add ${s.t}`, onclick: () => plAdd([s.id]) }, icon("plus"))
+        : h("button", { type: "button", title: "Take it out", "aria-label": `Remove ${s.t}`, onclick: () => plRemove(s.id) }, icon("x")));
+  }
+  const PL_SHOW = 300;
+  function renderPl() {
+    const list = $("blPlList"); if (!list) return;
+    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean), total = songs.reduce((t, s) => t + (s.len || 0), 0);
+    $("blPlMeta").textContent = (songs.length ? `${plural(songs.length, "song")} · ${total >= 3600 ? `${Math.floor(total / 3600)} h ` : ""}${Math.round(total % 3600 / 60)} min` : "Empty")
+      + (PL.from ? ` · from “${PL.from}”` : "");
+    $("blClose").hidden = !songs.length && !PL.from && PL.name === "New playlist";
+    const row = s => h("div", { class: "pb-row" }, songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)), h("span", { class: "dim" }, s.al || ""),
+      h("span", { class: "dim" }, mins(s.len || 0)), h("button", { type: "button", title: "Take it out", "aria-label": `Remove ${s.t}`, onclick: () => plRemove(s.id) }, icon("x")));
+    list.replaceChildren(...(songs.length ? songs.slice(0, PL_SHOW).map(row)
+      : [h("p", { class: "note pb-empty" }, "Empty. Find songs to add, pick a mood on the right, or circle songs on the map in Explore.")]),
+      ...(songs.length > PL_SHOW ? [h("p", { class: "note" }, `…and ${songs.length - PL_SHOW} more`)] : []));   // (replaceChildren prints a null)
+    $("blSave").disabled = !songs.length;
+    $("blUndo").disabled = !PL.past.length;
+  }
+
+  // ---- the map ----
+  // Custom layout: any two of the table's attributes, each ranked within your library (so the dots spread evenly)
+  const AXIS_ATTRS = { e: ["Energy", "calmer", "louder"], m: ["Mood", "darker", "brighter"], d: ["Beat", "looser", "steadier beat"],
+    b: ["Bright", "warmer", "brighter sound"], bpm: ["BPM", "slower", "faster"], len: ["Length", "shorter", "longer"], y: ["Year", "older", "newer"] };
+  const CUSTOM = (() => { try { const c = JSON.parse(localStorage.getItem("phx-builder-axes") || "null"); if (c && AXIS_ATTRS[c.x] && AXIS_ATTRS[c.y]) return c; } catch (e) {} return { x: "y", y: "e" }; })();
+  const attrVal = (s, k) => ["e", "m", "d", "b"].includes(k) ? s[k] : (BX.rank?.[k]?.get(s.id) ?? .5);
+  function mapTarget(s, axes) {
+    if (axes === "pca") return [s.px, s.py];
+    if (axes === "mood") return [s.m, 1 - s.e];
+    if (axes === "custom") {   // a little jitter from the song id, so equal values don't stack on one spot
+      const j = k => (((s.id * (k ? 2654435761 : 40503)) >>> 0) % 1000 / 1000 - .5) * .012;
+      return [Math.min(1, Math.max(0, attrVal(s, CUSTOM.x) + j(0))), Math.min(1, Math.max(0, 1 - attrVal(s, CUSTOM.y) + j(1)))];
+    }
+    return [s.x, s.y];
+  }
+  function setCustomAxis(which, key) {
+    CUSTOM[which] = key; try { localStorage.setItem("phx-builder-axes", JSON.stringify(CUSTOM)); } catch (e) {}
+    if (MAP.axes !== "custom") { setMapAxes("custom"); return; }
+    if (MAP.poly) { MAP.poly = null; showSel([]); }
+    MAP.from = MAP.cur; MAP.to = BX.S.map(s => mapTarget(s, "custom")); MAP.t0 = performance.now();
+    requestAnimationFrame(animateMap);
+  }
+  const BL_PAD = 40;
+  function mapScreen(v) {   // the whole stage is the map; the circled-songs panel opens on the side away from the loop
+    return [BL_PAD + v[0] * (MAP.W - 2 * BL_PAD), BL_PAD + 18 + v[1] * (MAP.H - 2 * BL_PAD - 30)];
+  }
+  const cssVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const isDark = () => document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  function setMapAxes(a) {
+    if (a === MAP.axes || !MAP.cur) return;
+    $("blTip")?.classList.remove("on"); MAP.hover = -1;
+    if (MAP.poly) { MAP.poly = null; showSel([]); }   // a drawn loop belonged to the old layout
+    MAP.from = MAP.cur; MAP.to = BX.S.map(s => mapTarget(s, a)); MAP.axes = a; MAP.t0 = performance.now();
+    document.querySelectorAll("#blAxes button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.axes === a)));
+    if ($("blCustom")) $("blCustom").hidden = a !== "custom";
+    requestAnimationFrame(animateMap);
+  }
+  function animateMap(now) {
+    const k = Math.min(1, (now - MAP.t0) / 700), e = k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+    MAP.cur = MAP.to.map((p, i) => [MAP.from[i][0] + (p[0] - MAP.from[i][0]) * e, MAP.from[i][1] + (p[1] - MAP.from[i][1]) * e]);
+    drawMap();
+    if (k < 1 && $("blCv")) requestAnimationFrame(animateMap);
+  }
+  function sizeMap() {
+    const cv = $("blCv"); if (!cv) return;
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    MAP.W = r.width; MAP.H = r.height; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    cv.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawMap();
+  }
+  function drawMap() {
+    const cv = $("blCv"); if (!cv || !MAP.cur || !MAP.W) return;
+    const ctx = cv.getContext("2d"), S = BX.S, { W, H } = MAP, dark = isDark();
+    ctx.clearRect(0, 0, W, H);
+    const P = MAP.cur.map(mapScreen), label = cssVar("--ink-2"), accent = cssVar("--accent"), ink = cssVar("--ink"), bg = cssVar("--sunk");
+    if (MAP.poly) {   // the circled area stays faintly filled
+      ctx.save(); ctx.fillStyle = accent; ctx.globalAlpha = .07; ctx.beginPath(); MAP.poly.forEach((p, k) => k ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = .4; ctx.strokeStyle = accent; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.restore();
+    }
+    ctx.font = "600 11px InterApp, Inter, system-ui, sans-serif"; ctx.fillStyle = label;
+    if (MAP.axes !== "alike") {
+      const lo = mapScreen([0, 1]), hi = mapScreen([1, 0]);
+      const ax = AXIS_ATTRS[CUSTOM.x], ay = AXIS_ATTRS[CUSTOM.y];
+      const xs = MAP.axes === "pca" ? BX.axes[0] : MAP.axes === "custom" ? [ax[1], ax[2]] : ["darker, minor keys", "brighter, major keys"];
+      ctx.textAlign = "left"; ctx.fillText(xs[0], lo[0], lo[1] + 26); ctx.textAlign = "right"; ctx.fillText(xs[1], hi[0], lo[1] + 26);
+      if (MAP.axes === "custom") { ctx.textAlign = "center"; ctx.fillText(ax[0], (lo[0] + hi[0]) / 2, lo[1] + 26); }
+      ctx.save(); ctx.translate(lo[0] - 22, (lo[1] + hi[1]) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center";
+      ctx.fillText(MAP.axes === "pca" ? `${BX.axes[1][0]}   ↔   ${BX.axes[1][1]}` : MAP.axes === "custom" ? `${ay[1]}    ${ay[0].toLowerCase()}    ${ay[2]}` : "calmer    energy    louder", 0, 0); ctx.restore();
+    }
+    const mine = new Set(PL.ids.map(id => BX.byId.get(id)).filter(Boolean).map(s => S.indexOf(s)));
+    if (mine.size) {   // where the playlist lives: a soft cloud around its songs
+      ctx.save(); ctx.globalCompositeOperation = dark ? "lighter" : "multiply";
+      mine.forEach(i => { const [x, y] = P[i], g = ctx.createRadialGradient(x, y, 0, x, y, 28);
+        g.addColorStop(0, dark ? "rgba(255,77,99,.16)" : "rgba(240,48,74,.12)"); g.addColorStop(1, "rgba(255,77,99,0)"); ctx.fillStyle = g; ctx.fillRect(x - 28, y - 28, 56, 56); });
+      ctx.restore();
+    }
+    const pick = MAP.preview || new Set(MAP.sel), lit = MAP.lit, busy = pick.size > 0;
+    const byArea = MAP.axes === "alike" || MAP.axes === "pca";   // area colours where area names are drawn; else genre colours (the side list is the key)
+    S.forEach((s, i) => {
+      if (!shownSong(s)) return;   // its genre is unticked
+      const [x, y] = P[i], on = pick.has(i), inPl = mine.has(i), hov = i === MAP.hover, glow = lit && lit.has(i);
+      const r = hov ? 6.5 : on ? 5.2 : glow ? 4.6 : inPl ? 4.2 : 3.2, hue = byArea ? (BX.areas[s.c]?.hue ?? 230) : genreHue(genreOf(s));
+      const dim = (busy && !on && !inPl) || (lit && !glow && !on);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
+      ctx.fillStyle = `hsla(${hue}, 72%, ${dark ? 64 : 44}%, ${dim ? (lit ? .16 : .3) : 1})`;
+      if (on || hov || glow) { ctx.save(); ctx.shadowColor = `hsl(${hue}, 80%, 60%)`; ctx.shadowBlur = 12; ctx.fill(); ctx.restore(); } else ctx.fill();
+      if (on) { ctx.lineWidth = 2; ctx.strokeStyle = accent; ctx.beginPath(); ctx.arc(x, y, r + 2.6, 0, 7); ctx.stroke(); }
+      else if (inPl) { ctx.lineWidth = 1.4; ctx.strokeStyle = ink; ctx.beginPath(); ctx.arc(x, y, r + 2.2, 0, 7); ctx.stroke(); }
+    });
+    if (MAP.axes === "alike" || MAP.axes === "pca") {   // each area's name at its middle; small areas and overlapping names are left out
+      const groups = new Map();
+      S.forEach((s, i) => { if (!shownSong(s)) return; const g = groups.get(s.c) || { x: 0, y: 0, n: 0 }; g.x += P[i][0]; g.y += P[i][1]; g.n++; groups.set(s.c, g); });
+      ctx.font = "750 11.5px InterApp, Inter, system-ui, sans-serif"; ctx.textAlign = "center";
+      const placed = [], minN = Math.max(5, S.length * 0.012);
+      [...groups].sort((a, b) => b[1].n - a[1].n).forEach(([c, g]) => {
+        const a = BX.areas[c]; if (!a || !a.label || g.n < minN) return;
+        const w = ctx.measureText(a.label).width, x = g.x / g.n, y = g.y / g.n - 14, box = [x - w / 2 - 6, y - 12, x + w / 2 + 6, y + 4];
+        if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return;
+        placed.push(box);
+        ctx.lineWidth = 4; ctx.lineJoin = "round"; ctx.strokeStyle = bg; ctx.strokeText(a.label, x, y);
+        ctx.fillStyle = `hsl(${a.hue}, 70%, ${dark ? 74 : 32}%)`; ctx.fillText(a.label, x, y);
+      });
+    }
+    if (MAP.stroke && MAP.stroke.length > 1) {
+      ctx.save(); ctx.setLineDash([5, 5]); ctx.lineWidth = 1.6; ctx.strokeStyle = label; ctx.fillStyle = cssVar("--hover");
+      ctx.beginPath(); MAP.stroke.forEach((p, k) => k ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
+  function nearestDot(x, y, within = 12) {
+    let best = -1, bd = within * within;
+    MAP.cur.forEach((v, i) => { if (!shownSong(BX.S[i])) return; const p = mapScreen(v), d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  function insidePoly(poly, p) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
+  const inLoop = poly => MAP.cur.map((v, i) => i).filter(i => shownSong(BX.S[i]) && (!MAP.lit || MAP.lit.has(i)) && insidePoly(poly, mapScreen(MAP.cur[i])));
+  // Up to `want` songs spread over the whole circled area (round-robin over a 6x6 grid, random within each cell),
+  // no artist taking more than about 15%. Reroll draws again with a new seed; +10 takes more.
+  function spreadPick(ids, want) {
+    let seed = MAP.seed;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const cap = Math.max(2, Math.ceil(want * 0.15)), cells = new Map();
+    const pts = ids.map(i => mapScreen(MAP.cur[i])), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), wx = (Math.max(...xs) - x0) / 6 + 1e-6, wy = (Math.max(...ys) - y0) / 6 + 1e-6;
+    ids.forEach((i, k) => { const key = Math.min(5, Math.floor((pts[k][0] - x0) / wx)) * 6 + Math.min(5, Math.floor((pts[k][1] - y0) / wy)); (cells.get(key) || cells.set(key, []).get(key)).push([rnd(), i]); });
+    const queues = [...cells.values()].map(q => q.sort((a, b) => a[0] - b[0]).map(x => x[1]));
+    const out = [], per = new Map();
+    let progress = true;
+    while (out.length < want && progress) {
+      progress = false;
+      for (const q of queues) {
+        while (q.length) { const i = q.shift(), a = BX.S[i].a; if ((per.get(a) || 0) >= cap) continue; per.set(a, (per.get(a) || 0) + 1); out.push(i); progress = true; break; }
+        if (out.length >= want) break;
+      }
+    }
+    MAP.pool = ids.length; return out;
+  }
+  function showSel(idx) {
+    MAP.sel = idx;
+    const panel = $("blSel"); if (!panel) return;
+    panel.hidden = !idx.length;
+    if (MAP.poly) panel.classList.toggle("left", MAP.poly.reduce((t, p) => t + p[0], 0) / MAP.poly.length > MAP.W / 2);
+    if (!idx.length) { MAP.poly = null; drawMap(); return; }
+    const songs = idx.map(i => BX.S[i]), total = songs.reduce((t, s) => t + (s.len || 0), 0);
+    $("blSelTitle").textContent = `Circled · ${plural(idx.length, "song")} · ${Math.round(total / 60)} min`;
+    $("blSelPool").textContent = MAP.pool > idx.length ? `${idx.length} of ${MAP.pool} in this area, spread out` : "";
+    const byArea = new Map(); songs.forEach(x => byArea.set(x.c, (byArea.get(x.c) || 0) + 1));
+    const groups = [...byArea].filter(([c, n]) => BX.areas[c] && n >= Math.max(3, idx.length * 0.15)).sort((a, b) => b[1] - a[1]);
+    $("blGroups").hidden = groups.length < 2;
+    $("blGroups").replaceChildren(h("span", { class: "note" }, "Two vibes here. Keep only:"), ...groups.map(([c, n]) => h("button", { type: "button",
+      style: `border-color:hsl(${BX.areas[c].hue},60%,50%)`, onclick: () => showSel(idx.filter(i => BX.S[i].c === c)) }, `${BX.areas[c].label} ${n}`)));
+    $("blMore").hidden = $("blReroll").hidden = !(MAP.pool > idx.length);
+    $("blSelTags").replaceChildren(...vibeTags(songs, 4).map(t => h("span", { class: "chip acc" }, t)));
+    $("blSelList").replaceChildren(...songs.map(s => blRow(s, PL.ids.includes(s.id) ? "remove" : "add")));
+    drawMap();
+  }
+  function redrawLoop(more) {
+    if (!MAP.poly) return;
+    if (more) MAP.want += 10; else MAP.seed = (MAP.seed * 48271) % 2147483647;
+    showSel(spreadPick(inLoop(MAP.poly), MAP.want));
+  }
+  function wireMap(cv) {
+    let press = null;
+    cv.addEventListener("pointerdown", e => {
+      const r = cv.getBoundingClientRect(); press = { x: e.clientX - r.left, y: e.clientY - r.top, moved: false };
+      MAP.stroke = [[press.x, press.y]]; cv.setPointerCapture(e.pointerId); $("blTip").classList.remove("on");
+    });
+    cv.addEventListener("pointermove", e => {
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if (press) {
+        if (Math.hypot(x - press.x, y - press.y) > 5) press.moved = true;
+        const last = MAP.stroke.at(-1);
+        if (Math.hypot(x - last[0], y - last[1]) > 3) { MAP.stroke.push([x, y]); if (press.moved) MAP.preview = new Set(inLoop(MAP.stroke)); drawMap(); }
+        return;
+      }
+      const i = nearestDot(x, y);
+      if (i !== MAP.hover) { MAP.hover = i; drawMap(); }
+      const tip = $("blTip");
+      if (i < 0) { tip.classList.remove("on"); return; }
+      const s = BX.S[i], area = BX.areas[s.c]?.label;
+      tip.replaceChildren(songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a), h("span", {}, [s.g || area || "", s.bpm ? `${s.bpm} BPM` : ""].filter(Boolean).join(" · "))));
+      tip.classList.add("on");
+      tip.style.left = Math.min(MAP.W - tip.offsetWidth - 8, x + 14) + "px"; tip.style.top = Math.max(8, y - 54) + "px";
+    });
+    cv.addEventListener("pointerleave", () => { if (!press) { MAP.hover = -1; $("blTip")?.classList.remove("on"); drawMap(); } });
+    cv.addEventListener("pointerup", () => {
+      if (!press) return;
+      const p = press, stroke = MAP.stroke; press = null; MAP.stroke = null; MAP.preview = null;
+      if (!p.moved) {   // a click shows that song's album at the side
+        const i = nearestDot(p.x, p.y);
+        if (i >= 0) showAlbumSide(BX.S[i]);
+        drawMap(); return;
+      }
+      MAP.want = 30;
+      const ids = spreadPick(inLoop(stroke), MAP.want);
+      MAP.poly = ids.length ? stroke : null;
+      showSel(ids);
+      if (!ids.length) toast(MAP.lit ? "None of the lit songs are inside that loop" : "No songs inside that loop");
+    });
+    cv.addEventListener("keydown", e => { if (e.key === "Escape") { press = null; MAP.stroke = null; MAP.preview = null; drawMap(); } });
+  }
+  // vibe: light up songs whose tags match every typed word (or a mood word: its measured ranges, in this library)
+  function onVibe(e) {
+    const q = e.target.value.toLowerCase().trim(), out = $("blVibeN"), sugg = $("blSugg"), S = BX.S;
+    const show = (n, title) => { out.hidden = false; out.textContent = n ? plural(n, "song") : "none"; out.title = title || ""; };
+    if (q.length < 2) { MAP.lit = null; out.hidden = true; sugg.hidden = true; drawMap(); return; }
+    const mood = MOODS[q];
+    if (mood) {
+      MAP.lit = new Map(); S.forEach((s, i) => { if (shownSong(s) && inMood(s, mood)) MAP.lit.set(i, mood.tags.some(t => s.tm.has(t)) ? 1 : .6); });
+      show(MAP.lit.size, `“${q}” here means ${mood.say}, compared with the rest of your library`);
+      sugg.replaceChildren(h("span", { class: "chip acc" }, `${q}: ${mood.say} for your library`)); sugg.hidden = false; drawMap(); return;
+    }
+    const words = BX.tagCount.has(q) ? [q] : q.split(/[\s,]+/).filter(w => w.length > 1);
+    const flat = x => x.replace(/[\s-]+/g, "");
+    const fits = (t, w) => !BX.common.has(t) && (t.startsWith(w) || flat(t).startsWith(flat(w)) || t.split(/[\s-]+/).some(x => x.startsWith(w)));
+    MAP.lit = new Map();
+    S.forEach((s, i) => { if (!shownSong(s)) return; const hits = words.filter(w => s.tags.some(([t]) => fits(t, w))).length; if (hits) MAP.lit.set(i, hits / words.length); });
+    const last = words.at(-1) || "";
+    let tags = [...BX.tagCount].filter(([t]) => !BX.common.has(t) && t !== q && fits(t, last)).sort((a, b) => b[1] - a[1]).slice(0, 7);
+    const moods = Object.keys(MOODS).filter(m => m.startsWith(last) && m !== q).slice(0, 3);
+    if (!tags.length && !moods.length) tags = [...BX.tagCount].filter(([t]) => !BX.common.has(t) && t[0] === last[0]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const pickT = t => { const v = $("blVibe"); v.value = t; v.dispatchEvent(new Event("input")); };
+    sugg.replaceChildren(...moods.map(m => h("button", { type: "button", onclick: () => pickT(m) }, m, h("b", {}, " mood"))),
+      ...tags.map(([t, n]) => h("button", { type: "button", onclick: () => pickT(t) }, t, h("b", {}, ` ${n}`))));
+    sugg.hidden = !sugg.children.length;
+    show(MAP.lit.size, words.some(w => BX.common.has(w)) ? "Nearly every song has that tag, so it can't pick songs out" : "");
+    drawMap();
+  }
+
+  // ---- Recipe: rules the playlist follows; Refill grows it without drifting, Clean Up takes out what breaks them ----
+  const rNum = (v, dflt) => (v === "" || v == null || isNaN(+v)) ? dflt : +v;   // a blank box means no limit
+  function recipeDefaults() {   // start from what the playlist already is
+    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
+    if (!songs.length) return false;
+    const q = (f, a, b) => { const v = songs.map(f).sort((x, y) => x - y); return [v[Math.floor(v.length * a)], v[Math.ceil(v.length * b) - 1]]; };
+    const [e0, e1] = q(s => s.e, .05, .95), [b0, b1] = q(s => s.bpm, .05, .95);
+    Object.assign(RX, { e0: Math.max(0, Math.floor(e0 * 100) - 5), e1: Math.min(100, Math.ceil(e1 * 100) + 5),
+      b0: Math.max(30, b0 - 5), b1: Math.min(260, b1 + 5), size: Math.max(songs.length + 10, 30) });
+    return true;
+  }
+  function fitsRecipe(x) {
+    const e = x.e * 100;
+    if (e < rNum(RX.e0, 0) || e > rNum(RX.e1, 100)) return false;
+    if (x.bpm && (x.bpm < rNum(RX.b0, 0) || x.bpm > rNum(RX.b1, 999))) return false;
+    if (RX.mood && !inMood(x, MOODS[RX.mood])) return false;
+    const need = [...RX.tags].filter(([, st]) => st === "need").map(([t]) => t);
+    if (need.length && !need.some(t => x.tm.has(t))) return false;   // required tags: any one of them
+    for (const [t, st] of RX.tags) if (st === "ban" && x.tm.has(t)) return false;
+    return true;
+  }
+  function refill() {
+    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean), target = rNum(RX.size, 50), cap = rNum(RX.cap, 3) || 3, S = BX.S;
+    if (!songs.length && !RX.tags.size && !RX.mood) { toast("Pick a mood, require a tag or add a song first, so Refill knows the vibe"); return; }
+    if (songs.length >= target) { toast(`Already ${songs.length} of ${target}. Raise Size to add more`); return; }
+    const per = new Map(); songs.forEach(x => per.set(x.a, (per.get(x.a) || 0) + 1));
+    // candidates: the playlist's similar-song lists first (quick in any library); the whole library only if that runs dry
+    const near = new Set(); songs.forEach(x => (x.nb || []).forEach(j => near.add(S[j])));
+    if (!songs.length) S.forEach(c => { if (fitsRecipe(c)) near.add(c); });
+    const taken = new Set(PL.ids), need = [...RX.tags].filter(([, st]) => st === "need").map(([t]) => t), moodTags = RX.mood ? MOODS[RX.mood].tags : [];
+    const bonus = c => 0.3 * need.filter(t => c.tm.has(t)).length + 0.15 * moodTags.filter(t => c.tm.has(t)).length;
+    let pool = [...near].filter(c => c && !taken.has(c.id) && fitsRecipe(c));
+    if (pool.length < target - songs.length) pool = pool.concat(S.filter(c => !near.has(c) && !taken.has(c.id) && fitsRecipe(c)));
+    const anchor = songs.slice(0, 12), base = songs.slice(-20), add = [], scores = [];   // the first songs keep the vibe from drifting
+    if (!base.length) pool.sort((a, b) => bonus(b) - bonus(a));
+    pool = pool.slice(0, 1500);   // the best-placed candidates are plenty; keeps Refill quick in a big library
+    let stoppedEarly = false;
+    while (songs.length + add.length < target && pool.length) {
+      let bi = -1, bv = -Infinity;
+      const ref = [...anchor, ...base];
+      pool.forEach((c, k) => { if ((per.get(c.a) || 0) >= cap) return; const v = (ref.length ? ref.reduce((t, o) => t + vibeSim(c, o), 0) / ref.length : 0) + bonus(c); if (v > bv) { bv = v; bi = k; } });
+      if (bi < 0) break;
+      // stop rather than change the vibe: once picks are much weaker than the early ones, the rest sounds different
+      const early = scores.slice(0, 10).sort((x, y) => x - y)[Math.min(4, scores.length - 1)];
+      if (scores.length >= 8 && bv < 0.66 * early) { stoppedEarly = true; break; }
+      scores.push(bv);
+      const c = pool.splice(bi, 1)[0];
+      per.set(c.a, (per.get(c.a) || 0) + 1); add.push(c.id); taken.add(c.id);
+      if (anchor.length < 12) anchor.push(c); else { base.push(c); if (base.length > 20) base.shift(); }
+    }
+    if (!add.length) { toast("Nothing else in your library fits these rules. Loosen a range or a tag"); return; }
+    plRemember("Refill"); PL.ids.push(...add); plChanged();
+    const n = songs.length + add.length, short = n < target;
+    toast(`Added ${plural(add.length, "song")} that fit` + (!short ? "" : stoppedEarly ? `. Stopped at ${n}: the next ones would change the vibe. Refill again to go further` : `; that's all that fit (${n} of ${target})`));
+  }
+  function cleanUp() {
+    const cap = rNum(RX.cap, 3) || 3, per = new Map(), keep = new Set(), songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
+    const typical = x => songs.reduce((t, o) => t + (o === x ? 0 : vibeSim(x, o)), 0);
+    songs.slice().sort((a, b) => typical(b) - typical(a)).forEach(x => { if (!fitsRecipe(x) || (per.get(x.a) || 0) >= cap) return; per.set(x.a, (per.get(x.a) || 0) + 1); keep.add(x.id); });
+    const gone = PL.ids.length - keep.size;
+    if (!gone) { toast("Every song already follows the rules"); return; }
+    plRemember("Clean Up"); PL.ids = PL.ids.filter(id => keep.has(id)); plChanged();
+    toast(`Removed ${plural(gone, "song")} that broke the rules`);
+  }
+  function renderRecipe() {
+    const box = $("blRecipe"); if (!box) return;
+    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
+    $("blMoods").replaceChildren(...MOOD_CHIPS.map(m => h("button", { type: "button", class: RX.mood === m ? "need" : "", "aria-pressed": String(RX.mood === m), title: MOODS[m].say,
+      onclick: () => { RX.mood = RX.mood === m ? "" : m; renderRecipe(); } }, m)));
+    const tags = [...new Set([...RX.tags.keys(), ...vibeTags(songs, 8)])];
+    $("blRTags").replaceChildren(...tags.map(t => h("button", { type: "button", class: RX.tags.get(t) || "", "aria-pressed": String(RX.tags.has(t)),
+      title: { need: "Required: songs need this tag (or another required one). Click to ban it", ban: "Banned: no song may have it. Click to clear" }[RX.tags.get(t)] || "Click to require this tag",
+      onclick: () => { const st = RX.tags.get(t); if (!st) RX.tags.set(t, "need"); else if (st === "need") RX.tags.set(t, "ban"); else RX.tags.delete(t); renderRecipe(); } }, t)));
+    const broken = songs.filter(x => !fitsRecipe(x)).length, fit = BX.S.filter(fitsRecipe).length;
+    $("blRStatus").textContent = `${plural(songs.length, "song")} now${broken ? ` · ${broken} break the rules` : ""} · ${fit.toLocaleString()} in your library fit`;
+  }
+  function recipePanel() {
+    const num = (key, label, min, max) => h("input", { type: "number", min, max, value: RX[key], "aria-label": label, placeholder: "any",
+      oninput: e => { RX[key] = e.target.value; renderRecipe(); } });
+    const res = h("div", { class: "bl-res", id: "blTagRes", hidden: true });
+    const add = h("input", { type: "search", placeholder: "Add a tag (shoegaze, 80s, female vocalists…)", "aria-label": "Add a tag to the recipe", autocomplete: "off",
+      oninput: e => {
+        const q = e.target.value.trim().toLowerCase();
+        const found = q.length < 2 ? [] : [...BX.tagCount].filter(([t]) => !BX.common.has(t) && t.includes(q)).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        res.hidden = !found.length;
+        res.replaceChildren(...found.map(([t, n]) => h("button", { type: "button", onclick: () => { RX.tags.set(t, "need"); e.target.value = ""; res.hidden = true; renderRecipe(); } }, t, h("span", {}, plural(n, "song")))));
+      } });
+    return h("div", { class: "bl-recipe", id: "blRecipe", hidden: !RX.open },
+      h("h4", {}, "MOOD (for your library)"), h("div", { class: "bl-chips", id: "blMoods" }),
+      h("h4", {}, "TAGS · click: require, again: ban"), h("div", { class: "bl-chips", id: "blRTags" }), h("div", { class: "bl-addtag" }, add, res),
+      h("div", { class: "bl-ranges" },
+        "Energy", num("e0", "Lowest energy, 0 to 100", 0, 100), "to", num("e1", "Highest energy, 0 to 100", 0, 100),
+        "BPM", num("b0", "Slowest tempo in BPM", 30, 260), "to", num("b1", "Fastest tempo in BPM", 30, 260),
+        "Per artist", num("cap", "Most songs per artist", 1, 50), "Size", num("size", "Songs to aim for", 1, 2000)),
+      h("div", { class: "row" }, h("button", { class: "btn primary small", type: "button", id: "blRefill", onclick: refill, title: "Add songs like the playlist that follow these rules" }, "Refill"),
+        h("button", { class: "btn small", type: "button", onclick: cleanUp, title: "Take out songs that break these rules (and extra songs past the per-artist limit)" }, "Clean Up")),
+      h("p", { class: "note", id: "blRStatus" }));
+  }
+
+  // ---- open and save playlist files ----
+  function openMenu() {
+    const sel = h("select", { class: "btn", id: "blOpen", "aria-label": "Open a playlist", onchange: e => { const v = e.target.value; e.target.value = ""; if (v) openPlaylist(v); } },
+      h("option", { value: "" }, "Open…"), h("option", { value: "\u0000new" }, "New playlist"));
+    const fill = list => sel.append(...list.map(p => h("option", { value: p.name }, `${p.name} (${p.songs})${p.synced ? " · synced" : ""}`)));
+    if (IN_APP) apiReady.then(() => window.pywebview.api.playlist_files()).then(fill, () => {});
+    return sel;
+  }
+  function closePlaylist() {
+    if (!PL.ids.length && !PL.from && PL.name === "New playlist") return;
+    const was = PL.from || PL.name;
+    plRemember(`Closing ${was}`); PL.ids = []; PL.name = "New playlist"; PL.from = ""; saveArmed = "";
+    $("blName").value = PL.name; $("blSave").textContent = "Save"; plChanged();
+    toast(`Closed “${was}”. Undo brings it back`);
+  }
+  function openPlaylist(name) {
+    if (name === "\u0000new") { plRemember("New playlist"); PL.ids = []; PL.name = "New playlist"; PL.from = ""; $("blName").value = PL.name; plChanged(); return; }
+    apiReady.then(() => window.pywebview.api.open_playlist_file(name)).then(r => {
+      plRemember(`Opening ${r.name}`);
+      PL.ids = r.ids.filter(id => BX.byId.has(id));
+      PL.name = r.synced ? `${r.name} (my version)` : r.name; PL.from = r.synced ? "" : r.name;
+      $("blName").value = PL.name; plChanged();
+      toast(r.synced ? `“${r.name}” is one of My Playlists, which Update rewrites, so saving makes your own copy` : `Opened “${r.name}”` + (r.missing ? ` (${r.missing} songs aren't in your library)` : ""));
+    }, e => toast(`Couldn't open it (${errText(e)})`));
+  }
+  function savePlaylist() {
+    const name = (PL.name || "").trim();
+    if (!name) { toast("Give the playlist a name first"); $("blName").focus(); return; }
+    if (!IN_APP) { toast(`Would save “${name}” with ${plural(PL.ids.length, "song")} to Playlists`); return; }
+    const replace = name === PL.from || saveArmed === name;
+    apiReady.then(() => window.pywebview.api.save_playlist_file(name, PL.ids, replace)).then(r => {
+      PL.from = r.name; saveArmed = ""; savePL(); $("blSave").textContent = "Save";
+      toast(`Saved “${r.name}” (${plural(r.songs, "song")}) in your Playlists folder`);
+    }, e => {
+      const msg = errText(e);
+      if (/already exists/.test(msg)) { saveArmed = name; $("blSave").textContent = `Replace “${name}”?`; setTimeout(() => { if (saveArmed === name) { saveArmed = ""; if ($("blSave")) $("blSave").textContent = "Save"; } }, 5000); return; }
+      toast(`Couldn't save (${msg})`);
+    });
+  }
+
+  // ---- the song table: every song with how it sounds, sortable and filterable ----
+  const TB = { pane: (() => { try { return localStorage.getItem("phx-builder-pane") === "table" ? "table" : "map"; } catch (e) { return "map"; } })(),
+    sort: "e", dir: -1, q: "", bpm0: "", bpm1: "", e0: "", limit: 300 };
+  const TB_COLS = [   // key, header, sort value, first click direction, tooltip
+    ["t", "Song", s => s.t.toLowerCase(), 1, ""], ["g", "Genre", s => s.g || "~", 1, ""],
+    ["c", "Area", s => BX.areas[s.c]?.label || "~", 1, "The group it sits in on the map"],
+    ["bpm", "BPM", s => s.bpm, -1, "Measured tempo (sometimes reads double or half speed)"],
+    ["e", "Energy", s => s.e, -1, "Loudness, ranked against your other songs (100 = loudest)"],
+    ["m", "Mood", s => s.m, -1, "Darker (minor, dull) to brighter (major, sparkly), ranked against your other songs"],
+    ["d", "Beat", s => s.d, -1, "How clear and steady the beat is, ranked"],
+    ["b", "Bright", s => s.b, -1, "How much treble and sparkle, ranked"],
+    ["len", "Length", s => s.len || 0, -1, ""]];
+  function tableRows() {
+    const words = norm(TB.q).split(" ").filter(Boolean), lo = rNum(TB.bpm0, 0), hi = rNum(TB.bpm1, 999), em = rNum(TB.e0, 0) / 100;
+    let rows = BX.S.filter(s => shownSong(s) && (!s.bpm || (s.bpm >= lo && s.bpm <= hi)) && s.e >= em &&
+      words.every(w => norm(`${s.t} ${s.a} ${s.g || ""} ${s.tags.map(t => t[0]).join(" ")}`).includes(w)));
+    const col = TB_COLS.find(c => c[0] === TB.sort);
+    if (col) rows = rows.slice().sort((a, b) => { const x = col[2](a), y = col[2](b); return (x > y ? 1 : x < y ? -1 : 0) * TB.dir; });
+    return rows;
+  }
+  function renderTable() {
+    const body = $("blTbody"); if (!body) return;
+    const rows = tableRows(), shown = rows.slice(0, TB.limit), inPl = new Set(PL.ids);
+    $("blTCount").textContent = rNum(TB.bpm0, 0) > rNum(TB.bpm1, 999) ? "The lowest BPM is above the highest" : `${rows.length.toLocaleString()} of ${BX.S.length.toLocaleString()} songs`
+      + (GF.size ? ` (${plural([...GF].filter(g => BX.S.some(s => genreOf(s) === g)).length, "genre")} hidden)` : "");
+    const WIDTH = { g: 86, c: 124, bpm: 52, e: 70, m: 70, d: 70, b: 70, len: 58 };   // the song column takes the rest
+    $("blThead").replaceChildren(h("tr", {}, h("th", { style: "width:42px" }), ...TB_COLS.map(([k, name, , first, tip]) =>
+      h("th", { class: "sortable", style: WIDTH[k] ? `width:${WIDTH[k]}px` : null, title: tip || null, "aria-sort": TB.sort === k ? (TB.dir > 0 ? "ascending" : "descending") : null,
+        onclick: () => { TB.dir = TB.sort === k ? -TB.dir : first; TB.sort = k; renderTable(); } }, name + (TB.sort === k ? (TB.dir > 0 ? " ↑" : " ↓") : "")))));
+    const bar = v => h("span", { class: "bl-bar-v" }, h("span", { style: `--v:${Math.round(v * 100)}%` }), h("small", {}, Math.round(v * 100)));
+    body.replaceChildren(...shown.map(s => { const mine = inPl.has(s.id), area = BX.areas[s.c];
+      return h("tr", { class: "r" + (mine ? " in" : ""), onclick: e => { if (!e.target.closest("button")) showAlbumSide(s); } },
+        h("td", {}, h("button", { type: "button", class: "bl-add", "aria-pressed": String(mine), "aria-label": `${mine ? "Remove" : "Add"} ${s.t}`, title: mine ? "In the playlist: click to take it out" : "Add to the playlist",
+          onclick: () => mine ? plRemove(s.id) : plAdd([s.id], true) }, icon(mine ? "check" : "plus"))),
+        h("td", { class: "bl-t" }, h("div", {}, songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)))),
+        h("td", { class: "dim" }, s.g || "–"),
+        h("td", { class: "dim" }, area ? [h("i", { class: "bl-dot", style: `background:hsl(${area.hue},70%,55%)` }), area.label] : "–"),
+        h("td", { class: "time" }, s.bpm || "–"), h("td", {}, bar(s.e)), h("td", {}, bar(s.m)), h("td", {}, bar(s.d)), h("td", {}, bar(s.b)),
+        h("td", { class: "time" }, mins(s.len || 0))); }),
+      ...(rows.length > shown.length ? [h("tr", {}, h("td", { colspan: 10, style: "text-align:center;padding:12px" },
+        h("button", { type: "button", class: "btn small", onclick: () => { TB.limit += 300; renderTable(); } }, `Show more (${(rows.length - shown.length).toLocaleString()} left)`)))] : []));
+  }
+  function tableCard() {
+    const box = (key, label, ph) => h("input", { type: "number", class: "bl-tnum", value: TB[key], placeholder: ph, "aria-label": label,
+      oninput: e => { TB[key] = e.target.value; TB.limit = 300; renderTable(); } });
+    let armed = false;
+    return h("section", { class: "bl-map bl-table", "aria-label": "Every song and how it sounds" },
+      h("div", { class: "bl-bar" },
+        h("label", { class: "bl-vibebox" }, icon("search"), h("input", { type: "search", class: "bl-vibe", id: "blTq", value: TB.q, autocomplete: "off",
+          placeholder: "Filter by title, artist, genre or tag", "aria-label": "Filter the songs", oninput: e => { TB.q = e.target.value; TB.limit = 300; renderTable(); } })),
+        h("span", { class: "note" }, "BPM"), box("bpm0", "Slowest BPM", "from"), box("bpm1", "Fastest BPM", "to"),
+        h("span", { class: "note" }, "Energy at least"), box("e0", "Lowest energy, 0 to 100", "0"),
+        h("button", { class: "btn small", type: "button", id: "blAddShown", onclick: () => {
+          const rows = tableRows();
+          if (!rows.length) { toast("No songs match the filters"); return; }
+          if (rows.length > 100 && !armed) { armed = true; toast(`That's ${rows.length.toLocaleString()} songs. Click again to add them all`); setTimeout(() => { armed = false; }, 4000); return; }
+          plAdd(rows.map(s => s.id)); } }, icon("plus"), "Add All Shown")),
+      h("p", { class: "note", id: "blTCount" }),
+      h("div", { class: "bl-split" }, genreList(), h("div", { class: "bl-tscroll" }, h("table", { class: "tbl" }, h("thead", { id: "blThead" }), h("tbody", { id: "blTbody" })))));
+  }
+  function showPane(which) {
+    TB.pane = which; try { localStorage.setItem("phx-builder-pane", which); } catch (e) {}
+    document.querySelectorAll("#blPane button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pane === which)));
+    const old = document.querySelector("#view .bl-map"); if (!old) return;
+    if (which === "table") { old.replaceWith(tableCard()); renderTable(); return; }
+    const viz = { eras: ["exEras", "Your songs by release year, stacked by genre. Hover for a year's genres; click to list that year's songs."],
+      stars: ["exStars", "Each star is an artist, placed where their songs sit on the map and sized by songs; lines join artists that sound alike. Click a star for its sound and songs."],
+      tree: ["exTree", "Genre, then map area, then artist: each box is sized by its songs. Click an artist."] }[which];
+    if (viz) { old.replaceWith(vizCard(...viz)); watchPane(viz[0]); renderPane(); return; }
+    old.replaceWith(mapCard());
+    const cv = $("blCv"); wireMap(cv); new ResizeObserver(() => sizeMap()).observe(cv); sizeMap(); showSel(MAP.sel);
+  }
+  // A new playlist from songs picked in Explore: the builder takes over (Undo there brings back the old one)
+  function newPlaylistFrom(ids) {
+    if (!ids.length) return;
+    plRemember("New playlist"); PL.ids = ids.slice(); PL.name = "New playlist"; PL.from = ""; saveArmed = ""; savePL();
+    toast(`New playlist with ${plural(ids.length, "song")}`); go("builder");
+  }
+
+  // ---------- Explore Library: the map and the table of every song, for looking around ----------
+  let exAlbum = null;   // the song whose album shows in the side panel
+  function viewExplore() {
+    const body = h("div", { class: "ex-body" }, h("div", { class: "empty" }, "Building the map of your library…"));
+    const pane = h("div", { class: "seg", id: "blPane", role: "group", "aria-label": "Show the songs as" },
+      EX_PANES.map(([k, t]) => h("button", { type: "button", "data-pane": k, "aria-pressed": String(TB.pane === k), onclick: () => showPane(k) }, t)));
+    const page = h("div", { class: "explore" }, head("Explore Library", "Your songs laid out by how they sound. Click a dot to see its album; draw a loop to circle a vibe.", pane), body);
+    builderData().then(() => {
+      if (!page.isConnected) return;
+      if (BX.S.length < 8) { body.replaceChildren(h("div", { class: "empty" }, "The map needs a few more songs. Download some, then come back.")); return; }
+      body.replaceChildren(h("section", { class: "bl-map" }), h("aside", { class: "ex-album", id: "exAlbum", hidden: true, "aria-label": "Album" }));
+      showPane(EX_PANES.some(([k]) => k === TB.pane) ? TB.pane : "map");
+      if (exAlbum && BX.byId.has(exAlbum)) showAlbumSide(BX.byId.get(exAlbum));
+    }, e => body.replaceChildren(h("div", { class: "empty" }, `Couldn't build the map (${errText(e)}).`)));
+    return page;
+  }
+  function showAlbumSide(s) {
+    const box = $("exAlbum"), al = s && L.albums[s.alb]; if (!box) return;
+    if (!al) { box.hidden = true; exAlbum = null; return; }
+    exAlbum = s.id;
+    const songs = al.songs.map(i => L.songs[i]).sort((a, b) => (a.n || 99) - (b.n || 99) || a.t.localeCompare(b.t)), inPl = new Set(PL.ids);
+    box.hidden = false;
+    box.replaceChildren(
+      h("button", { type: "button", class: "bl-close ex-x", title: "Close", "aria-label": "Close the album", onclick: () => { box.hidden = true; exAlbum = null; } }, icon("x")),
+      cover(al),
+      h("div", { class: "ex-atitle" }, h("b", {}, al.name), h("span", {}, [al.artist, al.year].filter(Boolean).join(" · "))),
+      fingerprintBlock(songs.map(x => BX.byId.get(x.id)).filter(Boolean), "this album"),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(x => x.id)) }, icon("play"), "Play"),
+        h("a", { class: "btn small", href: "#album-" + al.id }, "Open Album")),
+      h("div", { class: "ex-tracks" }, songs.map(x => h("div", { class: "ex-track" + (x.id === s.id ? " cur" : "") },
+        h("button", { type: "button", class: "ex-play", title: "Play", "aria-label": `Play ${x.t}`, onclick: () => playSongs([x.id]) }, icon("play")),
+        h("span", { title: x.t }, x.t),
+        h("button", { type: "button", class: "bl-add", "aria-pressed": String(inPl.has(x.id)), title: inPl.has(x.id) ? "In the playlist you're building: click to take it out" : "Add to the playlist you're building",
+          "aria-label": `${inPl.has(x.id) ? "Remove" : "Add"} ${x.t}`, onclick: () => { inPl.has(x.id) ? plRemove(x.id) : plAdd([x.id]); showAlbumSide(s); } }, icon(inPl.has(x.id) ? "check" : "plus"))))));
+  }
+
+  // ---------- Explore: more ways to see the library (all follow the genre list on the left) ----------
+  const EX_PANES = [["map", "Map"], ["table", "Table"], ["eras", "Eras"], ["stars", "Artists"], ["tree", "Treemap"]];
+  const shownSongs = () => BX.S.filter(shownSong);
+  const svgEl = (tag, attrs = {}, ...kids) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); kids.flat().forEach(k => k != null && e.append(k.nodeType ? k : document.createTextNode(String(k)))); return e; };
+  function vizCard(id, note) {   // a pane: the genre list, then a box the pane draws into (it redraws when the box resizes)
+    const box = h("div", { class: "ex-viz", id });
+    const card = h("section", { class: "bl-map", "aria-label": note }, h("div", { class: "bl-split" }, genreList(), box), h("p", { class: "note" }, note));
+    return card;
+  }
+  function renderPane() {
+    ({ eras: renderEras, stars: renderStars, tree: renderTree })[TB.pane]?.();
+  }
+  function watchPane(id) {
+    const el = $(id); if (!el) return;
+    let w = 0; new ResizeObserver(() => { const nw = Math.round(el.getBoundingClientRect().width); if (nw && nw !== w) { w = nw; renderPane(); } }).observe(el);
+  }
+  const vizTip = (box, html, x, y) => {
+    let tip = box.querySelector(".bl-tip"); if (!tip) { tip = h("div", { class: "bl-tip" }); box.append(tip); }
+    if (!html) { tip.classList.remove("on"); return; }
+    tip.replaceChildren(...html); tip.classList.add("on");
+    const bw = box.clientWidth; tip.style.left = Math.min(bw - tip.offsetWidth - 6, x + 14) + "px"; tip.style.top = Math.max(6, y - 40) + "px";
+  };
+
+  // ---- sound fingerprints: average energy, mood, beat, brightness and tempo (ranks in your library) ----
+  const FP_AXES = [["Energy", s => s.e], ["Mood", s => s.m], ["Beat", s => s.d], ["Bright", s => s.b], ["Tempo", s => BX.bpmRank.get(s.id) ?? .5]];
+  const fingerprint = songs => FP_AXES.map(([, f]) => songs.length ? songs.reduce((t, s) => t + f(s), 0) / songs.length : .5);
+  function radar(sets, size = 190) {   // sets: [{ v: [5 numbers 0-1], color, label, dash }]
+    const c = size / 2, R = size / 2 - 28, pt = (k, v) => { const a = -Math.PI / 2 + k * 2 * Math.PI / FP_AXES.length; return [c + Math.cos(a) * R * v, c + Math.sin(a) * R * v]; };
+    const poly = v => v.map((x, k) => pt(k, Math.max(.04, x)).join(",")).join(" ");
+    return svgEl("svg", { class: "ex-radar", viewBox: `0 0 ${size} ${size}`, width: size, height: size, role: "img",
+      "aria-label": sets.map(s => `${s.label}: ` + FP_AXES.map(([n], k) => `${n} ${Math.round(s.v[k] * 100)}`).join(", ")).join("; ") },
+      [.25, .5, .75, 1].map(r => svgEl("polygon", { points: poly(FP_AXES.map(() => r)), class: "grid" })),
+      FP_AXES.map(([n], k) => { const [x, y] = pt(k, 1), [lx, ly] = pt(k, 1.18); return [svgEl("line", { x1: c, y1: c, x2: x, y2: y, class: "grid" }),
+        svgEl("text", { x: lx, y: ly + 4, "text-anchor": Math.abs(lx - c) < 4 ? "middle" : lx < c ? "end" : "start" }, n)]; }),
+      sets.map(s => svgEl("polygon", { points: poly(s.v), fill: s.color, "fill-opacity": s.dash ? 0 : .22, stroke: s.color, "stroke-width": 1.8, "stroke-dasharray": s.dash ? "4 3" : null },
+        svgEl("title", {}, s.label))));
+  }
+  const libFingerprint = () => fingerprint(BX.S);
+  function fpLegend(sets) {
+    return h("div", { class: "ex-fplegend" }, sets.map(s => h("span", {}, h("i", { style: `border-color:${s.color};${s.dash ? "border-style:dashed" : `background:${s.color}`}` }), s.label)));
+  }
+  function fingerprintBlock(songs, label) {
+    const sets = [{ v: fingerprint(songs), color: cssVar("--accent"), label }, { v: libFingerprint(), color: cssVar("--ink-3"), label: "your whole library", dash: true }];
+    return h("div", { class: "ex-fp" }, radar(sets), fpLegend(sets));
+  }
+
+  // ---- a list of songs in the side panel (an artist, a day's downloads) ----
+  function sideSongs(songs) {
+    const inPl = new Set(PL.ids);
+    return h("div", { class: "ex-tracks" }, songs.map(x => h("div", { class: "ex-track" },
+      h("button", { type: "button", class: "ex-play", title: "Play", "aria-label": `Play ${x.t}`, onclick: () => playSongs([x.id]) }, icon("play")),
+      h("span", { title: `${x.t} · ${x.a}` }, x.t, h("small", {}, ` · ${x.a}`)),
+      h("button", { type: "button", class: "bl-add", "aria-pressed": String(inPl.has(x.id)), title: inPl.has(x.id) ? "In the playlist you're building: click to take it out" : "Add to the playlist you're building",
+        "aria-label": `${inPl.has(x.id) ? "Remove" : "Add"} ${x.t}`, onclick: e => { inPl.has(x.id) ? (plRemove(x.id), inPl.delete(x.id)) : (plAdd([x.id]), inPl.add(x.id));
+          const b = e.currentTarget, on = inPl.has(x.id); b.setAttribute("aria-pressed", String(on)); b.replaceChildren(icon(on ? "check" : "plus")); } }, icon(inPl.has(x.id) ? "check" : "plus")))));
+  }
+  function sideBox() { const box = $("exAlbum"); if (box) { box.hidden = false; exAlbum = null; } return box; }
+  function showArtistSide(name, compare) {
+    const box = sideBox(); if (!box) return;
+    const songs = BX.S.filter(s => s.a === name).sort((a, b) => (b.yr || 0) - (a.yr || 0));
+    if (!songs.length) { box.hidden = true; return; }
+    const g = new Map(); songs.forEach(s => g.set(genreOf(s), (g.get(genreOf(s)) || 0) + 1));
+    const top = [...g].sort((a, b) => b[1] - a[1])[0][0], lib = artistOf(name);
+    const others = [...new Set(BX.S.map(s => s.a))].filter(a => a !== name).sort((a, b) => a.localeCompare(b));
+    const sets = [{ v: fingerprint(songs), color: cssVar("--accent"), label: name }];
+    if (compare) sets.push({ v: fingerprint(BX.S.filter(s => s.a === compare)), color: `hsl(${genreHue(genreOf(BX.S.find(s => s.a === compare)))},70%,55%)`, label: compare });
+    sets.push({ v: libFingerprint(), color: cssVar("--ink-3"), label: "your whole library", dash: true });
+    box.replaceChildren(
+      h("button", { type: "button", class: "bl-close ex-x2", title: "Close", "aria-label": "Close", onclick: () => { box.hidden = true; } }, icon("x")),
+      h("div", { class: "ex-atitle" }, h("b", {}, name), h("span", {}, `${plural(songs.length, "song")} · mostly ${top}`)),
+      h("div", { class: "ex-fp" }, radar(sets), fpLegend(sets)),
+      h("select", { class: "btn small", "aria-label": "Compare with another artist", onchange: e => showArtistSide(name, e.target.value || null) },
+        h("option", { value: "" }, "Compare with…"), others.map(a => h("option", { value: a, selected: a === compare }, a))),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(s => s.id)) }, icon("play"), "Play"),
+        h("button", { class: "btn small", type: "button", onclick: () => newPlaylistFrom(songs.map(s => s.id)) }, "New Playlist"),
+        lib ? h("a", { class: "btn small", href: "#artist-" + lib.id }, "Artist") : null),
+      sideSongs(songs));
+  }
+  function showSongsSide(day, songs, title, what = "that day") {
+    const box = sideBox(); if (!box) return;
+    box.replaceChildren(
+      h("button", { type: "button", class: "bl-close ex-x2", title: "Close", "aria-label": "Close", onclick: () => { box.hidden = true; } }, icon("x")),
+      h("div", { class: "ex-atitle" }, h("b", {}, title || new Date(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })),
+        h("span", {}, `${plural(songs.length, "song")}${title ? "" : " added"}`)),
+      fingerprintBlock(songs, what),
+      h("div", { class: "row" }, h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(s => s.id)) }, icon("play"), "Play"),
+        h("button", { class: "btn small", type: "button", onclick: () => newPlaylistFrom(songs.map(s => s.id)) }, "New Playlist")),
+      sideSongs(songs));
+  }
+
+  // ---- Eras: genres through the years, as a stream ----
+  function renderEras() {
+    const box = $("exEras"); if (!box) return;
+    const W = box.clientWidth, H = Math.max(360, Math.min(620, window.innerHeight - 300)), padL = 10, padB = 28;
+    const songs = shownSongs().filter(s => s.yr > 1900);
+    if (songs.length < 5) { box.replaceChildren(h("p", { class: "note" }, "Not enough songs with a release year to show.")); return; }
+    const byG = new Map(); songs.forEach(s => byG.set(genreOf(s), (byG.get(genreOf(s)) || 0) + 1));
+    const top = [...byG].sort((a, b) => b[1] - a[1]).slice(0, 9).map(([g]) => g), bands = byG.size > top.length ? [...top, "Other"] : top;
+    const y0 = Math.min(...songs.map(s => s.yr)), y1 = Math.max(...songs.map(s => s.yr)), years = y1 - y0 + 1;
+    const counts = bands.map(() => new Float64Array(years));
+    songs.forEach(s => { const k = top.includes(genreOf(s)) ? top.indexOf(genreOf(s)) : bands.length - 1; counts[k][s.yr - y0]++; });
+    const smooth = a => a.map((v, i) => (2 * v + (a[i - 1] || 0) + (a[i + 1] || 0)) / 4);   // so one-song years don't spike
+    const sm = counts.map(c => smooth([...c]));
+    const totals = Array.from({ length: years }, (_, i) => sm.reduce((t, c) => t + c[i], 0)), maxT = Math.max(...totals) || 1;
+    const X = i => padL + (years === 1 ? .5 : i / (years - 1)) * (W - 2 * padL), Yv = v => (v / maxT) * (H - padB - 10) / 2, mid = (H - padB) / 2;
+    const paths = [], base = totals.map(t => -t / 2);   // stream: centred on the middle line
+    bands.forEach((g, k) => {
+      const lo = base.slice(), hi = base.map((b, i) => b + sm[k][i]);
+      const d = hi.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${(mid + Yv(v)).toFixed(1)}`).join("") + lo.map((v, i) => i).reverse().map(i => `L${X(i).toFixed(1)},${(mid + Yv(lo[i])).toFixed(1)}`).join("") + "Z";
+      for (let i = 0; i < years; i++) base[i] = hi[i];
+      paths.push(svgEl("path", { d, fill: g === "Other" ? "hsl(0,0%,55%)" : `hsl(${genreHue(g)},68%,55%)`, "fill-opacity": .85, stroke: cssVar("--raised"), "stroke-width": .6 }, svgEl("title", {}, g)));
+    });
+    const step = years > 50 ? 10 : years > 20 ? 5 : years > 8 ? 2 : 1, ticks = [];
+    for (let yr = Math.ceil(y0 / step) * step; yr <= y1; yr += step) ticks.push(svgEl("text", { x: X(yr - y0), y: H - 8, "text-anchor": "middle", class: "tick" }, yr));
+    const guide = svgEl("line", { y1: 0, y2: H - padB, class: "guide", visibility: "hidden" });
+    const svg = svgEl("svg", { width: W, height: H, class: "ex-eras", role: "img", "aria-label": `Your songs by release year, ${y0} to ${y1}, coloured by genre` }, paths, ticks, guide);
+    svg.addEventListener("pointermove", e => {
+      const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(years - 1, Math.round((e.clientX - r.left - padL) / (W - 2 * padL) * (years - 1))));
+      guide.setAttribute("x1", X(i)); guide.setAttribute("x2", X(i)); guide.setAttribute("visibility", "visible");
+      const rows = bands.map((g, k) => [g, counts[k][i]]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+      vizTip(box, [h("div", {}, h("b", {}, `${y0 + i}`), h("span", {}, rows.length ? rows.map(([g, n]) => `${g} ${n}`).join(" · ") : "no songs"))], e.clientX - r.left, e.clientY - r.top);
+    });
+    svg.addEventListener("pointerleave", () => { guide.setAttribute("visibility", "hidden"); vizTip(box, null); });
+    svg.addEventListener("click", e => {
+      const r = svg.getBoundingClientRect(), i = Math.round((e.clientX - r.left - padL) / (W - 2 * padL) * (years - 1));
+      const these = songs.filter(s => s.yr === y0 + i); if (these.length) showSongsSide(null, these, `Released in ${y0 + i}`, `${y0 + i}`);
+    });
+    box.replaceChildren(svg, h("div", { class: "ex-fplegend" }, bands.map(g => h("span", {}, h("i", { style: `background:${g === "Other" ? "hsl(0,0%,55%)" : `hsl(${genreHue(g)},68%,55%)`}` }), g))));
+  }
+
+  // ---- Artists: a constellation. Stars sit where their songs sit on the map, sized by songs, linked to the artists they sound most like ----
+  const STARS = { nodes: [], hover: -1 };
+  function renderStars() {
+    const box = $("exStars"); if (!box) return;
+    let cv = box.querySelector("canvas");
+    if (!cv) { cv = h("canvas", { class: "ex-stars", "aria-label": "Your artists as stars: close ones sound alike; click one to see it" }); box.replaceChildren(cv); wireStars(cv, box); }
+    const songs = shownSongs(), by = new Map();
+    songs.forEach(s => { const n = by.get(s.a) || { name: s.a, songs: [], x: 0, y: 0, g: new Map() }; n.songs.push(s); n.x += s.x; n.y += s.y; n.g.set(genreOf(s), (n.g.get(genreOf(s)) || 0) + 1); by.set(s.a, n); });
+    const nodes = [...by.values()].map(n => ({ ...n, x: n.x / n.songs.length, y: n.y / n.songs.length, genre: [...n.g].sort((a, b) => b[1] - a[1])[0][0] }));
+    const idx = new Map(nodes.map((n, i) => [n.name, i])), w = new Map();
+    songs.forEach(s => s.nb.slice(0, 10).forEach(j => { const o = BX.S[j]; if (!o || o.a === s.a || !idx.has(o.a)) return; const a = idx.get(s.a), b = idx.get(o.a), k = a < b ? `${a},${b}` : `${b},${a}`; w.set(k, (w.get(k) || 0) + 1); }));
+    const best = new Map(); [...w].forEach(([k, v]) => { const [a, b] = k.split(",").map(Number); [[a, b], [b, a]].forEach(([p, q]) => { const l = best.get(p) || []; l.push([q, v]); best.set(p, l); }); });
+    const links = new Set(); best.forEach((l, p) => l.sort((x, y) => y[1] - x[1]).slice(0, 2).forEach(([q]) => links.add(p < q ? `${p},${q}` : `${q},${p}`)));
+    Object.assign(STARS, { nodes, links: [...links].map(k => k.split(",").map(Number)) });
+    const r = box.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, H = Math.max(420, Math.min(720, window.innerHeight - 280));
+    cv.style.height = H + "px"; cv.width = Math.round(r.width * dpr); cv.height = Math.round(H * dpr);
+    STARS.W = r.width; STARS.H = H; STARS.dpr = dpr; drawStars(cv);
+  }
+  const starXY = n => [30 + n.x * (STARS.W - 60), 24 + n.y * (STARS.H - 48)];
+  const starR = n => 2.5 + Math.sqrt(n.songs.length) * 2.2;
+  function drawStars(cv) {
+    const ctx = cv.getContext("2d"), dark = isDark(); ctx.setTransform(STARS.dpr, 0, 0, STARS.dpr, 0, 0); ctx.clearRect(0, 0, STARS.W, STARS.H);
+    const P = STARS.nodes.map(starXY), hov = STARS.hover, near = new Set(hov >= 0 ? STARS.links.filter(([a, b]) => a === hov || b === hov).flat() : []);
+    STARS.links.forEach(([a, b]) => { const on = a === hov || b === hov; ctx.strokeStyle = on ? cssVar("--accent") : (dark ? "rgba(255,255,255,.10)" : "rgba(0,0,0,.10)"); ctx.lineWidth = on ? 1.6 : 1; ctx.beginPath(); ctx.moveTo(...P[a]); ctx.lineTo(...P[b]); ctx.stroke(); });
+    STARS.nodes.forEach((n, i) => { const [x, y] = P[i], hue = genreHue(n.genre), dim = hov >= 0 && i !== hov && !near.has(i);
+      ctx.save(); ctx.globalAlpha = dim ? .35 : 1; ctx.shadowColor = `hsl(${hue},80%,60%)`; ctx.shadowBlur = i === hov ? 16 : 6;
+      ctx.fillStyle = `hsl(${hue},72%,${dark ? 64 : 48}%)`; ctx.beginPath(); ctx.arc(x, y, starR(n) + (i === hov ? 2 : 0), 0, 7); ctx.fill(); ctx.restore(); });
+    ctx.font = "600 11px InterApp, Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.lineJoin = "round";
+    const placed = [];
+    STARS.nodes.map((n, i) => i).sort((a, b) => (b === hov) - (a === hov) || STARS.nodes[b].songs.length - STARS.nodes[a].songs.length).forEach(i => {
+      const n = STARS.nodes[i], [x, y] = P[i], ty = y - starR(n) - 5, w = ctx.measureText(n.name).width, bx = [x - w / 2 - 3, ty - 11, x + w / 2 + 3, ty + 2];
+      if (i !== hov && (n.songs.length < 2 || placed.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1]))) return;
+      placed.push(bx); ctx.lineWidth = 3.5; ctx.strokeStyle = cssVar("--sunk"); ctx.strokeText(n.name, x, ty); ctx.fillStyle = cssVar(i === hov || near.has(i) ? "--ink" : "--ink-2"); ctx.fillText(n.name, x, ty);
+    });
+  }
+  function wireStars(cv, box) {
+    const at = e => { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = -1, bd = 1e9;
+      STARS.nodes.forEach((n, i) => { const [nx, ny] = starXY(n), d = Math.hypot(nx - x, ny - y); if (d < starR(n) + 6 && d < bd) { bd = d; best = i; } }); return [best, x, y]; };
+    cv.addEventListener("pointermove", e => { const [i, x, y] = at(e); if (i !== STARS.hover) { STARS.hover = i; drawStars(cv); }
+      if (i < 0) { vizTip(box, null); cv.style.cursor = "default"; return; } cv.style.cursor = "pointer";
+      const n = STARS.nodes[i]; vizTip(box, [h("div", {}, h("b", {}, n.name), h("span", {}, `${plural(n.songs.length, "song")} · mostly ${n.genre}`))], x, y); });
+    cv.addEventListener("pointerleave", () => { STARS.hover = -1; drawStars(cv); vizTip(box, null); });
+    cv.addEventListener("click", e => { const [i] = at(e); if (i >= 0) showArtistSide(STARS.nodes[i].name); });
+  }
+
+  // ---- Treemap: genre > map area > artist, each box sized by its songs ----
+  function squarify(items, x, y, w, h) {   // items: [{ v }] sorted big to small -> adds x, y, w, h to each
+    const total = items.reduce((t, it) => t + it.v, 0); if (!total) return;
+    const scale = (w * h) / total; let row = [], rest = items.slice();
+    const worst = (r, side) => { const s = r.reduce((t, it) => t + it.v * scale, 0), mx = Math.max(...r.map(it => it.v * scale)), mn = Math.min(...r.map(it => it.v * scale)); return Math.max(side * side * mx / (s * s), (s * s) / (side * side * mn)); };
+    const lay = r => { const s = r.reduce((t, it) => t + it.v * scale, 0);
+      if (w >= h) { const cw = s / h; let cy = y; r.forEach(it => { const ch = it.v * scale / cw; Object.assign(it, { x, y: cy, w: cw, h: ch }); cy += ch; }); x += cw; w -= cw; }
+      else { const ch = s / w; let cx = x; r.forEach(it => { const iw = it.v * scale / ch; Object.assign(it, { x: cx, y, w: iw, h: ch }); cx += iw; }); y += ch; h -= ch; } };
+    while (rest.length) { const it = rest[0], side = Math.min(w, h);
+      if (!row.length || worst([...row, it], side) <= worst(row, side)) { row.push(it); rest.shift(); } else { lay(row); row = []; } }
+    if (row.length) lay(row);
+  }
+  function renderTree() {
+    const box = $("exTree"); if (!box) return;
+    const W = box.clientWidth, H = Math.max(420, Math.min(720, window.innerHeight - 280)), songs = shownSongs();
+    const tree = new Map();
+    songs.forEach(s => { const g = genreOf(s), a = BX.areas[s.c]?.label || "mixed";
+      const G = tree.get(g) || tree.set(g, new Map()).get(g), A = G.get(a) || G.set(a, new Map()).get(a); A.set(s.a, (A.get(s.a) || 0) + 1); });
+    const genres = [...tree].map(([g, areas]) => ({ g, v: [...areas.values()].reduce((t, A) => t + [...A.values()].reduce((x, y) => x + y, 0), 0), areas })).sort((a, b) => b.v - a.v);
+    squarify(genres, 0, 0, W, H);
+    const out = h("div", { class: "ex-tree", style: `height:${H}px` });
+    genres.forEach(G => {
+      const hue = genreHue(G.g), gb = h("div", { class: "ex-tg", style: `left:${G.x}px;top:${G.y}px;width:${G.w}px;height:${G.h}px` },
+        G.w > 60 && G.h > 22 ? h("b", { class: "ex-tgl", style: `color:hsl(${hue},70%,${isDark() ? 72 : 32}%)` }, `${G.g} ${G.v}`) : null);
+      out.append(gb);
+      const head = G.w > 60 && G.h > 22 ? 18 : 0;
+      const areas = [...G.areas].map(([a, arts]) => ({ a, arts, v: [...arts.values()].reduce((t, n) => t + n, 0) })).sort((x, y) => y.v - x.v);
+      squarify(areas, 0, head, G.w, G.h - head);
+      areas.forEach((A, ai) => {
+        const artists = [...A.arts].map(([name, v]) => ({ name, v })).sort((x, y) => y.v - x.v);
+        squarify(artists, A.x, A.y, A.w, A.h);
+        artists.forEach(t => {
+          const big = t.w > 54 && t.h > 26;
+          gb.append(h("button", { type: "button", class: "ex-tb", title: `${t.name}: ${plural(t.v, "song")} · ${G.g} · ${A.a}`,
+            style: `left:${t.x}px;top:${t.y}px;width:${Math.max(0, t.w - 1)}px;height:${Math.max(0, t.h - 1)}px;background:hsl(${hue},${55 + (ai % 3) * 8}%,${(isDark() ? 30 : 62) + (ai % 4) * 5}%)`,
+            onclick: () => showArtistSide(t.name) }, big ? [h("span", {}, t.name), h("small", {}, t.v)] : null));
+        });
+      });
+    });
+    box.replaceChildren(out);
+  }
+
+  // ---------- Playlist Builder: one playlist, and the tools to grow it ----------
+  function viewBuilder() {
+    const body = h("div", { class: "pb-body" }, h("div", { class: "empty" }, "Getting your library ready…"));
+    const page = h("div", { class: "builder" }, head("Playlist Builder", "Start from a mood, a few songs, or songs circled in Explore. Refill and Suggestions grow it.", openMenu()), body);
+    builderData().then(() => {
+      if (!page.isConnected) return;
+      if (BX.S.length < 8) { body.replaceChildren(h("div", { class: "empty" }, "The builder needs a few more songs. Download some, then come back.")); return; }
+      RX.open = true; if (!RX.filled) RX.filled = recipeDefaults();
+      body.replaceChildren(plPanel(), h("div", { class: "pb-side" }, startCard(), h("section", { class: "pb-card" }, h("h3", {}, "Recipe"), recipePanel()), suggestCard(), miniCard()));
+      renderPl(); renderRecipe(); renderSuggest(); drawMini();
+    }, e => body.replaceChildren(h("div", { class: "empty" }, `Couldn't read your library (${errText(e)}).`)));
+    return page;
+  }
+  function startCard() {
+    const res = h("div", { class: "bl-res", id: "pbFindRes", hidden: true });
+    const find = h("input", { type: "search", id: "pbFind", placeholder: "Find a song or artist to add", "aria-label": "Find songs to add", autocomplete: "off",
+      oninput: e => {
+        const words = norm(e.target.value).split(" ").filter(Boolean), inPl = new Set(PL.ids);
+        const hits = words.length && e.target.value.trim().length > 1 ? BX.S.filter(s => !inPl.has(s.id) && words.every(w => norm(`${s.t} ${s.a}`).includes(w))).slice(0, 8) : [];
+        res.hidden = !hits.length;
+        res.replaceChildren(...hits.map(s => h("button", { type: "button", onclick: () => { plAdd([s.id]); e.target.value = ""; res.hidden = true; e.target.focus(); } }, `${s.t} · ${s.a}`)));
+      } });
+    return h("section", { class: "pb-card" }, h("h3", {}, "Add songs"),
+      h("div", { class: "bl-addtag" }, find, res),
+      h("p", { class: "note" }, "Or start from a mood: Refill picks songs that fit it in your library."),
+      h("div", { class: "bl-chips" }, MOOD_CHIPS.map(m => h("button", { type: "button", title: MOODS[m].say, onclick: () => { RX.mood = m; renderRecipe(); refill(); } }, m))),
+      h("a", { class: "btn ghost small", href: "#explore", style: "justify-self:start" }, "Circle songs on the map in Explore →"));
+  }
+  // Suggestions: songs most like the playlist (similar-song lists of its songs, scored against a sample of them)
+  const SUG = { skip: 0 };
+  function suggestCard() {
+    return h("section", { class: "pb-card" }, h("div", { class: "pb-cardhead" }, h("h3", {}, "Suggestions"),
+      h("button", { class: "btn ghost small", type: "button", title: "Show the next ones", onclick: () => { SUG.skip += 8; renderSuggest(); } }, icon("refresh"), "More")),
+      h("div", { class: "bl-list", id: "pbSuggest" }));
+  }
+  function renderSuggest() {
+    const box = $("pbSuggest"); if (!box) return;
+    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
+    if (!songs.length) { box.replaceChildren(h("p", { class: "note" }, "Add a few songs and songs like them show up here.")); return; }
+    const inPl = new Set(PL.ids), cand = new Set(), sample = songs.slice(-25);
+    songs.slice(-40).forEach(s => s.nb.forEach(j => { const c = BX.S[j]; if (c && !inPl.has(c.id)) cand.add(c); }));
+    const scored = [...cand].map(c => { let best = null, bv = -1, tot = 0; sample.forEach(o => { const v = vibeSim(c, o); tot += v; if (v > bv) { bv = v; best = o; } }); return [c, tot / sample.length, best]; })
+      .sort((a, b) => b[1] - a[1]);
+    if (SUG.skip >= scored.length) SUG.skip = 0;
+    const shown = scored.slice(SUG.skip, SUG.skip + 8);
+    if (!shown.length) { box.replaceChildren(h("p", { class: "note" }, "Nothing close left to suggest. Try Refill with a looser Recipe.")); return; }
+    box.replaceChildren(...shown.map(([c, , like]) => h("div", { class: "bl-row" }, songCover(c), h("div", {}, h("b", {}, c.t), h("span", {}, `${c.a} · like ${like.t}`)),
+      h("button", { type: "button", title: "Add to the playlist", "aria-label": `Add ${c.t}`, onclick: () => plAdd([c.id], true) }, icon("plus")))));
+  }
+  // the mini map: where the playlist sits in the library (click to open Explore)
+  function miniCard() {
+    return h("section", { class: "pb-card" }, h("div", { class: "pb-cardhead" }, h("h3", {}, "Where it sits"), h("a", { class: "btn ghost small", href: "#explore" }, "Open Explore →")),
+      h("canvas", { id: "pbMini", class: "pb-mini", title: "Your library, with this playlist's songs lit. Click to explore", onclick: () => go("explore") }),
+      h("div", { id: "pbFp" }));
+  }
+  function drawMini() {
+    const cv = $("pbMini"); if (!cv) return;
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; if (!r.width) return;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const inPl = new Set(PL.ids), pad = 10, X = v => pad + v * (r.width - 2 * pad), Y = v => pad + v * (r.height - 2 * pad), dark = isDark();
+    ctx.fillStyle = dark ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.14)";
+    BX.S.forEach(s => { if (!inPl.has(s.id)) { ctx.beginPath(); ctx.arc(X(s.x), Y(s.y), 1.6, 0, 7); ctx.fill(); } });
+    ctx.fillStyle = cssVar("--accent");
+    BX.S.forEach(s => { if (inPl.has(s.id)) { ctx.beginPath(); ctx.arc(X(s.x), Y(s.y), 2.8, 0, 7); ctx.fill(); } });
+    const fp = $("pbFp"), songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);   // the playlist's sound, against the library's
+    if (fp) fp.replaceChildren(...(songs.length ? [fingerprintBlock(songs, "this playlist")] : []));
+  }
+  function mapCard() {
+    const axes = [["alike", "Sounds alike", "Songs that sound alike sit close together; the directions don't mean anything"],
+      ["pca", "Tag directions", `Left to right: ${BX.axes[0].join(" → ")}. Bottom to top: ${BX.axes[1].join(" → ")}`],
+      ["mood", "Mood × Energy", "Measured: darker to brighter across, calmer to louder up"],
+      ["custom", "Custom", "Choose what goes across and what goes up"]].filter(([k]) => k !== "pca" || BX.axes[0][0]);
+    const unmeasured = BX.total - BX.measured;
+    const pickAxis = (which, label) => h("select", { class: "btn small", id: which === "x" ? "blAxisX" : "blAxisY", "aria-label": label,
+      onchange: e => setCustomAxis(which, e.target.value) }, Object.entries(AXIS_ATTRS).map(([k, [name]]) => h("option", { value: k, selected: CUSTOM[which] === k }, name)));
+    const selIds = () => MAP.sel.map(i => BX.S[i].id);
+    return h("section", { class: "bl-map", "aria-label": "Map of your library" },
+      h("div", { class: "bl-bar" },
+        h("div", { class: "seg", id: "blAxes", role: "group", "aria-label": "Layout" }, axes.map(([k, t, tt]) =>
+          h("button", { type: "button", "data-axes": k, "aria-pressed": String(MAP.axes === k), title: tt, onclick: () => setMapAxes(k) }, t))),
+        h("span", { class: "row", id: "blCustom", hidden: MAP.axes !== "custom", style: "gap:6px" },
+          h("span", { class: "note" }, "Across"), pickAxis("x", "What goes across"), h("span", { class: "note" }, "Up"), pickAxis("y", "What goes up")),
+        h("label", { class: "bl-vibebox" }, icon("search"), h("input", { type: "search", id: "blVibe", class: "bl-vibe", autocomplete: "off",
+          placeholder: "Light up a vibe: a tag or a mood (indie folk, rainy, gym…)", "aria-label": "Light up songs by tag or mood", oninput: onVibe }),
+          h("span", { class: "chip mute", id: "blVibeN", hidden: true }))),
+      h("div", { class: "bl-sugg", id: "blSugg", hidden: true }),
+      h("div", { class: "bl-split" }, genreList(), h("div", { class: "bl-stage" }, h("canvas", { id: "blCv", tabindex: "0", "aria-label": "Map of your songs: click a dot to see its album, draw a loop to circle a vibe" }),
+        h("div", { class: "bl-tip", id: "blTip" }),
+        h("aside", { class: "bl-sel", id: "blSel", hidden: true, "aria-label": "Circled songs" },
+          h("div", { class: "bl-selhead" }, h("b", { id: "blSelTitle" }), h("button", { class: "btn small", type: "button", title: "Clear the circle", onclick: () => showSel([]) }, icon("x"))),
+          h("p", { class: "note", id: "blSelPool" }), h("div", { class: "bl-groups", id: "blGroups", hidden: true }), h("div", { class: "bl-tags", id: "blSelTags" }),
+          h("div", { class: "bl-list", id: "blSelList" }),
+          h("div", { class: "row" },
+            h("button", { class: "btn primary small", type: "button", id: "blNewPl", title: "Start a new playlist with these songs in the Playlist Builder", onclick: () => newPlaylistFrom(selIds()) }, "New Playlist"),
+            h("button", { class: "btn small", type: "button", id: "blAddAll", title: "Add them to the playlist you're building", onclick: () => plAdd(selIds()) }, icon("plus"), "Add"),
+            h("button", { class: "btn small", type: "button", title: "Play them in your music player", onclick: () => playSongs(selIds()) }, icon("play")),
+            h("button", { class: "btn small", type: "button", id: "blReroll", title: "A different spread of songs from the same area", onclick: () => redrawLoop(false) }, icon("refresh")),
+            h("button", { class: "btn small", type: "button", id: "blMore", title: "Take 10 more from the area", onclick: () => redrawLoop(true) }, "+10"))))),
+      h("p", { class: "note" }, "Click a dot to see its album. Draw a loop around dots to circle a vibe."
+        + (unmeasured > 0 ? ` ${plural(unmeasured, "song")} haven't been measured yet, so their energy and tempo count as average until the next download measures them.` : "")));
+  }
+  function plPanel() {
+    return h("section", { class: "pb-main", "aria-label": "The playlist" },
+      h("div", { class: "pb-plhead" },
+        h("div", { class: "bl-namerow" }, h("input", { class: "bl-name", id: "blName", value: PL.name, "aria-label": "Playlist name",
+          oninput: e => { PL.name = e.target.value; saveArmed = ""; $("blSave").textContent = "Save"; savePL(); } }),
+          h("button", { type: "button", class: "bl-close", id: "blClose", title: "Close this playlist and start a new one (Undo brings it back; a saved file isn't touched)",
+            "aria-label": "Close this playlist", onclick: closePlaylist }, icon("x"))),
+        h("p", { class: "note", id: "blPlMeta" }),
+        h("div", { class: "row" },
+          h("button", { class: "btn primary", type: "button", id: "blSave", onclick: savePlaylist }, "Save"),
+          h("button", { class: "btn small", type: "button", title: "Play it in your music player", onclick: () => PL.ids.length && playSongs(PL.ids.slice()) }, icon("play"), "Play"),
+          h("button", { class: "btn small", type: "button", id: "blUndo", onclick: plUndo }, "Undo"),
+          h("button", { class: "btn small", type: "button", onclick: () => { if (!PL.ids.length) return; plRemember("Clear"); const n = PL.ids.length; PL.ids = []; plChanged(); toast(`Cleared ${plural(n, "song")}. Undo brings them back`); } }, "Clear"),
+          h("span", { class: "note", style: "margin-left:auto" }, "Saves to your music folder's Playlists, for any player."))),
+      h("div", { class: "bl-pllist pb-list", id: "blPlList" }));
   }
 
   // ---------- my playlists in the app (playlists.txt via myplaylists.py) ----------
