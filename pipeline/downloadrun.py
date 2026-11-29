@@ -7,7 +7,7 @@
 #    "download anyway", which sends the video id back. presettags.py then writes the
 #    picked album and recording into the files before beets sees them.
 # After downloading, the same steps as the classic window run, in the same order:
-# squareart, cleantitles, (presettags), prunelib, beets import, rematch, fixartists, fillalbums,
+# squareart, cleantitles, (presettags), prunelib, beets import, fixartists, fillalbums,
 # pinrelease, dedupe, fillgenres, then beets write when ReplayGain is on. The classic window's helpers
 # (settings, run-config, download archive, unavailable songs, newdownloads cleanup)
 # come from core.py.
@@ -596,7 +596,6 @@ class DownloadRun:
         n_matched = max(n_files - n_asis - len(dupes), 0) if beets_ok else 0
         self._step("albums", "active", 0, n_matched)
         self._set(now="Artists, albums and years")
-        self._stream([core.PY, str(PIPELINE / "rematch.py"), run_cfg])   # songs no match was found for before
         self._stream([core.PY, str(PIPELINE / "fixartists.py"), run_cfg])
         album_log: list[str] = []
         counting_albums = self._counted("albums", ("album:",))

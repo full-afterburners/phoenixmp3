@@ -62,7 +62,6 @@ Write-Host "`nTagging" -ForegroundColor Cyan
 & $Py -m beets import -q -s $Raw
 
 Write-Host "`nArtists, albums, years and genres" -ForegroundColor Cyan
-& $Py (Join-Path $Pipeline "rematch.py")     # songs no match was found for before
 & $Py (Join-Path $Pipeline "fixartists.py")
 & $Py (Join-Path $Pipeline "fillalbums.py")
 & $Py (Join-Path $Pipeline "pinrelease.py")  # one release per album: track numbers, one year

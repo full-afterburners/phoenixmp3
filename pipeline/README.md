@@ -20,28 +20,25 @@ This is the technical side. The README in the top folder covers normal use.
    Our plugin `beetsplugins/versionguard.py` makes beets reject a match whose version
    words differ from the download's ("take 2", live, remix, demo...), since a sound
    fingerprint can't tell a recording from its alternate takes.
-6. `rematch.py` looks again for songs that matched nothing on MusicBrainz, at most
-   once a week each: they often failed only because MusicBrainz or AcoustID didn't answer
-   at the time. A strong match is applied to the same library entry.
-7. `fixartists.py` tidies the artist of songs that kept YouTube's tags. YouTube
+6. `fixartists.py` tidies the artist of songs that kept YouTube's tags. YouTube
    Music credits songwriters as artists too, so only the first name is kept, and
    fan uploads titled "Artist - Title" get split into artist and title.
-8. `fillalbums.py` looks up each matched song on MusicBrainz. If YouTube didn't give
+7. `fillalbums.py` looks up each matched song on MusicBrainz. If YouTube didn't give
    an album it uses the earliest official studio album (or the single/EP), and it
    always sets the real release year, since YouTube's year is the upload date. That is
    the album's first release; when beets matched a copy of the recording that
    MusicBrainz only lists on a later compilation, the album is looked up by name.
-9. `pinrelease.py` pins each matched song to one release of its album, found from the
+8. `pinrelease.py` pins each matched song to one release of its album, found from the
    album's side (its track list, by recording or by title and length), since a song's
    own recording is often a duplicate that MusicBrainz only lists on one compilation.
    That gives track numbers, one year per album (its first release) and, for two albums
    of one artist with the same name, MusicBrainz's label: "Weezer (Green Album)".
-10. `dedupe.py` keeps one copy of a song that ended up in the library twice: the same
+9. `dedupe.py` keeps one copy of a song that ended up in the library twice: the same
    MusicBrainz recording, or the same artist and title (ignoring "feat." and brackets,
    same version words), checked by comparing the audio all the way through, so a duet
    version or a live take is never taken for a duplicate. The better-quality copy
    stays; the other goes to the Recycle Bin, and playlist files point at the one kept.
-11. `fillgenres.py` gives each song one broad genre from Last.fm, from the short
+10. `fillgenres.py` gives each song one broad genre from Last.fm, from the short
    list in `genres.txt` (the mapping is in the `lastgenre` part of `config.yaml`).
    `source` picks song, album or artist tags first; `family: sound` regroups
    sub-genres by name and `moves` re-parents chosen genres (see the comments in
@@ -54,12 +51,12 @@ This is the technical side. The README in the top folder covers normal use.
    new settings would move (kept tags only, changes nothing), and `--rules <folder>`
    reads those two files from another folder. YouTube's category ("Music") is blanked when downloading. Songs Last.fm doesn't
    know get no genre and are tried again next run.
-12. `soundfeatures.py` measures how each song sounds for the Playlist Builder:
+11. `soundfeatures.py` measures how each song sounds for the Playlist Builder:
    tempo, loudness, brightness, beat strength and a major/minor leaning, from 45 s
    of audio (ffmpeg + numpy, about 0.25 s a song). The numbers go into the library
    only (`sound_*` fields), never into the files. New songs first, then older
    ones, at most 1000 a run; a replaced file is measured again.
-13. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
+12. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
    saved playlist into `Playlists\` in the output folder.
 
 The app shows a short summary. Everything each step prints goes to `last-run.log`.

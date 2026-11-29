@@ -40,7 +40,7 @@ Copy-Item $Exe $Stage
 Copy-Item (Join-Path $Root "README.md") (Join-Path $Stage "pipeline\READ ME.txt")
 
 # Only these files from pipeline\, so nothing personal gets copied.
-$Code = "core.py", "squareart.py", "cleantitles.py", "fillalbums.py", "dedupe.py", "rematch.py", "pinrelease.py", "prunelib.py",
+$Code = "core.py", "squareart.py", "cleantitles.py", "fillalbums.py", "dedupe.py", "pinrelease.py", "prunelib.py",
         "writeplaylists.py", "findcopy.py", "fixartists.py", "fillgenres.py", "genres.txt",
         "mbsearch.py", "findtracks.py", "presettags.py", "make_notices.py", "get-music.ps1", "config.yaml",
         "icon.ico", "README.md",
