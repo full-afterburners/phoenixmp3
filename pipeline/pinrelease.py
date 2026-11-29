@@ -17,6 +17,13 @@
 #  - songs not found are tried on the next release of the group, then the next same-named group
 #  - albums of one artist with one name but different release groups get MusicBrainz's label in the
 #    name: "Weezer (Green Album)", "Weezer (Red Album)"
+#  - a song pinned to a single moves to the artist's EP or studio album with that song on it (same
+#    recording, or same title and length as above), released no later than a year after the single:
+#    albums before EPs, earliest first. YouTube files many songs under their single, and fillalbums only
+#    looks for albums that list the song's own recording, which misses EPs and the many songs whose single
+#    and EP are separate recordings on MusicBrainz. Remixes and other versions keep their single. The song
+#    takes the album's name (as the library's other songs of it spell it), track, year and cover. Each
+#    song is checked once (flag home_checked), at most SINGLES_PER_RUN a run.
 # Each song is done once (flag release_checked); a failed lookup leaves the album for next run. At most
 # PER_RUN songs a run, so a big library catches up over a few downloads (--limit changes that:
 # "Check Unmatched Songs" in Preferences pins every song it re-matched in one go).
@@ -31,7 +38,7 @@ from beets.library import Library
 from beetsplug._utils.musicbrainz import MusicBrainzAPI
 
 import writeplaylists
-from fillalbums import EDITION, album_key, by_artist, main_title, norm, year_of
+from fillalbums import EDITION, VERSION, adopt_album_art, album_key, by_artist, main_title, norm, year_of
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "beetsplugins"))
 from versionguard import versions   # noqa: E402 - beetsplugins isn't a package
@@ -41,6 +48,11 @@ PER_RUN = 120         # songs a run (about 3 s each at MusicBrainz's rate limit)
 LENGTH_GAP = 15          # seconds between a song and the album's track of the same title
 GROUPS_TRIED = 4         # same-named release groups looked at per album
 RELEASES_TRIED = 2       # releases looked at per release group
+HOME_FLAG = "home_checked"   # a song on a single was looked for on the artist's EPs and albums
+SINGLES_PER_RUN = 60     # such songs a run (a few lookups each)
+SINGLE_TRACKS = 4        # releases with more tracks than this aren't singles: their songs aren't looked up
+HOMES_TRIED = 4          # official EPs/albums whose track lists are checked per song
+HOMES_LOOKED = 12        # EPs/albums looked at per song (unofficial ones are skipped without a track list)
 GOOD_STATUS = {"official": 0, "": 1, "promotion": 2, "pseudo-release": 3, "bootleg": 4}
 FEAT = re.compile(r"\s+(?:feat|ft|featuring)\.?\s.*$", re.I)
 
@@ -58,6 +70,20 @@ class Albums:
 
     def __init__(self, api):
         self.api, self.groups, self.releases, self.tracks = api, {}, {}, {}
+        self.group_info, self.artist_groups = {}, {}
+
+    def group(self, gid: str) -> dict:
+        if gid not in self.group_info:
+            self.group_info[gid] = self.api._lookup("release-group", gid)
+        return self.group_info[gid]
+
+    def homes(self, artist_id: str) -> list[dict]:
+        """The artist's own studio albums and EPs (no compilations, live albums, soundtracks…)."""
+        if artist_id not in self.artist_groups:
+            found = self.api.browse_release_groups(artist=artist_id, type="album|ep", limit=100)
+            self.artist_groups[artist_id] = [g for g in found if (g.get("primary_type") or "").lower() in ("album", "ep")
+                                             and not g.get("secondary_types")]
+        return self.artist_groups[artist_id]
 
     def groups_named(self, artist: str, album: str) -> list[dict]:
         key = (artist.lower(), album.lower())
@@ -126,6 +152,93 @@ def pin_album(albums: Albums, songs: list) -> dict:
     return out
 
 
+def find_home(albums: Albums, it, single: dict):
+    """(group, release, track) of the artist's EP or studio album that has this single's song, or None."""
+    year = year_of(single.get("first_release_date"))
+    near = [g for g in albums.homes(it.mb_artistid) if g["id"] != single["id"]
+            and (not year or year - 2 <= year_of(g.get("first_release_date")) <= year + 1)]   # singles also come after their album
+    near.sort(key=lambda g: ((g.get("primary_type") or "").lower() != "album", g.get("first_release_date") or "9999"))
+    tried = 0
+    for g in near[:HOMES_LOOKED]:
+        rel = next(iter(albums.best_releases(g, g["title"])), None)
+        if not rel or (rel.get("status") or "").lower() != "official":   # demo bootlegs and promos the artist listing calls albums
+            continue
+        t = find_on(albums.track_list(rel["id"]), it)
+        if t:
+            return g, rel, t
+        tried += 1
+        if tried >= HOMES_TRIED:
+            break
+    return None
+
+
+def pin_fields(it, group: dict, rel: dict, t: dict) -> dict:
+    """The tags that pin a song to track t of a release."""
+    year = year_of(group.get("first_release_date")) or year_of(rel.get("date")) or it.year
+    new = {"mb_albumid": rel["id"], "mb_releasegroupid": group["id"], "track": t["position"], "tracktotal": t["count"],
+           "disc": t["disc"], "releasegroupdisambig": group.get("disambiguation") or "", "year": year, "month": 0, "day": 0}
+    if t["recording"] and t["recording"] != it.mb_trackid:
+        new["mb_trackid"] = t["recording"]   # the album's own copy of the recording (same title, version, length)
+    return new
+
+
+def save(it, new: dict, flag: str, name: str, moves: dict) -> bool:
+    """Write the changed tags, flag the song, move the file to the folder layout. False if the file couldn't be written."""
+    changed = {k: v for k, v in new.items() if it.get(k) != v}
+    for k, v in changed.items():
+        it[k] = v
+    if changed and not it.try_write():
+        print(f"  release: couldn't write tags, will try again next time - {name}", flush=True)
+        return False
+    it[flag] = 1
+    old = os.fsdecode(it.path)
+    try:
+        it.move()
+    except Exception as e:   # noqa: BLE001
+        print(f"  release: couldn't move file ({e}) - {name}", flush=True)
+    if os.fsdecode(it.path) != old:
+        moves[old] = os.fsdecode(it.path)
+    it.store()
+    return True
+
+
+def move_off_singles(lib, albums: Albums, pretend: bool, moves: dict) -> bool:
+    """Songs pinned to a single go to the artist's EP or album that has them. True if every lookup failed."""
+    todo = [i for i in lib.items() if i.get(FLAG) and not i.get(HOME_FLAG) and i.mb_releasegroupid and i.mb_artistid
+            and 0 < (i.tracktotal or 0) <= SINGLE_TRACKS][:SINGLES_PER_RUN]
+    names = {}   # release group id -> album name the library already uses for it
+    for i in lib.items():
+        if i.mb_releasegroupid and i.album:
+            names.setdefault(i.mb_releasegroupid, i.album)
+    failed = 0
+    for it in todo:
+        name = f"{it.artist} - {it.title}"
+        try:
+            single = albums.group(it.mb_releasegroupid)
+            is_single = (single.get("primary_type") or "").lower() == "single"
+            found = find_home(albums, it, single) if is_single and not VERSION.search(it.title or "") else None
+        except Exception as e:   # noqa: BLE001 - not flagged: tried again next run
+            print(f"  release: lookup failed ({e}) - {name}", flush=True)
+            failed += 1
+            continue
+        if not found:
+            if not pretend:
+                it[HOME_FLAG] = 1
+                it.store()
+            continue
+        group, rel, t = found
+        album = names.get(group["id"]) or group["title"]
+        print(f'  release: {name}: album "{it.album}" -> "{album}", track {t["position"]} of {t["count"]}'
+              + (" (pretend)" if pretend else ""), flush=True)
+        if pretend:
+            continue
+        if save(it, {**pin_fields(it, group, rel, t), "album": album}, HOME_FLAG, name, moves):
+            names.setdefault(group["id"], album)
+            if adopt_album_art(lib, it, group=group["id"]):
+                print(f"  release: {name}: took the album's cover", flush=True)
+    return bool(todo) and failed == len(todo)
+
+
 def main() -> int:
     pretend = "--pretend" in sys.argv
     limit = int(sys.argv[sys.argv.index("--limit") + 1]) if "--limit" in sys.argv else PER_RUN
@@ -158,35 +271,17 @@ def main() -> int:
                     it.store()
                 continue
             group, rel, t = found[it.id]
-            year = year_of(group.get("first_release_date")) or year_of(rel.get("date")) or it.year
-            new = {"mb_albumid": rel["id"], "mb_releasegroupid": group["id"], "track": t["position"], "tracktotal": t["count"],
-                   "disc": t["disc"], "releasegroupdisambig": group.get("disambiguation") or "", "year": year, "month": 0, "day": 0}
-            if t["recording"] and t["recording"] != it.mb_trackid:
-                new["mb_trackid"] = t["recording"]   # the album's own copy of the recording (same title, version, length)
-            notes = [f"track {t['position']} of {t['count']}"] + ([f"year {it.year} -> {year}"] if year != it.year else []) \
+            new = pin_fields(it, group, rel, t)
+            notes = [f"track {t['position']} of {t['count']}"] + ([f"year {it.year} -> {new['year']}"] if new["year"] != it.year else []) \
                 + (["the album's recording"] if "mb_trackid" in new else [])
             print(f"  release: {name}: {', '.join(notes)}" + (" (pretend)" if pretend else ""), flush=True)
-            if pretend:
-                continue
-            changed = {k: v for k, v in new.items() if it.get(k) != v}
-            for k, v in changed.items():
-                it[k] = v
-            if changed and not it.try_write():
-                print(f"  release: couldn't write tags, will try again next time - {name}", flush=True)
-                continue
-            it[FLAG] = 1
-            old = os.fsdecode(it.path)
-            try:
-                it.move()
-            except Exception as e:   # noqa: BLE001
-                print(f"  release: couldn't move file ({e}) - {name}", flush=True)
-            if os.fsdecode(it.path) != old:
-                moves[old] = os.fsdecode(it.path)
-            it.store()
+            if not pretend:
+                save(it, new, FLAG, name, moves)
+    singles_failed = move_off_singles(lib, albums, pretend, moves)
     moves.update(disambiguate(list(lib.items()), pretend))
     if moves:
         writeplaylists.relink(moves, out_root)
-    return 1 if failed and failed == len(groups) else 0
+    return 1 if (failed and failed == len(groups)) or singles_failed else 0
 
 
 def disambiguate(items, pretend: bool) -> dict:

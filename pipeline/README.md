@@ -39,6 +39,9 @@ This is the technical side. The README in the top folder covers normal use.
    own recording is often a duplicate that MusicBrainz only lists on one compilation.
    That gives track numbers, one year per album (its first release) and, for two albums
    of one artist with the same name, MusicBrainz's label: "Weezer (Green Album)".
+   A song pinned to a single then moves to the artist's official EP or studio album
+   that has it (same check), released no later than a year after the single, and takes
+   that album's cover. Remixes and other versions keep their single.
 10. `dedupe.py` keeps one copy of a song that ended up in the library twice: the same
    MusicBrainz recording, or the same artist and title (ignoring "feat." and brackets,
    same version words), checked by comparing the audio all the way through, so a duet
