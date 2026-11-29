@@ -19,7 +19,9 @@ This is the technical side. The README in the top folder covers normal use.
    tags and moves it into the output folder. Songs it can't match keep YouTube's tags.
    Our plugin `beetsplugins/versionguard.py` makes beets reject a match whose version
    words differ from the download's ("take 2", live, remix, demo...), since a sound
-   fingerprint can't tell a recording from its alternate takes.
+   fingerprint can't tell a recording from its alternate takes. MusicBrainz's
+   disambiguation note counts as part of its title ("Everlong", note "live, 2003..."),
+   so a plain-titled download never gets a live recording.
 6. `rematch.py` asks again for the songs the import left unmatched. beets treats a
    MusicBrainz or AcoustID that didn't answer (busy, rate limited, offline) like "no match",
    so this waits and asks again (10, 30, 90 s) and only a real "no match" stays as it is.
