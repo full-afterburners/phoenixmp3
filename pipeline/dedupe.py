@@ -1,4 +1,4 @@
-# Finds songs that are in the library twice and keeps one copy. Runs after fillalbums.py, so the
+# Finds songs that are in the library twice and keeps one copy. Runs after albums.py, so the
 # MusicBrainz ids and titles are final.
 #
 #   python dedupe.py <run-config.yaml> [--pretend]

@@ -26,7 +26,7 @@ from beets import config
 from beetsplug._utils.musicbrainz import MusicBrainzAPI
 
 LIMIT = 25
-# Versions of a song (same idea as cleantitles/fillalbums/findcopy): ranked after the original.
+# Versions of a song (same idea as identify/findcopy): ranked after the original.
 VERSION = re.compile(r"\b(live|remix|mix|edit|acoustic|instrumental|demo|cover|karaoke|sped|slowed)\b", re.I)
 # Video discs on deluxe editions (concert DVDs...) have no songs to download.
 VIDEO_MEDIA = re.compile(r"DVD|Blu-ray|VHS|Video", re.I)
@@ -195,7 +195,7 @@ def tracks(api, release_id: str) -> dict:
     return {"release": {
         "id": rel["id"], "group_id": group.get("id"),
         # The release group title is the plain album name, without "(Deluxe Edition)" etc.,
-        # the same name fillalbums.py uses.
+        # the plain name identify.py starts from.
         "title": group.get("title") or rel.get("title"), "edition": rel.get("title"),
         "artist": album_artist, "artist_names": names(rel.get("artist_credit")),
         "artist_id": artist_id(rel.get("artist_credit")),

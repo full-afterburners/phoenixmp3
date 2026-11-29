@@ -4,52 +4,50 @@ This is the technical side. The README in the top folder covers normal use.
 
 ## How a download works
 
-1. yt-dlp downloads the audio into `newdownloads\` with the YouTube thumbnail and
-   basic tags embedded. For AAC it keeps YouTube's own ~128 kbps stream without
-   re-encoding. For MP3 it converts at LAME V2.
-2. `squareart.py` crops the thumbnail to a square (500 px, or 300 with the smaller
-   art setting).
-3. `cleantitles.py` tidies the tags, e.g. "Caamp - Moonsmoke (Official Audio)"
-   becomes "Moonsmoke", and "Simon & Garfunkel / Simon & Garfunkel" becomes one
-   name. It only removes repeated artist names and things like
-   "(Official Video)", never version info like "(Live)" or "(Remix)".
-4. `prunelib.py` removes library entries for songs that were deleted by hand, so
-   beets doesn't skip them as duplicates.
-5. beets fingerprints each song with fpcalc, matches it on MusicBrainz, writes the
-   tags and moves it into the output folder. Songs it can't match keep YouTube's tags.
-   Our plugin `beetsplugins/versionguard.py` makes beets reject a match whose version
-   words differ from the download's ("take 2", live, remix, demo...), since a sound
-   fingerprint can't tell a recording from its alternate takes. MusicBrainz's
-   disambiguation note counts as part of its title ("Everlong", note "live, 2003..."),
-   so a plain-titled download never gets a live recording.
-6. `rematch.py` asks again for the songs the import left unmatched. beets treats a
-   MusicBrainz or AcoustID that didn't answer (busy, rate limited, offline) like "no match",
-   so this waits and asks again (10, 30, 90 s) and only a real "no match" stays as it is.
-   Preferences > Songs without a match runs it on every unmatched song, or on every song,
-   where an already matched one changes only when its audio fingerprint clearly says it's
-   another song. Songs whose tags were changed in another program are left alone.
-7. `fixartists.py` tidies the artist of songs that kept YouTube's tags. YouTube
-   Music credits songwriters as artists too, so only the first name is kept, and
-   fan uploads titled "Artist - Title" get split into artist and title.
-8. `fillalbums.py` looks up each matched song on MusicBrainz. If YouTube didn't give
-   an album it uses the earliest official studio album (or the single/EP), and it
-   always sets the real release year, since YouTube's year is the upload date. That is
-   the album's first release; when beets matched a copy of the recording that
-   MusicBrainz only lists on a later compilation, the album is looked up by name.
-9. `pinrelease.py` pins each matched song to one release of its album, found from the
-   album's side (its track list, by recording or by title and length), since a song's
-   own recording is often a duplicate that MusicBrainz only lists on one compilation.
-   That gives track numbers, one year per album (its first release) and, for two albums
-   of one artist with the same name, MusicBrainz's label: "Weezer (Green Album)".
-   A song pinned to a single then moves to the artist's official EP or studio album
-   that has it (same check), released no later than a year after the single, and takes
-   that album's cover. Remixes and other versions keep their single.
-10. `dedupe.py` keeps one copy of a song that ended up in the library twice: the same
+Every way in (a pasted link, a search, Import a Folder, Scan Music Folder) puts files in
+`newdownloads\` and then runs the same steps:
+
+1. The files arrive. yt-dlp downloads the audio with the YouTube thumbnail and basic tags
+   embedded (for AAC it keeps YouTube's own ~128 kbps stream; MP3 is converted at LAME V2).
+   Import a Folder copies your files (converting formats the app doesn't keep); Scan Music
+   Folder moves in songs you put straight into the music folder.
+2. `squareart.py` crops the thumbnail to a square (500 px, or 300 with the smaller art setting).
+3. `cleantitles.py` tidies the tags, e.g. "Caamp - Moonsmoke (Official Audio)" becomes
+   "Moonsmoke". It only removes repeated artist names and things like "(Official Video)",
+   never version info like "(Live)" or "(Remix)". For a search pick, `presettags.py` then
+   writes the picked MusicBrainz recording (and album) into the file.
+4. `prunelib.py` removes library entries for songs that were deleted by hand, so beets
+   doesn't skip them as duplicates.
+5. `identify.py` decides, in one place, what each song is and which album it belongs to,
+   and writes the tags into the file once:
+   - the recording: a MusicBrainz id already in the file wins; otherwise beets' own matcher
+     (AcoustID fingerprint plus a MusicBrainz search) with the main artist, not YouTube's list
+     of everyone credited. Only a strong match is taken. Our plugin
+     `beetsplugins/versionguard.py` makes it reject another version of the song ("take 2",
+     live, remix, demo...); MusicBrainz's disambiguation note counts as part of its title
+     ("Everlong", note "live, 2003..."), and a recording only live albums have counts as live.
+     A live recording is used only when the title says "live", or when MusicBrainz has no
+     other recording of the song;
+   - the home album: the artist's own album, else EP, else single that has the song (never a
+     compilation; no later than a year after the song came out), its track number and the
+     year the album first came out. Remixes keep their own single;
+   - credits: the first credited artist, everyone else as "(feat. X)" in the title.
+   A MusicBrainz or AcoustID that doesn't answer is asked again (10, 30, 90 s); a song still
+   without an answer is "pending" and is tried again after the next download.
+6. beets imports the files as they are now (`import -A`): it checks for duplicates and moves
+   them into the music folder.
+7. `albums.py` makes the album-wide decisions for the albums that got a song: the edition
+   (the release holding the most of your songs of the album, so 13 standard songs plus 2 bonus
+   tracks file all 15 under "Midnights (3am Edition)"), MusicBrainz's label for two albums of
+   one artist with the same name ("Weezer (Green Album)"), and the album's cover for songs
+   that moved to another album. It also stores each song's status (identified, unmatched,
+   pending). Fields named in a song's `phx_locked` are never changed.
+8. `dedupe.py` keeps one copy of a song that ended up in the library twice: the same
    MusicBrainz recording, or the same artist and title (ignoring "feat." and brackets,
    same version words), checked by comparing the audio all the way through, so a duet
    version or a live take is never taken for a duplicate. The better-quality copy
    stays; the other goes to the Recycle Bin, and playlist files point at the one kept.
-11. `fillgenres.py` gives each song one broad genre from Last.fm, from the short
+9. `fillgenres.py` gives each song one broad genre from Last.fm, from the short
    list in `genres.txt` (the mapping is in the `lastgenre` part of `config.yaml`).
    `source` picks song, album or artist tags first; `family: sound` regroups
    sub-genres by name and `moves` re-parents chosen genres (see the comments in
@@ -62,17 +60,17 @@ This is the technical side. The README in the top folder covers normal use.
    new settings would move (kept tags only, changes nothing), and `--rules <folder>`
    reads those two files from another folder. YouTube's category ("Music") is blanked when downloading. Songs Last.fm doesn't
    know get no genre and are tried again next run.
-12. `soundfeatures.py` measures how each song sounds for the Playlist Builder:
+10. `soundfeatures.py` measures how each song sounds for the Playlist Builder:
    tempo, loudness, brightness, beat strength and a major/minor leaning, from 45 s
    of audio (ffmpeg + numpy, about 0.25 s a song). The numbers go into the library
    only (`sound_*` fields), never into the files. New songs first, then older
    ones, at most 1000 a run; a replaced file is measured again.
-13. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
+11. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
    saved playlist into `Playlists\` in the output folder.
 
 The app shows a short summary. Everything each step prints goes to `last-run.log`.
 
-### Downloading by search (backend only, not in the app yet)
+### Downloading by search
 
 Albums and songs can be found by name instead of a YouTube link:
 
@@ -88,8 +86,7 @@ Albums and songs can be found by name instead of a YouTube link:
 3. The found video IDs are downloaded like pasted links. After `cleantitles.py`,
    `presettags.py <search-run.json> newdownloads` writes the picked recording's
    MusicBrainz ID (and for albums the album, track numbers, year and release
-   IDs) into the files, so beets matches that exact recording and `fillalbums.py`
-   keeps the album.
+   IDs) into the files, so `identify.py` takes that exact recording.
 
 Downloading too much at once gets you blocked by YouTube for a while (HTTP 403).
 The "pause between songs" setting spaces downloads out to avoid that, and if
@@ -191,7 +188,6 @@ In `pipeline\`:
   the exe and is moved here once). `READ ME.txt` and `THIRD-PARTY-NOTICES.txt`
   are here too in a release; Preferences > About opens them.
 - `app.pyw` is the app; `core.py` has what its parts share.
-- `get-music.ps1` is a command line version that always uses the default settings.
 - `config.yaml` is the beets config. The app writes `run-config.yaml` from its
   settings on every run and passes it to beets on top of this.
 - `settings.json` holds the app settings.

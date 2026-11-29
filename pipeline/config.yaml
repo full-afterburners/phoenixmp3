@@ -11,6 +11,8 @@ import:
   write: yes
   quiet: yes
   quiet_fallback: asis   # keep YouTube's tags when there's no confident match
+  # The app imports with -A (as-is): identify.py has already decided and written each song's tags,
+  # so beets only adds the files to the library, checks for duplicates and moves them.
   resume: no
   log: import.log
 
@@ -19,17 +21,15 @@ paths:
 
 # musicbrainz has to be listed in beets 2.x, otherwise chroma finds matches but
 # nothing gets looked up and every song ends up as-is.
-# ftintitle moves "feat. X" from the artist into the title.
 # versionguard (ours, in beetsplugins/) stops matches to another version of a song
 # ("take 2", live, remix...).
-plugins: musicbrainz chroma ftintitle versionguard
+# No ftintitle: identify.py does the credits ("feat. X" in the title), and ftintitle
+# also changed the artist list beets hands back while matching.
+plugins: musicbrainz chroma versionguard
 pluginpath: beetsplugins
 
 chroma:
   auto: yes
-
-ftintitle:
-  format: "(feat. {})"
 
 # Downloaded files have no data source set, which beets treats as a mismatch and
 # penalises, so even perfect matches failed the threshold below.
@@ -40,7 +40,7 @@ match:
   strong_rec_thresh: 0.10
 
 # One broad genre per song from Last.fm, picked from genres.txt. The app runs
-# it after fixartists.py so the lookups use the real artist name. Songs that
+# it after identify.py and albums.py so the lookups use the real artist and album. Songs that
 # already have a genre are left alone; YouTube's category ("Music") is blanked
 # when downloading, so it never counts as one.
 lastgenre:

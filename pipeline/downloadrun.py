@@ -6,16 +6,20 @@
 #    has no length, so only title and artist matched) wait for the user to say
 #    "download anyway", which sends the video id back. presettags.py then writes the
 #    picked album and recording into the files before beets sees them.
-#  - "rematch": Preferences > Check Unmatched Songs (or every song): rematch.py, then the album,
-#    genre and sound steps for whatever changed. Nothing is downloaded.
-# After downloading, the same steps as the classic window run, in the same order:
-# squareart, cleantitles, (presettags), prunelib, beets import, rematch (new songs it left unmatched), fixartists, fillalbums,
-# pinrelease, dedupe, fillgenres, then beets write when ReplayGain is on. The classic window's helpers
-# (settings, run-config, download archive, unavailable songs, newdownloads cleanup)
-# come from core.py.
+#  - "rematch": Preferences > Songs without a match: identify.py --library on the unmatched songs (or
+#    every song, with the current rules), then the album, genre and sound steps. Nothing is downloaded.
+#  - "import" (Import a Folder) and "scan" (Scan Music Folder): files copied/moved into newdownloads,
+#    then tagged like downloads.
+# After downloading, every route runs the same steps on newdownloads:
+#   prep:     squareart, cleantitles, (presettags)
+#   identify: prunelib, identify.py (decides each song and writes its tags), beets import -A (files into
+#             the library as they are now, with beets' duplicate check), identify.py --library pending
+#             (songs MusicBrainz/AcoustID didn't answer for last time)
+#   albums:   albums.py (editions, same-named albums, covers, song status), dedupe
+#   then fillgenres, beets write when ReplayGain is on, soundfeatures.
+# Settings, run-config, download archive, unavailable songs and newdownloads cleanup come from core.py.
 # A song that failed but will be tried again (an age-restricted album track, or an unavailable song
 # of a pasted playlist, both looked for elsewhere) shows as "retry" until that settles.
-# KEEP IN STEP with get-music.ps1 (the command line version) when steps change.
 import collections
 import datetime
 import json
@@ -35,6 +39,7 @@ PIPELINE = core.PIPELINE
 RAW = core.RAW
 FIND_FILE = PIPELINE / "findtracks-run.json"
 PRESET_FILE = PIPELINE / "search-run.json"
+IDENTIFY_RUN = PIPELINE / "cache" / "identify-run.json"   # identify.py's decisions this run, for albums.py
 MAX_URLS = 20
 MAX_TRACKS = 200
 REFUSED_LIMIT = 3        # YouTube refusing this many songs in a row: stop downloading, tag what came
@@ -119,6 +124,8 @@ def parse_job(job) -> dict:
             raise ValueError("bad check request")
         return {"kind": "rematch", "every": job["every"], "redo_edited": job["redo_edited"],
                 "label": "Check All Songs" if job["every"] else "Check Unmatched Songs"}
+    if job.get("kind") == "scan":
+        return {"kind": "scan", "label": "Scan Music Folder"}
     raise ValueError("unknown kind of download")
 
 
@@ -560,8 +567,9 @@ class DownloadRun:
         yt["blocked"] = yt["blocked"] or again["blocked"]
 
     def _tag(self, s: dict, run_cfg: str, preset: dict | None) -> dict:
-        """Everything after downloading, in the classic window's order."""
+        """Everything after downloading: prep, identify, import, then the album-wide and extra steps."""
         n_files = len(core.raw_songs())
+        IDENTIFY_RUN.unlink(missing_ok=True)   # albums.py's list of this run's decisions starts empty
         self._step("clean", "active", 0, n_files)
         self._set(now="Fixing cover art and titles")
         if s["square_art"]:
@@ -574,18 +582,18 @@ class DownloadRun:
         self._step("clean", "done", n_files)
 
         self._step("tag", "active", 0, n_files)
-        self._set(now=f"Matching {core.plural(n_files, 'song')} on MusicBrainz")
+        self._set(now=f"Identifying {core.plural(n_files, 'song')} on MusicBrainz")
         self._stream([core.PY, str(PIPELINE / "prunelib.py"), run_cfg])   # forget songs deleted from the folder
+        started = time.time() - 1
+        decided = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, str(RAW)])
         beets_log: list[str] = []
-        counting = self._counted("tag", (str(RAW),))
 
         def on_beets(line: str):
             beets_log.append(line)
-            return counting(line)
+            return None
 
-        started = time.time() - 1
-        beets_ok = self._stream([core.PY, "-m", "beets", "-c", run_cfg, "import", "-q", "-s", str(RAW)], on_beets) == 0
-        n_asis = sum(1 for ln in beets_log if "Importing as-is" in ln)
+        self._set(now="Adding the songs to your library")
+        self._stream([core.PY, "-m", "beets", "-c", run_cfg, "import", "-A", "-q", "-s", str(RAW)], on_beets)
         dupes, current = [], None   # already in the library: beets leaves the extra copy in newdownloads
         for ln in beets_log:
             if ln.strip().startswith(str(RAW)):
@@ -600,33 +608,62 @@ class DownloadRun:
                 p.unlink()
             except OSError:
                 pass
-        rematched = []   # songs the import left unmatched, often only because a service didn't answer: asked again
-        self._stream([core.PY, str(PIPELINE / "rematch.py"), run_cfg, "--since", str(started)],
-                     lambda ln: (rematched.append(ln) if " -> " in ln else None) or core.only_problems(ln))
+        # songs MusicBrainz/AcoustID didn't answer for on an earlier run: asked again now
+        retried = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", "pending"], progress=False)
         self._step("tag", "done", n_files)
 
-        n_matched = max(n_files - n_asis + len(rematched) - len(dupes), 0) if beets_ok else 0
-        album_log = self._after_matching(s, run_cfg, n_matched, max(n_files - len(dupes), 0))
-        return {"files": n_files, "dupes": len(dupes), "asis": max(n_asis - len(rematched), 0), "matched": n_matched,
-                "albums": sum(1 for ln in album_log if 'album "' in ln)}
+        n_matched = max(decided["identified"] + retried["identified"] - len(dupes), 0)
+        album_log = self._after_matching(s, run_cfg, n_matched, max(n_files - len(dupes), 0), since=started)
+        return {"files": n_files, "dupes": len(dupes), "asis": decided["unmatched"], "matched": n_matched,
+                "pending": decided["pending"] + retried["pending"],
+                "albums": sum(1 for ln in album_log if 'album "' in ln or '" -> "' in ln)}
 
-    def _after_matching(self, s: dict, run_cfg: str, n_matched: int, n_new: int, pin_all: bool = False) -> list[str]:
-        """Artists, albums, track numbers, duplicates, genres and sound, after songs got (new) matches.
-        Returns fillalbums' lines."""
+    def _scan(self) -> dict:
+        """Preferences > Scan Music Folder: songs put straight into the music folder are moved into
+        newdownloads (then tagged like downloads). Returns import-style counts for the summary."""
+        self._step("find", "active")
+        self._set(now="Looking for new songs in your music folder")
+        found = importfolder.strays()
+        staged = importfolder.stage_strays(found, RAW, self._log)
+        self._step("find", "done", staged["moved"], len(found))
+        self._log(f"  Found {core.plural(len(found), 'new song')} in your music folder"
+                  + (f", {staged['converted']} converted" if staged["converted"] else "")
+                  + (f"; {staged['failed']} couldn't be moved" if staged["failed"] else ""))
+        self._check()
+        return {"copied": staged["moved"], "converted": staged["converted"], "replaced": 0,
+                "failed": staged["failed"], "links": {}}
+
+    def _identify(self, args: list[str], progress: bool = True) -> collections.Counter:
+        """identify.py (inbox or --library); counts its songs by status ("identified", "unmatched",
+        "pending") and, with progress, moves the "tag" step's bar."""
+        count: collections.Counter = collections.Counter()
+
+        def on_line(line: str):
+            text = line.strip()
+            m = re.match(r"identify: checking (\d+) ", text)
+            if m and progress:
+                self._step("tag", done=0, total=int(m.group(1)))
+            elif text.startswith("identify: ") and " -> " in text:
+                count[text.rsplit(": ", 1)[-1].split(",")[0].strip()] += 1
+                if progress:
+                    self._step("tag", done=sum(count.values()))
+            return core.only_problems(line)
+
+        self._stream(args, on_line)
+        return count
+
+    def _after_matching(self, s: dict, run_cfg: str, n_matched: int, n_new: int, since: float | None = None) -> list[str]:
+        """Editions, same-named albums, covers, duplicates, genres and sound, after songs got (new) matches.
+        Returns albums.py's lines."""
         self._step("albums", "active", 0, n_matched)
-        self._set(now="Artists, albums and years")
-        self._stream([core.PY, str(PIPELINE / "fixartists.py"), run_cfg])
+        self._set(now="Albums, editions and covers")
         album_log: list[str] = []
-        counting_albums = self._counted("albums", ("album:",))
 
         def on_albums(line: str):
             album_log.append(line)
-            return counting_albums(line)
+            return core.only_problems(line)
 
-        self._stream([core.PY, str(PIPELINE / "fillalbums.py"), run_cfg], on_albums)
-        self._set(now="Track numbers and album years")
-        self._stream([core.PY, str(PIPELINE / "pinrelease.py"), run_cfg]   # one release per album: track numbers, one year
-                     + (["--limit", "1000000"] if pin_all else []))
+        self._stream([core.PY, str(PIPELINE / "albums.py"), run_cfg] + (["--since", str(since)] if since else []), on_albums)
         dupes_gone = []   # songs that turned out to be in the library twice: one copy stays (dedupe.py)
 
         def on_dupes(line: str):
@@ -638,7 +675,7 @@ class DownloadRun:
         if dupes_gone:
             self._log(f"  {core.plural(len(dupes_gone), 'song')} turned out to be in your library already: the extra "
                       f"cop{'y' if len(dupes_gone) == 1 else 'ies'} went to the Recycle Bin")
-        self._step("albums", "done")
+        self._step("albums", "done", n_matched)
 
         self._step("genres", "active", 0, n_new)
         self._set(now="Genres from Last.fm")
@@ -656,35 +693,27 @@ class DownloadRun:
         return album_log
 
     def _rematch(self, job: dict, s: dict, run_cfg: str) -> str:
-        """Preferences > Check Unmatched Songs: rematch.py on the library, then the steps after matching.
-        Returns the summary."""
+        """Preferences > Songs without a match: identify.py --library on the unmatched songs (or every
+        song, with the current rules), then the steps after matching. Returns the summary."""
+        IDENTIFY_RUN.unlink(missing_ok=True)
         self._step("tag", "active")
         self._set(now="Checking songs on MusicBrainz")
-        lines: list[str] = []
-        counting = self._counted("tag", ("checked:",))
-
-        def on_line(line: str):
-            text = line.strip()
-            lines.append(text)
-            m = re.match(r"rematch: checking (\d+) ", text)
-            if m:
-                self._step("tag", total=int(m.group(1)))
-            return counting(line)
-
-        args = [core.PY, str(PIPELINE / "rematch.py"), run_cfg] + (["--all"] if job["every"] else [])
-        args += ["--redo-edited"] if job["redo_edited"] else []
-        self._stream(args, on_line)
+        args = [core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", "all" if job["every"] else "unmatched"]
+        count = self._identify(args + (["--redo-edited"] if job["redo_edited"] else []))
         self._step("tag", "done")
-        changed = sum(1 for t in lines if " -> " in t)
-        final = next((t for t in reversed(lines) if t.startswith("rematch: done: ")), "")
-        if changed:
-            self._after_matching(s, run_cfg, changed, changed, pin_all=True)
+        checked = sum(count.values())
+        if checked:
+            self._after_matching(s, run_cfg, count["identified"], checked)
         else:
             for k in ("albums", "genres", "sound"):
                 self._step(k, "skipped")
-        if "nothing to check" in " ".join(lines):
-            return "Every song already has a match"
-        return final.removeprefix("rematch: done: ") or "The check didn't finish (see Show Log)"
+            return "Every song already has a match" if not job["every"] else "No songs to check"
+        parts = [f"{core.plural(checked, 'song')} checked", f"{count['identified']} matched"]
+        if count["unmatched"]:
+            parts.append(f"{count['unmatched']} without a match on MusicBrainz")
+        if count["pending"]:
+            parts.append(f"{count['pending']} couldn't be checked (MusicBrainz didn't answer; tried again next time)")
+        return ", ".join(parts)
 
     def _worker(self, job: dict, queued: bool) -> None:
         result = "failed"
@@ -751,6 +780,8 @@ class DownloadRun:
                     "disc": t[i].get("disc"), "n": t[i].get("n")} for i, v in get if t[i].get("recording_id")]}
             core.clean_raw()
             self._check()
+            if job["kind"] == "scan":   # after clean_raw, which must never see the moved-in songs
+                imported = self._scan()
             # Always, like the classic window, even with nothing new: prunelib forgets deleted songs
             # and fillgenres backfills Last.fm tags for older songs on every run.
             tagged = self._tag(s, run_cfg, preset)
@@ -795,9 +826,10 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
     has_lists = playlists or (job["kind"] == "links" and any("list=" in u for u in job.get("urls") or []))
     skipped = ((key == "find" and job["kind"] == "links")
                or (key == "lists" and not (has_lists and s.get("playlist_files")))
-               or (key == "download" and job["kind"] == "import")
+               or (key == "download" and job["kind"] in ("import", "scan"))
                or (job["kind"] == "rematch" and key in ("find", "download", "clean", "lists")))
-    name = "Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] == "import" else name
+    name = ("Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] == "import"
+            else "Scan" if key == "find" and job["kind"] == "scan" else name)
     name = "Match" if key == "tag" and job["kind"] == "rematch" else name
     return {"key": key, "name": name,
             "state": "skipped" if skipped else "waiting", "done": 0, "total": 0}
@@ -843,4 +875,6 @@ def _summary(yt: dict, tagged: dict | None, songs: list[dict]) -> str:
             parts.append(f"{tagged['matched']} matched on MusicBrainz")
         if tagged["asis"]:
             parts.append(f"{tagged['asis']} kept YouTube's info")
+        if tagged.get("pending"):
+            parts.append(f"{tagged['pending']} couldn't be checked yet (MusicBrainz didn't answer; tried again next time)")
     return ", ".join(parts)

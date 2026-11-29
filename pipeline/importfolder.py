@@ -12,6 +12,8 @@
 #    the folder's copy has a higher bitrate (with "keep the better copy"); the old file goes to the
 #    Recycle Bin and its YouTube link moves into the new file, so My Playlists still find it.
 #  - relink(): playlist files that listed a replaced song point at its new file.
+#  - strays() / stage_strays(): Preferences > Scan Music Folder. Songs put straight into the music folder
+#    (which the library doesn't know) are moved into newdownloads and tagged like downloads.
 import json
 import os
 import re
@@ -225,6 +227,54 @@ def stage(plan: dict, better: bool, covers: bool, raw: Path, log) -> dict:
             if r.returncode:
                 raise RuntimeError("couldn't take the replaced songs out of the library: " + ((r.stderr or r.stdout).strip().splitlines() or ["beets failed"])[-1])
     return {"copied": copied, "converted": converted, "replaced": len(replaced), "failed": failed, "links": links}
+
+
+def strays() -> list[Path]:
+    """Audio files in the music folder that the library doesn't know: songs dropped in by hand
+    (Preferences > Scan Music Folder). Playlists/ and copy-protected .m4p files are left out."""
+    out_dir = appdata.output_dir(core.load_settings())
+    if not out_dir.is_dir():
+        return []
+    known = set()
+    if appdata.has_library():
+        with appdata.open_db() as db:
+            for (path,) in db.execute("select path from items"):
+                p = Path(appdata.as_text(path))
+                known.add(os.path.normcase(str(p if p.is_absolute() else out_dir / p)))
+    playlists = out_dir / "Playlists"
+    return sorted(f for f in out_dir.rglob("*") if f.is_file() and f.suffix.lower() in KEEP | CONVERT
+                  and playlists not in f.parents and os.path.normcase(str(f)) not in known)
+
+
+def stage_strays(files: list[Path], raw: Path, log) -> dict:
+    """Move songs found by strays() into raw for tagging. They're already in the folder the app manages,
+    so they're moved, not copied; formats the app doesn't keep are converted and the original goes to
+    the Recycle Bin (else the next scan would find it again). Returns counts."""
+    fmt = "mp3" if core.load_settings().get("format") == "mp3" else "m4a"
+    raw.mkdir(exist_ok=True)
+    moved = converted = failed = 0
+    for src in files:
+        convert = src.suffix.lower() in CONVERT
+        # Never keep a "[video id]" in the name: core.clean_raw() deletes such files from newdownloads when
+        # the id isn't in downloaded.txt (it takes them for half-finished downloads).
+        stem = re.sub(r"\s*\[[0-9A-Za-z_-]{11}\]", "", src.stem).strip() or "song"
+        dst, n = raw / (stem + (f".{fmt}" if convert else src.suffix.lower())), 2
+        while dst.exists():
+            dst, n = raw / f"{stem} ({n}){dst.suffix}", n + 1
+        try:
+            if convert:
+                _convert(src, dst, fmt)
+                librarydelete.to_recycle_bin(src)
+                converted += 1
+            else:
+                shutil.move(str(src), str(dst))
+            moved += 1
+        except Exception as e:   # noqa: BLE001 - reported per song, the rest still come in
+            if convert:
+                dst.unlink(missing_ok=True)
+            failed += 1
+            log(f"  Couldn't bring in {src.name}: {e}")
+    return {"moved": moved, "converted": converted, "failed": failed}
 
 
 def relink(links: dict) -> int:

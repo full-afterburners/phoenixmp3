@@ -1,5 +1,5 @@
 # Gives each song one broad genre (rock, jazz, folk...) from Last.fm, using
-# beets' lastgenre plugin and the list in genres.txt. Runs after fixartists.py.
+# beets' lastgenre plugin and the list in genres.txt. Runs after identify.py and albums.py.
 #  - Songs whose genre isn't on the list (YouTube's "Music", or none) get
 #    looked up. Songs that already have a listed genre are left alone.
 #  - Last.fm doesn't know combined names like "Ian Asher & Olly Alexander", so
@@ -226,8 +226,19 @@ def first_artist(artist: str) -> str | None:
     return first if first and first != artist else None
 
 
+EDITION_AT_END = re.compile(r"\s+[-–—]\s+[^-–—]*\b(?:edition|deluxe|expanded|anniversary|version)\b[^-–—]*$", re.I)
+
+
+def plain_album(name: str) -> str:
+    """The album without its edition, as Last.fm knows it: "Back to Black (Deluxe Edition)" and
+    "Born to Die – The Paradise Edition" are "Back to Black" and "Born to Die" (albums.py names an album
+    after the edition holding your songs)."""
+    from identify import EDITION
+    return EDITION_AT_END.sub("", EDITION.sub("", name or "")).strip() or (name or "")
+
+
 def tag_key(item) -> str:
-    return json.dumps([item.artist, item.albumartist, item.title, item.album], ensure_ascii=False)
+    return json.dumps([item.artist, item.albumartist, item.title, plain_album(item.album)], ensure_ascii=False)
 
 
 def stored_tags(item) -> dict | None:
@@ -306,10 +317,11 @@ class GenreLookup:
         return self.cache[key]
 
     def fetch_all(self, item) -> dict:
-        tags = {kind: self._get(kind, item) for kind in ("track", "album", "artist")}
+        asked = Item(artist=item.artist, albumartist=item.albumartist, title=item.title, album=plain_album(item.album))
+        tags = {kind: self._get(kind, asked) for kind in ("track", "album", "artist")}
         first = first_artist(item.artist)
         if first:
-            solo = Item(artist=first, albumartist=item.albumartist, title=item.title, album=item.album)
+            solo = Item(artist=first, albumartist=item.albumartist, title=item.title, album=asked.album)
             tags["track1"] = self._get("track", solo)
             tags["artist1"] = self._get("artist", solo)
         return tags

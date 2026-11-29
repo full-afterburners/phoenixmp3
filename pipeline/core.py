@@ -122,7 +122,7 @@ def save_settings(s):
 
 
 def write_run_config(s):
-    plugins = "musicbrainz chroma ftintitle versionguard" + (" replaygain" if s["replaygain"] else "")
+    plugins = "musicbrainz chroma versionguard" + (" replaygain" if s["replaygain"] else "")
     lines = [
         "# Generated from settings.json on every run.",
         f"directory: {json.dumps(out_dir(s).as_posix())}",

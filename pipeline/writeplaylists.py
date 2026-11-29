@@ -5,7 +5,7 @@
 # playlists.json comes from the app: [{"title": ..., "ids": [video ids]}].
 # Songs are matched to files by the YouTube link yt-dlp stores in their tags.
 # Paths are relative so the playlists still work after copying to a player.
-# relink() is used by fillalbums.py and dedupe.py: when a song file is moved or renamed (or a
+# relink() is used by identify.py, albums.py and dedupe.py: when a song file is moved or renamed (or a
 # duplicate copy is dropped for the one kept), every .m3u8 line pointing at it is updated.
 # A song is written once per playlist, even when the YouTube playlist has two uploads of it;
 # unique_lines() tidies files written before that. A song dedupe.py kept also answers to the

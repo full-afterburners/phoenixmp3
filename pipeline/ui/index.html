@@ -2413,7 +2413,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     })));
     if (dl.running && dl.now) kids.push(h("p", { class: "note", style: "margin:-10px 0 14px" }, dl.now));
     kids.push(h("div", { class: "runlist", id: "runSongs" }, dl.songs.map(runSong)));
-    const KIND = { album: "Album", links: "YouTube link", playlists: "Playlist update", import: "Import", rematch: "Match check" };
+    const KIND = { album: "Album", links: "YouTube link", playlists: "Playlist update", import: "Import", rematch: "Match check", scan: "Folder scan" };
     if (queue.length) kids.push(h("h2", { class: "section-title" }, "Up Next"), h("div", { class: "runlist", id: "runQueue" },
       queue.map(q => h("div", { class: "runrow" }, placeholder(q.label), h("div", {}, h("b", {}, q.label), h("small", {}, q.kind === "links" && q.urls.length ? q.urls.join(" · ") : KIND[q.kind] || "")),
         h("div", { class: "act" }, h("button", { class: "btn ghost small", type: "button", title: "Take it out of the queue",
@@ -3855,8 +3855,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       () => { out.textContent = "Not available"; });
     return out;
   }
-  // Preferences > Songs without a match: rematch.py as a "rematch" job. Never greyed out: with nothing
-  // unmatched it offers to check every song again (only a clearly better match changes a song).
+  // Preferences > Songs without a match: identify.py --library as a "rematch" job. Never greyed out: with
+  // nothing unmatched it offers to check every song again with the current rules.
   function matchCheck() {
     const note = h("span", { class: "note", id: "matchCount" }, "…");
     const btn = h("button", { class: "btn", type: "button", id: "matchCheck", disabled: true }, icon("refresh"), "Check");
@@ -3877,7 +3877,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const redo = h("input", { type: "checkbox", id: "matchRedo" });
     const close = sheet("Check all songs", h("h3", {}, c && !c.unmatched ? `Every song has a match. Check all ${n.toLocaleString()} again?` : `Check all ${n ? n.toLocaleString() + " " : ""}songs again?`),
       h("p", { class: "note", style: "margin-top:6px" }, `Each song is looked up on MusicBrainz again${n ? `, which takes about ${mins < 60 ? plural(mins, "minute") : plural(Math.round(mins / 6) / 10, "hour")}` : ""}. You can keep using the app meanwhile, but not download.`),
-      h("p", { class: "note" }, "A song only changes when a clearly better match is found (another song or version than it has now). Songs whose tags you changed in another program are left as they are."),
+      h("p", { class: "note" }, "Songs keep their recording; their album, edition, track number and credits are worked out again with the current rules, and unmatched songs are looked for again. Songs whose tags you changed in another program are left as they are."),
       h("label", { class: "row", style: "margin-top:8px;gap:8px" }, redo, "Also redo songs I changed in another program"),
       h("div", { class: "row", style: "margin-top:10px" },
         h("button", { class: "btn primary", type: "button", id: "confirmMatchAll", onclick: () => {
@@ -3933,6 +3933,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Playlist files", "Writes an .m3u8 for each of My Playlists when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf")),
           pref("Import a folder", "Brings in music you already have: copies it into your library and tags it like a download. Songs you have are skipped, unless the folder's copy is better quality.",
             h("button", { class: "btn", type: "button", id: "prefImport", onclick: () => importFolder() }, icon("folder"), "Import a Folder…")),
+          pref("Scan music folder", "Songs you put straight into your music folder are added to the library and tagged like a download.",
+            h("button", { class: "btn", type: "button", id: "prefScan", onclick: () => startDownload({ kind: "scan" }) }, icon("refresh"), "Scan for New Songs")),
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
           pref("Deleting songs", "Delete (on a song's row or an album page) sends the files to the Recycle Bin, so you can put them back from there.", h("span", {})),
           pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after downloads, up to 1,000 songs a run.", soundStatus()))),

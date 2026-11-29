@@ -30,7 +30,8 @@ Update checks those playlists for new songs that have been added and downloads t
 
 Preferences has the format (AAC or MP3), where songs go and the rest of the settings.
 Songs MusicBrainz couldn't match keep YouTube's tags; Preferences > Songs without a match
-looks them up again (or, with everything matched, checks every song for a wrong match).
+looks them up again (or checks every song again with the current rules). Songs you put
+straight into your music folder are added with Preferences > Scan Music Folder.
 phoenixmp3 needs Microsoft Edge WebView2, which comes with Windows 11 and with Edge on
 Windows 10. If it's missing, phoenixmp3 says so and offers Microsoft's download page.
 

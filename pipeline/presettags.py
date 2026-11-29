@@ -5,7 +5,7 @@
 #    instead of guessing from YouTube's title and a fingerprint.
 #  - Album downloads also get the album, album artist, track and disc numbers,
 #    year and release IDs. The album is the plain album name (no "(Deluxe
-#    Edition)"), the same name fillalbums.py uses, so fillalbums keeps it.
+#    Edition)"); identify.py trusts the recording id and albums.py picks the edition.
 # Files are found by the YouTube ID yt-dlp puts in the file name ("Title [id].mp3").
 # Files not in the search are left alone. If a file can't be written (locked,
 # read-only) it says so and exits with an error at the end; beets then tags that
