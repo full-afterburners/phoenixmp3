@@ -59,7 +59,9 @@ Write-Host "`nFixing cover art and titles" -ForegroundColor Cyan
 
 Write-Host "`nTagging" -ForegroundColor Cyan
 & $Py (Join-Path $Pipeline "prunelib.py")
+$Started = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - 1
 & $Py -m beets import -q -s $Raw
+& $Py (Join-Path $Pipeline "rematch.py") --since $Started   # songs left unmatched because a service didn't answer
 
 Write-Host "`nArtists, albums, years and genres" -ForegroundColor Cyan
 & $Py (Join-Path $Pipeline "fixartists.py")

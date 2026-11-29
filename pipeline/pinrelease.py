@@ -1,6 +1,6 @@
 # Pins each matched song to one release of its album. Runs after fillalbums.py (which picks the album).
 #
-#   python pinrelease.py <run-config.yaml> [--pretend]
+#   python pinrelease.py <run-config.yaml> [--limit <songs>] [--pretend]
 #
 # beets imports downloads one song at a time ("singletons"): that matches a recording but no release of
 # an album. So songs had no track numbers (albums played in A-Z order on players), each song's year came
@@ -18,7 +18,8 @@
 #  - albums of one artist with one name but different release groups get MusicBrainz's label in the
 #    name: "Weezer (Green Album)", "Weezer (Red Album)"
 # Each song is done once (flag release_checked); a failed lookup leaves the album for next run. At most
-# PER_RUN songs a run, so a big library catches up over a few downloads.
+# PER_RUN songs a run, so a big library catches up over a few downloads (--limit changes that:
+# "Check Unmatched Songs" in Preferences pins every song it re-matched in one go).
 import os
 import re
 import sys
@@ -127,6 +128,7 @@ def pin_album(albums: Albums, songs: list) -> dict:
 
 def main() -> int:
     pretend = "--pretend" in sys.argv
+    limit = int(sys.argv[sys.argv.index("--limit") + 1]) if "--limit" in sys.argv else PER_RUN
     config.read()
     if len(sys.argv) > 1 and not sys.argv[1].startswith("--"):
         config.set_file(sys.argv[1])
@@ -138,7 +140,7 @@ def main() -> int:
         groups[album_key(it.albumartist or it.artist, it.album)].append(it)
     albums, moves, failed, done = Albums(MusicBrainzAPI()), {}, 0, 0
     for songs in groups.values():
-        if done >= PER_RUN:
+        if done >= limit:
             break
         done += len(songs)
         try:

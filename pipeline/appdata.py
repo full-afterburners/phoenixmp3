@@ -14,6 +14,7 @@ import time
 import urllib.parse
 import urllib.request
 from collections import defaultdict
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -78,6 +79,15 @@ def open_db() -> sqlite3.Connection:
 def has_library() -> bool:
     """beets makes library.db on the first download; a fresh install has none yet."""
     return (PIPELINE / "library.db").exists()
+
+
+def match_counts() -> dict:
+    """How many songs have no MusicBrainz match, for Preferences > Check Unmatched Songs."""
+    if not has_library():
+        return {"total": 0, "unmatched": 0}
+    with closing(open_db()) as db:
+        total, unmatched = db.execute("select count(*), sum(coalesce(mb_trackid, '') = '') from items").fetchone()
+    return {"total": total or 0, "unmatched": unmatched or 0}
 
 
 def as_text(value) -> str:

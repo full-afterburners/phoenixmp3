@@ -6,8 +6,10 @@
 #    has no length, so only title and artist matched) wait for the user to say
 #    "download anyway", which sends the video id back. presettags.py then writes the
 #    picked album and recording into the files before beets sees them.
+#  - "rematch": Preferences > Check Unmatched Songs (or every song): rematch.py, then the album,
+#    genre and sound steps for whatever changed. Nothing is downloaded.
 # After downloading, the same steps as the classic window run, in the same order:
-# squareart, cleantitles, (presettags), prunelib, beets import, fixartists, fillalbums,
+# squareart, cleantitles, (presettags), prunelib, beets import, rematch (new songs it left unmatched), fixartists, fillalbums,
 # pinrelease, dedupe, fillgenres, then beets write when ReplayGain is on. The classic window's helpers
 # (settings, run-config, download archive, unavailable songs, newdownloads cleanup)
 # come from core.py.
@@ -20,6 +22,7 @@ import json
 import re
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import core
@@ -111,6 +114,11 @@ def parse_job(job) -> dict:
             raise ValueError("bad import request")
         return {"kind": "import", "token": plan["token"], "better": job["better"], "covers": job["covers"],
                 "label": f"Import · {Path(plan['folder']).name or plan['folder']}"}
+    if job.get("kind") == "rematch":
+        if not isinstance(job.get("every"), bool) or not isinstance(job.get("redo_edited"), bool):
+            raise ValueError("bad check request")
+        return {"kind": "rematch", "every": job["every"], "redo_edited": job["redo_edited"],
+                "label": "Check All Songs" if job["every"] else "Check Unmatched Songs"}
     raise ValueError("unknown kind of download")
 
 
@@ -575,6 +583,7 @@ class DownloadRun:
             beets_log.append(line)
             return counting(line)
 
+        started = time.time() - 1
         beets_ok = self._stream([core.PY, "-m", "beets", "-c", run_cfg, "import", "-q", "-s", str(RAW)], on_beets) == 0
         n_asis = sum(1 for ln in beets_log if "Importing as-is" in ln)
         dupes, current = [], None   # already in the library: beets leaves the extra copy in newdownloads
@@ -591,9 +600,19 @@ class DownloadRun:
                 p.unlink()
             except OSError:
                 pass
+        rematched = []   # songs the import left unmatched, often only because a service didn't answer: asked again
+        self._stream([core.PY, str(PIPELINE / "rematch.py"), run_cfg, "--since", str(started)],
+                     lambda ln: (rematched.append(ln) if " -> " in ln else None) or core.only_problems(ln))
         self._step("tag", "done", n_files)
 
-        n_matched = max(n_files - n_asis - len(dupes), 0) if beets_ok else 0
+        n_matched = max(n_files - n_asis + len(rematched) - len(dupes), 0) if beets_ok else 0
+        album_log = self._after_matching(s, run_cfg, n_matched, max(n_files - len(dupes), 0))
+        return {"files": n_files, "dupes": len(dupes), "asis": max(n_asis - len(rematched), 0), "matched": n_matched,
+                "albums": sum(1 for ln in album_log if 'album "' in ln)}
+
+    def _after_matching(self, s: dict, run_cfg: str, n_matched: int, n_new: int, pin_all: bool = False) -> list[str]:
+        """Artists, albums, track numbers, duplicates, genres and sound, after songs got (new) matches.
+        Returns fillalbums' lines."""
         self._step("albums", "active", 0, n_matched)
         self._set(now="Artists, albums and years")
         self._stream([core.PY, str(PIPELINE / "fixartists.py"), run_cfg])
@@ -606,7 +625,8 @@ class DownloadRun:
 
         self._stream([core.PY, str(PIPELINE / "fillalbums.py"), run_cfg], on_albums)
         self._set(now="Track numbers and album years")
-        self._stream([core.PY, str(PIPELINE / "pinrelease.py"), run_cfg])   # one release per album: track numbers, one year
+        self._stream([core.PY, str(PIPELINE / "pinrelease.py"), run_cfg]   # one release per album: track numbers, one year
+                     + (["--limit", "1000000"] if pin_all else []))
         dupes_gone = []   # songs that turned out to be in the library twice: one copy stays (dedupe.py)
 
         def on_dupes(line: str):
@@ -620,7 +640,6 @@ class DownloadRun:
                       f"cop{'y' if len(dupes_gone) == 1 else 'ies'} went to the Recycle Bin")
         self._step("albums", "done")
 
-        n_new = max(n_files - len(dupes), 0)
         self._step("genres", "active", 0, n_new)
         self._set(now="Genres from Last.fm")
         self._stream([core.PY, str(PIPELINE / "fillgenres.py"), run_cfg], self._counted("genres", ("genre:",)))
@@ -634,8 +653,38 @@ class DownloadRun:
         self._set(now="Measuring how the songs sound")
         self._stream([core.PY, str(PIPELINE / "soundfeatures.py"), run_cfg])
         self._step("sound", "done")
-        return {"files": n_files, "dupes": len(dupes), "asis": n_asis, "matched": n_matched,
-                "albums": sum(1 for ln in album_log if 'album "' in ln)}
+        return album_log
+
+    def _rematch(self, job: dict, s: dict, run_cfg: str) -> str:
+        """Preferences > Check Unmatched Songs: rematch.py on the library, then the steps after matching.
+        Returns the summary."""
+        self._step("tag", "active")
+        self._set(now="Checking songs on MusicBrainz")
+        lines: list[str] = []
+        counting = self._counted("tag", ("checked:",))
+
+        def on_line(line: str):
+            text = line.strip()
+            lines.append(text)
+            m = re.match(r"rematch: checking (\d+) ", text)
+            if m:
+                self._step("tag", total=int(m.group(1)))
+            return counting(line)
+
+        args = [core.PY, str(PIPELINE / "rematch.py"), run_cfg] + (["--all"] if job["every"] else [])
+        args += ["--redo-edited"] if job["redo_edited"] else []
+        self._stream(args, on_line)
+        self._step("tag", "done")
+        changed = sum(1 for t in lines if " -> " in t)
+        final = next((t for t in reversed(lines) if t.startswith("rematch: done: ")), "")
+        if changed:
+            self._after_matching(s, run_cfg, changed, changed, pin_all=True)
+        else:
+            for k in ("albums", "genres", "sound"):
+                self._step(k, "skipped")
+        if "nothing to check" in " ".join(lines):
+            return "Every song already has a match"
+        return final.removeprefix("rematch: done: ") or "The check didn't finish (see Show Log)"
 
     def _worker(self, job: dict, queued: bool) -> None:
         result = "failed"
@@ -660,6 +709,10 @@ class DownloadRun:
                     result = "done"
                     self._set(summary="Up to date: no new songs")
                     return
+            if job["kind"] == "rematch":   # no downloading: match the library again, then the steps after matching
+                self._set(summary=self._rematch(job, s, run_cfg))
+                result = "done"
+                return
             imported = None
             if job["kind"] == "import":   # music you already have: copied (or converted) in, then tagged like downloads
                 self._step("find", "active")
@@ -740,8 +793,12 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
     playlist updates and pasted playlist links write playlist files (when Preferences say so)."""
     playlists = job["kind"] == "playlists"
     has_lists = playlists or (job["kind"] == "links" and any("list=" in u for u in job.get("urls") or []))
-    skipped = (key == "find" and job["kind"] == "links") or (key == "lists" and not (has_lists and s.get("playlist_files")))         or (key == "download" and job["kind"] == "import")
+    skipped = ((key == "find" and job["kind"] == "links")
+               or (key == "lists" and not (has_lists and s.get("playlist_files")))
+               or (key == "download" and job["kind"] == "import")
+               or (job["kind"] == "rematch" and key in ("find", "download", "clean", "lists")))
     name = "Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] == "import" else name
+    name = "Match" if key == "tag" and job["kind"] == "rematch" else name
     return {"key": key, "name": name,
             "state": "skipped" if skipped else "waiting", "done": 0, "total": 0}
 

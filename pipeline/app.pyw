@@ -196,6 +196,10 @@ class Api:
 
     # ---------- Preferences ----------
 
+    def match_counts(self) -> dict:
+        """{"total", "unmatched"}: songs without a MusicBrainz match (Preferences > Check Unmatched Songs)."""
+        return _logged("counting unmatched songs", appdata.match_counts)
+
     def get_settings(self) -> dict:
         return _logged("reading settings", appsettings.get)
 

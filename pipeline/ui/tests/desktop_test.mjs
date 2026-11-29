@@ -225,6 +225,24 @@ try {
       [...document.querySelectorAll('[aria-label=format] button')].find(b => b.getAttribute('aria-pressed') === 'true')?.textContent.toLowerCase() === ${JSON.stringify(real.settings.format)}`),
     real.folder);
   check("bad settings are refused", (await js(`window.pywebview.api.save_settings({format: 'wav'}).then(() => 'saved', e => e.message)`)).includes("can't set"));
+  // Songs without a match: the count is the library's, the button is never greyed out, and with nothing
+  // unmatched it asks before checking every song (starting is faked: a real check would re-tag files)
+  const mc = await js(`window.pywebview.api.match_counts()`);
+  check("Songs without a match shows the real count", await waitFor(`!document.getElementById('matchCheck').disabled`, 10000) &&
+    await js(`document.getElementById('matchCount').textContent === ${JSON.stringify(mc.unmatched ? `${mc.unmatched} song${mc.unmatched === 1 ? "" : "s"} unmatched` : "Every song has a match")}`),
+    await js(`document.getElementById('matchCount').textContent + ' · ' + document.getElementById('matchCheck').textContent`));
+  await js(`window.__jobs = []; window.pywebview.api.start_download = job => { window.__jobs.push(job); return Promise.reject(new Error('faked by the test')); }`);
+  await js(`document.getElementById('matchAll').click()`);
+  check("Check All asks first, with how long it takes", await waitFor(`/Check all|Every song has a match/.test(document.querySelector('.sheet')?.innerText || '') && /minute|hour/.test(document.querySelector('.sheet').innerText)`, 5000),
+    await js(`document.querySelector('.sheet')?.innerText.split(String.fromCharCode(10))[0]`));
+  await js(`document.getElementById('matchRedo').click(); document.getElementById('confirmMatchAll').click()`);
+  check("confirming starts a check of every song", await waitFor(`window.__jobs.length === 1`, 5000) &&
+    await js(`JSON.stringify(window.__jobs[0]) === JSON.stringify({kind: 'rematch', every: true, redo_edited: true})`), await js(`JSON.stringify(window.__jobs[0])`));
+  if (mc.unmatched) {
+    await js(`document.getElementById('matchCheck').click()`);
+    check("the button checks the unmatched songs straight away", await waitFor(`window.__jobs.length === 2`, 5000) &&
+      await js(`JSON.stringify(window.__jobs[1]) === JSON.stringify({kind: 'rematch', every: false, redo_edited: false})`), await js(`JSON.stringify(window.__jobs[1])`));
+  }
   // Updates: the real check (asks GitHub, writes cache/updates.json); installing is faked so the test
   // never changes your yt-dlp
   check("Updates shows the installed yt-dlp", await waitFor(`/yt-dlp/.test(document.getElementById('updatesCard')?.innerText || '') && /\\d{4}\\.\\d+\\.\\d+/.test(document.getElementById('updatesCard').innerText)`, 15000),
