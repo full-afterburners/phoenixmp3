@@ -82,8 +82,8 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
   padding: 14px 10px max(12px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px)); }
 .brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 14px; text-decoration: none; color: inherit; border-radius: 9px; }
 .brand:hover .logo { transform: rotate(-8deg) scale(1.06); }
-.logo { width: 26px; height: 26px; border-radius: 7px; background: var(--flame); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(255, 70, 50, .35); transition: transform .18s ease; }
-.logo svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; }
+/* the app icon (icon.ico, 64px frame) */
+.logo { width: 28px; height: 28px; flex: none; background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAX8klEQVR4nN1bCZRVxZn+qm7d+5Z+/V4vdDcNzSY7iIIgIA6DhqgYjRpMayaJ0WRGY1YnGXM8kxmH42QWYzZjFk+SCYkmapQwSQwx4MQFNSgIKCqr7Gtvr7e33qWq5vx132u6sVkUMkfn73Pv63vffVX1//X/379UXeDkxBZggWhGs4X3CNFYacw09pM9y07W0DIsk+XrBVgiskN21vnglVqrkzb+f0mMcW1pO+umMx1bsMw7Hg9v+R2Oc38JlrC7cJeagmYnVldxNZi6FlCzlNaNDCyOdyFpoMDAWhjDRg7+G2Wlf7PhyIo8sIQDd+nwkZMLgJXbm9Nww/XQ/E7Oral0Q2kJrdVg7bxLiJEmgLPQWpWWO5hS//FS+y8e6HvgmMGzt7QAYCZmimjD1B9Y3L6ZmJZaGhVi0IyUDe9q0lqDGSYtZlmcCSjlPVzgnTeH2mB46BMC6/dL1oxm3oY2hoZRvxNW9AOeKgQM4ADjeE+SVhpQDo+KQHrPuXZ+0WUHp7h39TMHdixYXDz0hp9ErPjfebLggcE5BSB9V5PRea09x4o6niwue7rlwev6AyOjU/nGZUNvWiwsZ7mvXJ8BNv4fkYb2HR6zPZ3/2ycP/2JpmWdWFsKicV9weK73dYvb46T2NXvPqv3gpKGVxQSkClqEZ016PL00S/fFAiyxVuOuIFLIXWmL6HhPudJm/C8W9HBCFEZqWTJCHV6X7ylyMn8RYlxDyriIDfMt9zoAP6W4RtRjixmHzfT1NpjWjBDyzNo9tUYiDQLAzYWfdG2VxEw+RknAEkA0Cgg7vD7TzpbaE+TINYwALgLCaO6WmbfY3a3BDsGs0YGWdPOMqT8xKgOGfA6oTGlMmKIweZrC8BEaqVQo694ehsMHGba9wbF9M0dPJ0OsArBtmjOcSdKcWUxp2a7c6FnL2n+YpXgZvW1BnQAbajFtQokz1RvNcC7LkEhoXP3JABddHmDYKA04Jf0vR9OkdCRyn6H1AMNzTwqsXC7Q3cWRqNRnTBvC3jQ4Y7W2IxsBvGkEELdQqRSLmkGfIf7J1jO9DOfNlvjkl100TlBAkUEXAJVn4WD6Yk5mGOQMaBim0fwZDxctCvDAvQ7WPS+QSBKEnTmvaDHBAyaTdMMIwPxzBgM8Yj7by3DFYh833u6abmUnM+ZAvuVECKs9QBUY6oZq3P7NIh69L4LHH3FCTThDAEmTXI4FBZ0cOp0JAZAmC41sD8MlH/Rx41eL0FlmZo8A7lSIhkHPapeEwXD9P7iAZHjiUQeJKgVFsSk7fQGUQU6Ub57i+E5INMPFPMeksyVuuN2FyjEwFWrE2yUThZBb7GG4/rYiDu2xsGWjQEWCMOH0EIE0sNwCp1MEjjGB0z0sMEQEw8e/4MKKaCA4vSzCxAeliP0TtxUwJObC8hSExU97rLZtDzQBfRwTKMXSJkphpakcTP70VT7DMOdSDyNmBGbmzkQ4RQLURY3USK7rrptSfHNFl12daxWBcChqeUfegUwgKP1SlG/ax8MAYl4IaGFDuZ65dkSI2ibXKg+UAY4A5l7qh4h9BiBFaQYufOzrHu7fufbGzu5R9UHs2kN21aM/r7P9gGnO31E3/UGQ0ylS8gKDqzUQdQQWV+zFh931qIkBxa4cVLYAwRkcYcHmzABW43CN0ZMlWIG9A7unGLnkJsywqLABaGmhMXFENCbaraDLZUHj0KBl4Qe6I0qdngkc7RXGBMRxDpuimYILpzuNMU4ON33ro/jwA1/BmLmTgJwLrzMDSylwJdA0VkOkCKmBQOpBD1k+lDbKVQqUYQKEoAeQGUBlyRcCOoDWApGIYJ89Z00KlkY+nUHX2dPzHTPn5GKuC4vz4479REdZAMKcI4A4To2TcQavIPHS7GuweFgr1Bc+jymfuwXTf3wzDrd7eP2hZ7DribVo2dqD6uqA9AvcFuCVxFSJv/5RT7kUQZcFCo6I0SJU/BzIihnQPA5tJQArYf4Hj0OxGJpGOfY3GjDkVy/1ZF7enXW3z31fdzLdZlft3+t4dogHp0K6ZO7lkILR6esTb50ILbb1e2aANOgiCBSaJg/FvLEaFc+uRLGtC6kv3ozKz9+MnF2BTb9Yiyq5EudcugX7tmXw5LoMpGbI5X1k8wGyhQCFgkS24CNvPgN8+0vjMGnaeBTj10BVL4TmFAAM7De8VlBKIx5hBpA37MoVf7Uxk9m6tSOYu/zBumRQFD4FD6cQKRGc28ximulZt2+7b0PJC0SgyGGfgIRt4fDrh7GiuwHzPrsE4+VBZO+9H11f/z6Sn/9bzPvyZyBrLoBb2I1E4Qn85M6fYsuublSlKhBxBKLRGGIxBxWxKCorY+A2w7bcBRg36lb4AWm3DxYUj8q+bwrCfzhjyLsmV8Hs8Yno9FGx6POzanNPOYtzhR89UBlxNLdiDrRUoWkdD9NLeOeXJM3o9J2Jt020oI6rAeWb3OKQRQ+eKzHuw/PxV7f8NaIvPIXOf78XsrsHFZ/6OGK3fgaxscPhFXqRy7uIxaKwbQFb2LAEgdzRpgMFuEUFBirjn7rPJG0g06xwOHqVpTf/90t683d/x7v2tiOSJOEKI4gSyAyqAT7UrNu23bfBjOaHE2+bCKZPKIA+IhfCGdx0BrFhNbjgro9h4sXjkVv6EHrvuQ8s8FC9eiXssWPAAwVFvtqEEeHMkAob701hM2Wfxl28tbvy2MPCSbl60g9WyI61BodGvDKCTEcGry99Gpt/uRrFdC+cZHzwdksCCLSc9dn+AhAcpyaAEhltcH14mQLGXjMXc+++ERV2gOwfnkJ00SXQFoFg/zjh5B6bPAOpOMmEcwZqwiJQtcq/7Usfj5aUOIdb8KGYBSdqoXNXG169/xns+cM6MBa8hZWyAKQKZt18FANCG3tbpDQsRyBSl8Le37+M/CtbccHXrseQ5ishC5KqIG8rCaDuKxMEghqup1EoKmRzEj3ZAJ3dATq6fLR2+Ghp99HS4eFwm2e+X3xZLRZfWouqJFDoDVA5ogaXfHM0Xm3aj7XfPoBIig9IpcsYwEuOUNAp4lDA8fb472tNKiRrK5Hv8bHyUz/FmA+9jjl3fxQsEoN2i2GGdKImdDjLubzEku/ux+4DRcNwe6ePrp4AmZxE0VXUDYTFEI9xVCcF6mttNNQ52LQth9FNUbx/XgpaMARFqrutwfCpaTi2BUHLOf1cS1gWIzUIr8Xp1gPoVzLQSFZwDB9jw335eRz5l/1ovP1WoLoR8IpHi3/HIdLwoqvxy9+1mc+GITbqa2xMHR9HU2MEI4ZG0DTUQWO9YxivTglUxi04kRA/lFRGSIzcILOgEvOQmJxGRfVzkHkX6GeO5TjA658LRE7RRk/EQOBxHG5xAF6Hlsc7UHHuv6Lu+lvgxmcArts/IhooQPqt0khUcPzm/ilmdmuqQgYjxCAbaPdUIyxHlV6WIkWzZGfAkCWiJv3OvlKFQ5s1eCANyIZNsAECKGuFOFk2eCIKG6HghCEekWgYUjQrb7rWQucKD/LV78BZcAPil14CRphA8dcg/RATjs0w59xEH4MULmdzIYNHkb/khUr/E1CCmIxFTWzrv7IZhW9/D8U/PYvt8QXgscrwmaP892FAGZ9F+EH1gFMLJY1bMxJnEJwsDPD9wJSyejrtcEYY0JNO4OAbCUyMLUXNjF3wGz8FLQU01cSPIwQCtbcweHzphwXOZBT+vkPIfu/H8B75FXS+iM766bDjyRL4DXRqZQGUYUGUTeDEFKoM/SUsBwIcRQTo8fLwZIDq6lo4ToDKKqpjhalyuNDB0LN7GPC9F8GGuqi+4SaIyoowSBlECCdk+FhpUR+Ojcy9P4J7/08Rb22DHjIGh+rPRgsqIZRfYvstbtAwXb4rTgaCBuSg4ZCfZRY2FY/ghfwebC22IWcFuP2OOzB+xkwEgQfdr65WFoIrgRZPIHCzKLS2Y3SqEoGk6O80SCoz87133wf1tXvA62rxzWQEW70A73MLOC+aQMAFXB2YKlV/3R7UDTrHiQPKzKe4g7Ygh/vTL+LPhb0IuEa+I41LL/8g5i+6BOnONKxoDAHNfslE+qRP68txMplq9BRduEXXlKNMlemdENl8MorcshVQ99yLrYkovpA+iM1aIeqk8VRuO86PjsDnauehyU4hq7ySKxwoAM8+xgtgEAFIHTL/pteBf2xZhSMqA8fViFgWGs+ahKmTzjYBUdSOQCsKexUcJ2KiRFJTpVRfx9Q6XcuAngld19vGXfpNMgpv/WvIfekO8FQSj02diAq3gBktR7Bn/15IGWAN9mP74Xb8W8OlOCfWiKx0IUrFyUG9AEw9YGBfNPQot9AeZHBHyx/RqYpwigrjJk7CFVdcg6qqGnR1dWHVqicxYkQTKiuTqKhIYPf2rcjncxDCNhmgRTEABTuco9ct4GDrYSxaeDEkJUZvp2ykFFjcgTzUip5P3wYrm8UrN92E+hEjcEVPN+LJFLLZXvzxj49j6xuvoTfq4h9bV+L+4VdjlF2Fog4McIcacDRKF33rAsdKQGvY3MK3Wp9Hq8rDKUrMm38RrrmmGRs2vIxnn30Wrls0qiyEQCKRwMyZ5yMajeLnP/8RbDuKIUPqTWwfMA2XKYz1oohXVeLCeXOQkAqe65nEyuztKbvVYzKRcKA6jFOURPfnv4Lojp3YsegyHJw9G63PPIUX161FKpXC2LHjcNNNn8aqVSvw9P+sRE9U4Rsdz+H7TVfAKlViTP2pX0lMmLPjISwslYStNZKWg+cy+/Dn/EFEXIUJU87GVVddi+XLH0NHR7uZ8VgsVhqkRi6Xw7PPPo0JEyZi0qRpKBQKYWOMoUZxXKxqcWWkAb/LHMGDS3+GG3+7CsX2DjDbhgoC0ydpCZlPeX3aoIlxi1TB0fALRUQ7O7Gxugprz5mGka6HUWeNxeZtW42ANm16FXv27EZz80eQTndg0yvrsUG34Nn8Lnygahx6pAvOOCzOoPww9hdlprkoJQOl9FNYCk/27oSUCnHHxpVXXoN4PI6pU6fhjTdeQybTC8sS4CbSYkYLiLZv32bUnoRiWwIHOg7jzsppWFjRgIzyMDWSwD0P/RoXtnciSYmPVkhUJuAIG73FInKFPCTnJlQlE2S+RCADI+xERQLFyZOxvDqF/N49GNk4HFVV1Wb2jxw5gurqakyZcrbp//LLr8KObVvg+QWsyuzC5UPGwGKEO3qA5QkDARFiOjQBUpQIY+hROWwtpgHPx9izpyIWi5sZnjt3HiZPnoJ1615CW1sbfN9DJpMxgjDK5DhGMDSY9etewKGeNLaOqseC6ka4vo9RzMaoylp8NRZFknZseD7OnTwZVy/+EFb88lG0HziIqBNFJbexI5vGU/s3IygU8Xcf+xzcogc7HsOcqeegu60VebdocGbkyNFIJlOYP3+B6X/NmhcwfvwETJo8FS+tfxE7il1I6wxSdgSBlibesNkADXDBSzNIs+9wCy3FPLoC14DPiJGj0N3djY0b12P//v2YPn06LrxwPg4fPoxVq57oYz7EKmVKX/PmXYiN69eAcwv7fdIWCUuHyH+LbkDB0YiCw4lzsAMerJ88jg8VLNjJs4z2DLEjuPPIAbTmsxiaqEKyrgGrVz+DdEcH9u/bh5nnzzEzTTg0bdo5xrXu3r3L4BONq7q6BiNHjcbadWvQKz2kZQ710YjRaG5RtWgABgAWl32uj9JOn/vmfyJSP9d1jbSDwMczzzwFz/MwZ84FaGhowIEDBxCJRE3Vh8yBviNB0PO6S5mABEJCmFxAo45q/iVtM45ScCi/QKpnXGmgNQoWkIVnApmY44TPBxLRSAR79u1BW0c7rr32OiN86nvLltfx9NN/Mp6o/3gJP6RWhh9L0PikSb9tyH7rAhHCAGUOeogGm3A4bE45FoyKkwkQU9RhPF6BXbt2Gjc4Z848DB3aCKWkYZ5mLxqNmM9CIW92blZSTdBWYKX2lZAIhIQUEpoOS4JHtJkZ+l4IBVsASVq/YxyFYgFSSkSi0ZKGxQ3IEt7QzBMebd++vc/t0jOEV9lMxgjYZhYSjgUmpGmf+OzDPhjyjgrAVpA8QH3MQZ0TAbMs7N2zy9g0uTgaCAEeeQIyCQKgfD5vOiVmafaHDWtCd3cXenq6wC0LYysSpt3+Qj72IObL39NBgx2bqDAMZbMZdHS0oalphGk/LKJYWL9+HXK5LHbufBNHjhwywqBx0GddXT12795pYo0a20FjPAJphVpA7du2308ARgOkOegBbQWoiVuYVV1j1gT37t6JdLod5547A9ls1miBCXDIxweBMQu6piiMhHPuudPx4ovPI1AKCWFjbl0tgpIKlvs50UEa4HMP5w+pRZVwQJnDmjXPYcqUqWYSyv2VvQ0R/U/jovGRp8rlMnhzx1bAdjC9qhr1FbaZ2HAiZN/SEC/xP0D6NFB6ePHIJkSJUc6wfPkjZgB09Pb2mBQ4dPNh1FIsFuD7Pq688mrs2rUDr25cB2U7mF1dg3NrkyjCg+inBSc6aJAe8zG5ugLzhwxBYNvYuvk1vPb6K7jqqg+ZWS5rXZmCQKK3txfjxo3DzJmz8OtfP2K+p9ji2pFNRqP694EBGuCQFyipItmgrVGAhzn1VWge2YSMZmg7fAhLl96P2bPn4LLLPoCamppSykuRoI1x4ybgIx/5GDo6WvHwQz+DZTuwGcffTxl/Sky/RQiEFTzAF6eMQ6UlYDkRLH/sIezdu8v0M2nSlFJSFQqATHHhwksxf/5FePDB/8KBvbuQYxxXDmvERcNqkdOUhOlS+xKl7QEw07f7Ux+bKHRYFu8LRk3dnsFXCh9dvQ4bOntQoSWS1TVYtOiDGD16rAEjQlySPNkiqf3aF5+DJWx0+xJ3z5yKmyeOQZfnhVUYnDqZ5TitUe04eHj3Ady2dhMqhQXpe5h5/gWYP/9ig/jk/wkXKP84cGAvVq78PdJtrShYNiYlK/DYRXMMCPtUcg/rIDpiceb5ctaoBx4O1wX2f/oTwxF4uxjjEampjBEKxiREFkeX6+PWFzbhuZZOxJmGDjykqqpRUzMEwhLIF3Job2uFS+7PIe8O3DljAj4zeQx6fN8kIe+UyBVXRWw8+OZ+/NPL2+ApDRG4sIVAXX0DKuIJSCXR1ZlGV1cnmLCR1wzn16Xw47+ajsZ4FIVAltP9kDcGHahg8llLl203d99obnaG1vM3E44YWQyk6reHCLQdh4RAixY/2LwXD2w/hCMFDzIIoM0GvnB1h1kCUWHhvCFJ3DFjLC5qrEWXR8yf/v4rIwTHwdq2Lvznxp1Y29aLAvUvaQxhdYl291pCoD5q46PjG3HbtLPMuAtSmg0RJhXS4ewXAplW+cKYuqWPZ9hjzc3WdcuWyT82X/GbiLCvzvm+ZGAmQConZmYJijEkHYF9mQKePpjG2tYetBc9wxzl2uNSMVw8vAYXDK2GQ6mvH4Q7MXBmiMyh0rbMhKxt7cYzB9PY3p2HR4U/DdREbMyuT2HhiFqclYwj4wem2lxmPpx/JaO2zX0ln7n8sRULl2AJ5aL0dtXqIGpP+5tUJPKwpnDLbNUYSBQil7UhLii51MauTGESDLbFTYdZnzK7M7fh8lhNoGYTNu1K4fCl6lvnp10qNI58IFGQypTq3yp+HTAmRM73Ppt1X7ufeO8r1jc3zY2uy3hbOeMjtWFh8P3ChLrlgfTvgLSEXCKJ9C/9igVNBHmf/mU8kzqXBH8c2ZOt0FPp0Sk5YfW+TT10sxSSN/NlB18qaKX/mZpVWpPJY7Aj3NIa5uj9KbxX2vL+Fz7KRY3+ZBZVS+o++O+0pOVWrXDX6n2buolnhKBYJnoxcpkcmTrvEYuJj0iC+lKx6L1P2ufMtqX2nzjQ88oVZV5x7EtTdIzCAkenMqssJv5aat8v4cF79e0R0tmAmFdabhAcC3d3beg9+h0GMGYQbR9WF/04u1xq+Sj9MHx1hvJZs3486MuH7yIqjU9LilbMW4Rm5uUKhuD9u7s29Bz77iAbpJG+B0amzrsZjH2Vg482rdMuj74XXd6VFKKTKYFTai4PaYZ79ndvuK/0PX0xoPrLjtdQOQSoqZmdTEhJr5gsBvQMAPXv1heqSjsP2xmwCRq/lSj+6mDvls6BW0sGEjtxk0fBgmhi7bzKnF9o4Iyl8C4koexebuvWnZ3reo/HwzshFgZL7ykg5KUxnzQk+V+y+ok5AgtStwAAAABJRU5ErkJggg==") center / contain no-repeat; transition: transform .18s ease; }
 .brand b { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
 .sbox { position: relative; margin: 0 2px 12px; }
 .sbox svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--ink-3); pointer-events: none; }   /* a click on the icon reaches the box */
@@ -129,8 +129,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .lcd { grid-column: 2; height: 38px; border-radius: 10px; background: var(--sunk); border: 1px solid var(--line); display: flex; align-items: center; gap: 10px;
   padding: 0 12px; cursor: pointer; overflow: hidden; position: relative; min-width: 0; text-align: left; }
 .lcd:hover { border-color: var(--ink-3); }
-.lcd .logo { width: 22px; height: 22px; border-radius: 6px; box-shadow: none; }
-.lcd .logo svg { width: 13px; height: 13px; }
+.lcd .logo { width: 24px; height: 24px; }
 .lcd .txt { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
 .lcd .txt b { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcd .txt span { font-size: 11.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -621,6 +620,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 .al-incomplete:hover, .al-incomplete:focus-visible { opacity: .75; }
 .al-complete[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: transparent; }
 .al-complete svg { width: 14px; height: 14px; }
+/* Complete Albums is a checkbox: an empty box when off, a ticked one when on */
+.al-tick { width: 14px; height: 14px; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 4px; display: inline-grid; place-items: center; opacity: .65; }
+.al-complete .al-tick svg { width: 11px; height: 11px; stroke-width: 3; visibility: hidden; }
+.al-complete[aria-pressed="true"] .al-tick { background: #fff; border-color: #fff; color: var(--accent); opacity: 1; }
+.al-complete[aria-pressed="true"] .al-tick svg { visibility: visible; }
 .al-side .al-have { margin: -4px 0 0; }
 .al-side .ex-atitle a { color: inherit; }
 .ex-ridge { display: block; }
@@ -800,7 +804,6 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.4 5 10a5 5 0 0 1-10 0c0-2 1-3.4 2-4.3.2 1.6 1 2.6 2 3 0-3 .3-5.8 1-8.7z"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
   <symbol id="i-get" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
@@ -825,7 +828,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 
 <div class="app" id="app">
   <aside class="side" aria-label="Sidebar">
-    <a class="brand" href="#recent" id="brand" title="phoenixmp3 · back to Recently Added" aria-label="phoenixmp3, home"><span class="logo"><svg><use href="#i-flame"/></svg></span><b>phoenixmp3</b></a>
+    <a class="brand" href="#recent" id="brand" title="phoenixmp3 · back to Recently Added" aria-label="phoenixmp3, home"><span class="logo"></span><b>phoenixmp3</b></a>
     <form class="sbox" id="sideSearch" role="search">
       <svg class="i"><use href="#i-search"/></svg>
       <input id="sideQ" type="search" placeholder="Search or paste a link" aria-label="Search your library, find music, or paste a YouTube link" autocomplete="off">
@@ -861,7 +864,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     <div class="top">
       <button class="menu-btn" id="menuBtn" type="button" aria-label="Show sidebar"><svg class="i"><use href="#i-menu"/></svg></button>
       <button class="lcd" id="lcd" type="button" aria-label="Open activity">
-        <span class="logo"><svg><use href="#i-flame"/></svg></span>
+        <span class="logo"></span>
         <span class="txt"><b id="lcdTitle">Ready</b><span id="lcdSub">Loading your library…</span></span>
         <span class="bar" id="lcdBar"></span>
       </button>
@@ -1071,7 +1074,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const complete = h("button", { type: "button", class: "btn small al-complete", id: "albumComplete", "aria-pressed": String(albumComplete),
       title: "Grey out albums you don't have every song of (when MusicBrainz knows how many songs the album has)",
       onclick: e => { albumComplete = !albumComplete; prefSet("phx-albums-complete", albumComplete ? "1" : ""); e.currentTarget.setAttribute("aria-pressed", String(albumComplete)); fill(); } },
-      icon("check"), "Complete Albums");
+      h("span", { class: "al-tick", "aria-hidden": "true" }, icon("check")), "Complete Albums");
     fill();
     const al0 = albumSideId != null && L.albums[albumSideId];
     if (al0) albumSide(al0, side);
@@ -3407,21 +3410,42 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
 
   // ---- album covers' average colours (the Albums page's colour wall), cached by cover file ----
-  const COVER_HSL = (() => { try { return new Map(JSON.parse(localStorage.getItem("phx-cover-hsl") || "[]")); } catch (e) { return new Map(); } })();
-  const COVER_CACHE_MAX = 50000;
+  // A cover's colour is its main colour, not its average: a red-and-blue cover is red or blue, not
+  // purple-grey. Pixels vote for one of HUE_BINS hues by saturation; the strongest hue (with its
+  // neighbours) wins and the cover gets the mean of the pixels near it. Covers with little colour
+  // (under GREY_SHARE of the votes a fully coloured cover gets) count as grey at their mean lightness.
+  try { localStorage.removeItem("phx-cover-hsl"); } catch (e) {}   // averaged colours from before main colours
+  const COVER_HSL = (() => { try { return new Map(JSON.parse(localStorage.getItem("phx-cover-hsl2") || "[]")); } catch (e) { return new Map(); } })();
+  const COVER_CACHE_MAX = 50000, COVER_PX = 16, HUE_BINS = 24, GREY_SHARE = .15;
+  function rgbToHsl(r, g, b) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+    let hh = 0; if (mx !== mn) hh = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+    return [(hh * 60 + 360) % 360, s, l];
+  }
+  function mainColour(d) {
+    const px = [], votes = new Float64Array(HUE_BINS); let lSum = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const p = rgbToHsl(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255); lSum += p[2];
+      if (p[1] < .2 || p[2] < .1 || p[2] > .93) continue;   // greys, near-black and near-white don't vote
+      const w = p[1] * (1 - Math.abs(2 * p[2] - 1)); px.push([...p, w]); votes[Math.floor(p[0] / 360 * HUE_BINS) % HUE_BINS] += w;
+    }
+    const n = d.length / 4, total = votes.reduce((a, v) => a + v, 0);
+    if (total < n * GREY_SHARE) return [0, 0, +(lSum / n).toFixed(3)];
+    let peak = 0, best = -1;
+    for (let k = 0; k < HUE_BINS; k++) { const v = votes[k] + .5 * (votes[(k + 1) % HUE_BINS] + votes[(k + HUE_BINS - 1) % HUE_BINS]); if (v > best) { best = v; peak = k; } }
+    const centre = (peak + .5) * 360 / HUE_BINS; let x = 0, y = 0, s = 0, l = 0, w = 0;
+    px.forEach(([hh, ss, ll, ww]) => { const gap = Math.abs(((hh - centre + 540) % 360) - 180); if (gap > 30) return;
+      x += Math.cos(hh * Math.PI / 180) * ww; y += Math.sin(hh * Math.PI / 180) * ww; s += ss * ww; l += ll * ww; w += ww; });
+    return [Math.round((Math.atan2(y, x) * 180 / Math.PI + 360) % 360), +(s / w).toFixed(3), +(l / w).toFixed(3)];
+  }
   function coverColour(al) {
     if (!al.cover) return Promise.resolve(null);
     if (COVER_HSL.has(al.cover)) return Promise.resolve(COVER_HSL.get(al.cover));
     return new Promise(res => {
       const img = new Image();
       img.onload = () => {
-        const c = document.createElement("canvas"); c.width = c.height = 8; const x = c.getContext("2d"); x.drawImage(img, 0, 0, 8, 8);
-        const d = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0;
-        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
-        r /= 64 * 255; g /= 64 * 255; b /= 64 * 255;
-        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
-        let hh = 0; if (mx !== mn) hh = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
-        const hsl = [Math.round((hh * 60 + 360) % 360), +s.toFixed(3), +l.toFixed(3)]; COVER_HSL.set(al.cover, hsl); res(hsl);
+        const c = document.createElement("canvas"); c.width = c.height = COVER_PX; const x = c.getContext("2d"); x.drawImage(img, 0, 0, COVER_PX, COVER_PX);
+        const hsl = mainColour(x.getImageData(0, 0, COVER_PX, COVER_PX).data); COVER_HSL.set(al.cover, hsl); res(hsl);
       };
       img.onerror = () => res(null);   // not cached: the thumbnail may be made later
       img.src = al.cover;
@@ -3433,7 +3457,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const worker = () => { if (next >= albums.length) return Promise.resolve(); const k = next++;
       return coverColour(albums[k]).then(c => { out[k] = c; done++; if (done % 50 === 0) progress(done, albums.length); }).then(worker); };
     return Promise.all(Array.from({ length: 16 }, worker)).then(() => {
-      if (COVER_HSL.size !== before) try { localStorage.setItem("phx-cover-hsl", JSON.stringify([...COVER_HSL].slice(-COVER_CACHE_MAX))); } catch (e) {}
+      if (COVER_HSL.size !== before) try { localStorage.setItem("phx-cover-hsl2",JSON.stringify([...COVER_HSL].slice(-COVER_CACHE_MAX))); } catch (e) {}
       return out;
     });
   }
