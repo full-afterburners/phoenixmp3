@@ -86,6 +86,7 @@ GIVE_UP_AFTER = 2             # songs in a row without an answer: the service is
 LENGTH_GAP = 15               # seconds between a song and an album track of the same title
 FP_LENGTH_GAP = 10            # seconds, for a fingerprint recording taken despite another artist name
 FP_ONLY_SCORE = 0.9           # AcoustID score needed to name a file that has no usable name at all
+FOLDER_GUESS = 2              # phx_name_guess when inplace.py took the artist from a folder name
 FP_ONLY_MAJORITY = 2 / 3      # share of AcoustID's fitting recordings that must be that one song
 HOME_YEARS = 3                # an album more than this many years after the song came out isn't its home (an early
                               # single or EP's songs do belong on the debut album 2 years later: "Ocean Eyes")
@@ -409,7 +410,9 @@ def fingerprint_only(svc, item):
     fits = [r for r in svc.fingerprint if r["title"] and r["artists"] and close(r["length"], item.length, FP_LENGTH_GAP)]
     if real("artist", item.artist):
         want = plain(first_artist(item.artist))
-        fits = [r for r in fits if any(plain(a) == want for a in r["artists"])]
+        by_artist_ = [r for r in fits if any(plain(a) == want for a in r["artists"])]
+        # an artist taken from a folder name (inplace.py, phx_name_guess 2) is only a hint: "CDs/Dad/..."
+        fits = by_artist_ if by_artist_ or str(item.get("phx_name_guess")) != str(FOLDER_GUESS) else fits   # stored as text
     songs = collections.Counter((title_key(r["title"]), plain(r["artists"][0])) for r in fits)
     if not songs:
         return None
@@ -929,10 +932,11 @@ def library(run: Run, lib, which: str, redo_edited: bool, pins: dict | None = No
             continue
         pin = (pins or {}).get(str(item.id))
         locks = locked_fields(item) | run_locks.get(tag_key(item), set())
-        if core.item_matching(item, settings) == "fill":   # music you put in the folder: its file's real tags stay
-            locks |= file_locks(snapshot(Item.from_path(item.path), KEEPABLE), has_cover(os.fsdecode(item.path)))
         if pin:   # the user picked the right song or album: what they set by hand is MusicBrainz's to decide now
             locks -= set(IDENTITY + ALBUM_BLOCK)
+        if core.item_matching(item, settings) == "fill":   # music you put in the folder: its file's real tags stay,
+            # even when cdmatch.py pinned it to its album (a pin then only fills what the file lacks)
+            locks |= file_locks(snapshot(Item.from_path(item.path), KEEPABLE), has_cover(os.fsdecode(item.path)))
         if locks != locked_fields(item):
             item["phx_locked"] = ",".join(sorted(locks))
         before = snapshot(item, set(ALBUM_BLOCK) | locks)
@@ -959,6 +963,8 @@ def library(run: Run, lib, which: str, redo_edited: bool, pins: dict | None = No
             item.store()
             continue
         item["phx_status"] = result["status"]
+        if result["status"] == "identified" and "phx_name_guess" in item:   # inplace.py's guessed names: settled now
+            del item["phx_name_guess"]
         if plain(first_artist(item.artist)) != old_artist and item.genres and item.genres[0] == item.get("genre_filed"):
             item.genres = []   # the pipeline's own genre pick for the old artist: fillgenres picks again
         if not item.try_write():

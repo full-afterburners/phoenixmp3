@@ -6,7 +6,8 @@
 #   fill  the file's real tags are locked (identify.file_locks, the same as Keep imported tags), so
 #         matching only fills in what's missing
 #   full  nothing locked: matching decides everything
-# A file without a real title gets one from its file name in the library (identify.name_guess).
+# A file without a real title gets one from its file name in the library (identify.name_guess), and
+# one without an album or artist gets them from its folders (tagnames.from_path: Artist/Album/...).
 # The ids of the songs to match (fill and full) go to <out ids.json>, for identify.py --library ids:.
 #
 #   python inplace.py <run-config.yaml> <files.json> <out ids.json>
@@ -20,6 +21,7 @@ from beets.library import Item, Library
 
 import core
 import identify as idf
+from tagnames import from_path, real
 
 
 def add(lib, path: str, s: dict) -> tuple[int, str]:
@@ -32,7 +34,25 @@ def add(lib, path: str, s: dict) -> tuple[int, str]:
         locks = idf.file_locks(before, idf.has_cover(path))
         if locks:
             item["phx_locked"] = ",".join(sorted(locks))
-    idf.name_guess(item, Path(path).stem)   # the library's name for now; matching writes it if it finds the song
+    guessed = idf.name_guess(item, Path(path).stem)   # the library's name for now; matching writes it if it finds the song
+    had_artist = real("artist", item.artist)
+    try:   # Artist/Album/NN Title: the folders name what the tags don't (library only, like the name guess)
+        folders = list(Path(path).resolve().relative_to(core.out_dir(s).resolve()).parts[:-1])
+    except ValueError:
+        folders = []
+    artist, album = from_path(folders)
+    if not (artist and album):   # a lone "Misc" or "Loose" folder isn't an album
+        artist = album = ""
+    if album and not real("album", item.album):
+        item.album = album
+    if artist and not real("artist", item.artist):
+        item.artist, item.artists = artist, [artist]
+    if artist and not real("albumartist", item.albumartist) and item.album:
+        item.albumartist = artist
+    if guessed or (artist and not had_artist):
+        # names from the file or folder names aren't the file's own: identify may still name the song by its
+        # fingerprint alone (fingerprint_only; a folder's artist doesn't even narrow it); dropped once matched
+        item["phx_name_guess"] = idf.FOLDER_GUESS if artist and not had_artist else 1
     item.added = time.time()
     lib.add(item)
     return item.id, mode

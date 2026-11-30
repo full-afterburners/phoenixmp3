@@ -50,7 +50,7 @@ $Code = "core.py", "squareart.py", "cleantitles.py", "identify.py", "tagnames.py
         # the Playlist Builder
         "soundfeatures.py", "playlistmap.py", "localplaylists.py", "librarydelete.py", "importfolder.py",
         # the music folder anywhere: moving it, and music put in it by hand (added where it is)
-        "librarymove.py", "inplace.py"
+        "librarymove.py", "inplace.py", "cdmatch.py"
 foreach ($f in $Code) { Copy-Item (Join-Path $Pipeline $f) (Join-Path $Stage "pipeline") }
 # Our own beets plugins (config.yaml's pluginpath)
 New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\beetsplugins") | Out-Null

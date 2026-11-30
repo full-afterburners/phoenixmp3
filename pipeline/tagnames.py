@@ -5,6 +5,8 @@
 #  - Placeholders aren't real tags: "Unknown Artist", "Track 01", YouTube's "Music" genre.
 #  - A file name gives "Artist - Title", or a title after a track number ("07 - Basket Case",
 #    "1-07 Basket Case"); "21 Guns" and "4-3-2-1" are titles, not track numbers.
+#  - The folders give artist and album for music put in the music folder (from_path: Artist/Album,
+#    "Artist - Album", "Album (1969) [FLAC]", Album/CD1); inplace.py and cdmatch.py use it.
 import re
 import time
 
@@ -50,6 +52,31 @@ def from_name(stem: str, artist: str = "") -> tuple[str, str]:
     if m and _plain(m.group(1)) == _plain(artist):
         return artist, m.group(2).strip()
     return artist, name
+
+
+# A CD collection is usually laid out Artist/Album/NN Title (or "Artist - Album/NN Title"), and a
+# ripper's folder names carry extras: "Abbey Road (1969)", "Abbey Road [FLAC]", "CD1"/"Disc 2".
+FOLDER_EXTRAS = re.compile(r"\s*[\(\[\{](?:\d{4}|flac|mp3|aac|alac|wav|v0|320|cd|disc|remaster(?:ed)?|"
+                           r"\d{2,4}\s*kbps|[^\)\]\}]*rip[^\)\]\}]*)[\)\]\}]\s*", re.I)
+DISC_FOLDER = re.compile(r"^(?:cd|disc|disk)\s*\d{1,2}$", re.I)
+YEAR_FIRST = re.compile(r"^(?:19|20)\d{2}\s*[-–—.]\s*")
+
+
+def from_path(parts: list[str]) -> tuple[str, str]:
+    """(artist, album) from the folders a song sits in, innermost last (relative to the music folder,
+    so the music folder's own name never counts). "" where the folders don't say."""
+    parts = [p for p in parts if p]
+    if parts and DISC_FOLDER.match(parts[-1].strip()):   # Album/CD1/01 Song: the album is one up
+        parts = parts[:-1]
+    if not parts:
+        return "", ""
+    album = FOLDER_EXTRAS.sub(" ", parts[-1]).strip()
+    album = YEAR_FIRST.sub("", album).strip()
+    m = SPLIT_NAME.match(album)
+    if m:   # "Artist - Album"
+        return m.group(1).strip(), m.group(2).strip()
+    artist = FOLDER_EXTRAS.sub(" ", parts[-2]).strip() if len(parts) >= 2 else ""
+    return (artist if real("artist", artist) else ""), (album if real("album", album) else "")
 
 
 def _plain(s: str) -> str:

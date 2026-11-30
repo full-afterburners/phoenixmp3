@@ -62,7 +62,8 @@ EDIT_REQUEST = PIPELINE / "cache" / "edit-request.json"   # the running edit, fo
 EDIT_IDS = PIPELINE / "cache" / "edit-ids.json"           # songs identify.py decides again after an unlock
 PINS = PIPELINE / "cache" / "identify-pins.json"
 SCAN_FILES = PIPELINE / "cache" / "scan-files.json"       # Scan Music Folder: the new files, for inplace.py
-SCAN_IDS = PIPELINE / "cache" / "scan-ids.json"           # ... and the songs it added that get matched          # "Wrong song?"/"Wrong album?" picks, for identify.py --pin
+SCAN_IDS = PIPELINE / "cache" / "scan-ids.json"           # ... and the songs it added that get matched
+CD_PINS = PIPELINE / "cache" / "scan-cd-pins.json"        # ... those cdmatch.py placed on a whole album          # "Wrong song?"/"Wrong album?" picks, for identify.py --pin
 EDIT_KINDS = ("edit", "auto", "fix", "regenre")                      # jobs that change the library by hand, not download
 MAX_URLS = 20
 MAX_TRACKS = 200
@@ -749,8 +750,16 @@ class DownloadRun:
         count: collections.Counter = collections.Counter()
         if to_match:
             self._step("tag", "active", 0, len(to_match))
+            # a folder of songs (a CD) is matched as one album first: track count and lengths (cdmatch.py)
+            self._set(now="Looking for your folders' albums on MusicBrainz")
+            CD_PINS.unlink(missing_ok=True)
+            self._stream([core.PY, str(PIPELINE / "cdmatch.py"), run_cfg, str(SCAN_IDS), str(CD_PINS)])
+            pinned = json.loads(CD_PINS.read_text(encoding="utf-8")) if CD_PINS.exists() else {}
+            if pinned:
+                self._log(f"  {core.plural(len(pinned), 'song')} matched as whole albums")
             self._set(now=f"Matching {core.plural(len(to_match), 'song')} on MusicBrainz")
-            count = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", f"ids:{SCAN_IDS}"])
+            count = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", f"ids:{SCAN_IDS}"]
+                                   + (["--pin", str(CD_PINS)] if pinned else []))
             self._step("tag", "done")
         else:
             self._step("tag", "skipped")
