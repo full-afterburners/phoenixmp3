@@ -264,7 +264,12 @@ def songs_in_root(s, root: int) -> int:
 
 
 def may_write(item, s) -> bool:
-    """Whether the automatic steps (identify, albums, fillgenres) may write this song's file."""
+    """Whether the automatic steps (identify, albums, fillgenres) may write this song's file. Not when its
+    folder's matching is off, and not while music you put in a folder carries names guessed from its file
+    or folder names (inplace.py's phx_name_guess, dropped once MusicBrainz confirms the song): a guess
+    like "Old Stuff" for the artist of Music/Old Stuff/Mix 2/track.mp3 stays in the library only."""
+    if is_yours(item) and item.get("phx_name_guess"):
+        return False
     return item_matching(item, s) != "off"
 
 

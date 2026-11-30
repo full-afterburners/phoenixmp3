@@ -382,6 +382,10 @@ class Api:
             return None
         return self.start_download({"kind": "move", "root": root, "dest": path})
 
+    def scan_preview(self, root: int) -> dict:
+        """What Scan for New Songs would bring in from one music folder (reads only)."""
+        return _logged("looking for new songs", importfolder.scan_preview, root)
+
     def set_folder_label(self, root: int, label: str) -> dict:
         """A music folder's own name on the Music Folders page ("" = show its path)."""
         return _logged("naming a music folder", appsettings.set_label, root, label)

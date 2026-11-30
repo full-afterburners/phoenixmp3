@@ -124,9 +124,29 @@ def check_folder(path: str) -> Path:
     if not p.is_absolute() or not p.is_dir():
         raise ValueError("that folder doesn't exist")
     r = p.resolve()
+    if r.parent == r:
+        raise ValueError("that's a whole drive; pick a folder on it (or make one), like Music")
+    if r == Path.home().resolve():
+        raise ValueError("that's your whole user folder; pick a folder inside it, like Music")
     if r == core.PIPELINE or core.PIPELINE in r.parents or r in core.PIPELINE.parents:
         raise ValueError("that folder holds phoenixmp3 itself; pick another (or make a new one inside it)")
+    for sys_dir in _system_folders():
+        if r == sys_dir or sys_dir in r.parents:
+            raise ValueError("that's a Windows or program folder; pick a folder of music")
     return p
+
+
+def _system_folders() -> list[Path]:
+    """Folders that are never music folders: Windows, programs, app data."""
+    out = []
+    for var in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "APPDATA", "LOCALAPPDATA"):
+        v = os.environ.get(var)
+        if v:
+            try:
+                out.append(Path(v).resolve())
+            except OSError:
+                pass
+    return out
 
 
 def _inherited(rel: str, matching: dict) -> str:

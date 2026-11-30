@@ -41,6 +41,8 @@ KEEP = {".m4a", ".mp3"}
 CONVERT = {".flac", ".wav", ".ogg", ".oga", ".opus", ".wma", ".aif", ".aiff", ".ape", ".wv"}
 PROTECTED = {".m4p"}
 MAX_FILES = 100000
+SOFT_DEPTH = 6        # folders down from a music folder before Scan asks (Artist/Album/CD1 is 3)
+PREVIEW_FOLDERS = 6   # busiest folders listed in the scan preview
 SONGS_PER_MINUTE = 5   # tagging speed, set by MusicBrainz's one-request-a-second limit
 COVER = re.compile(r"tribute|karaoke|hits band|cover band|made famous by|originally performed|in the style of|"
                    r"party hits|sound-?alike|re-?recorded by", re.I)
@@ -232,10 +234,11 @@ def stage(plan: dict, better: bool, covers: bool, raw: Path, log) -> dict:
     return {"copied": copied, "converted": converted, "replaced": len(replaced), "failed": failed, "links": links}
 
 
-def strays(root: int | None = None) -> list[Path]:
+def strays(root: int | None = None, deep: bool = True) -> list[Path]:
     """Audio files in the music folders (the main one and every extra one that's there; root: just that
     one) that the library doesn't know: songs put there by hand (Scan Music Folder). Playlists/ and
-    copy-protected .m4p files are left out."""
+    copy-protected .m4p files are left out; deep=False also leaves out songs more than SOFT_DEPTH
+    folders down (scan_preview counts them, the user can include them)."""
     s = core.load_settings()
     out_dir = appdata.output_dir(s)
     if not out_dir.is_dir():
@@ -252,8 +255,31 @@ def strays(root: int | None = None) -> list[Path]:
     found = set()
     for folder in folders:
         found |= {f for f in folder.rglob("*") if f.is_file() and f.suffix.lower() in KEEP | CONVERT
-                  and playlists not in f.parents and os.path.normcase(str(f)) not in known}
+                  and playlists not in f.parents and os.path.normcase(str(f)) not in known
+                  and (deep or len(f.relative_to(folder).parts) - 1 <= SOFT_DEPTH)}
     return sorted(found)
+
+
+def scan_preview(root: int) -> dict:
+    """What Scan for New Songs would bring in from one music folder, before anything changes: how many new
+    songs, in how many folders, the folders with the most, and how many are more than SOFT_DEPTH folders
+    down (left out unless the user includes them). Reads only."""
+    s = core.load_settings()
+    if not isinstance(root, int) or isinstance(root, bool) or not 0 <= root <= len(s["extra_folders"]):
+        raise ValueError("unknown music folder")
+    base = core.roots(s)[root][1]
+    files = strays(root)
+    by_folder: dict = {}
+    deep = 0
+    for f in files:
+        rel = f.relative_to(base)
+        depth = len(rel.parts) - 1
+        deep += depth > SOFT_DEPTH
+        key = Path(*rel.parts[:-1]).as_posix() if depth else ""
+        by_folder[key] = by_folder.get(key, 0) + 1
+    top = sorted(by_folder.items(), key=lambda kv: -kv[1])[:PREVIEW_FOLDERS]
+    return {"songs": len(files), "folders": len(by_folder), "deep": deep, "depth": SOFT_DEPTH,
+            "top": [{"folder": k, "songs": n} for k, n in top]}
 
 
 def relink(links: dict) -> int:

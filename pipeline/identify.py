@@ -967,6 +967,9 @@ def library(run: Run, lib, which: str, redo_edited: bool, pins: dict | None = No
             del item["phx_name_guess"]
         if plain(first_artist(item.artist)) != old_artist and item.genres and item.genres[0] == item.get("genre_filed"):
             item.genres = []   # the pipeline's own genre pick for the old artist: fillgenres picks again
+        if not core.may_write(item, settings):   # still a guess (not found on MusicBrainz): the library only
+            item.store()
+            continue
         if not item.try_write():
             print(f"  identify: couldn't write tags, will try again next time - {item.artist} - {item.title}", flush=True)
             continue
