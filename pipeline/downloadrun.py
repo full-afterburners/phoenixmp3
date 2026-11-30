@@ -14,6 +14,8 @@
 #    songs again, then the album, genre and sound steps.
 #  - "fix": "Wrong song?"/"Wrong album?": identify.py --pin decides the songs with the recording or album
 #    the user picked, then the album, genre and sound steps.
+#  - "regenre": Re-file Genre on an album page: fillgenres.py --ids picks those songs' genre again with
+#    the genre settings in use (unlock: their hand-set genres too, unlocked first by tageditor.py).
 #  - "import" (Import a Folder) and "scan" (Scan Music Folder): files copied/moved into newdownloads,
 #    then tagged like downloads. With the keep_tags setting (on by default) their own tags and cover
 #    stay: no squareart, identify.py --keep-tags only fills in what's missing.
@@ -52,7 +54,7 @@ IDENTIFY_RUN = PIPELINE / "cache" / "identify-run.json"   # identify.py's decisi
 EDIT_REQUEST = PIPELINE / "cache" / "edit-request.json"   # the running edit, for tageditor.py
 EDIT_IDS = PIPELINE / "cache" / "edit-ids.json"           # songs identify.py decides again after an unlock
 PINS = PIPELINE / "cache" / "identify-pins.json"          # "Wrong song?"/"Wrong album?" picks, for identify.py --pin
-EDIT_KINDS = ("edit", "auto", "fix")                      # jobs that change the library by hand, not download
+EDIT_KINDS = ("edit", "auto", "fix", "regenre")                      # jobs that change the library by hand, not download
 MAX_URLS = 20
 MAX_TRACKS = 200
 REFUSED_LIMIT = 3        # YouTube refusing this many songs in a row: stop downloading, tag what came
@@ -150,6 +152,14 @@ def parse_job(job) -> dict:
     if job.get("kind") == "fix":
         req = tageditor.check_fix(job.get("request"))
         return {"kind": "fix", "request": req, "label": tageditor.label(req)}
+    if job.get("kind") == "regenre":
+        raw = job.get("request") or {}
+        if not isinstance(raw, dict) or not isinstance(raw.get("unlock"), bool):
+            raise ValueError("bad re-file request")
+        name = raw.get("name") if isinstance(raw.get("name"), str) else ""
+        name = " ".join(name.split())[:80] or core.plural(len(raw.get("ids") or []), "song")
+        req = {"ids": tageditor.song_ids(raw.get("ids")), "unlock": raw["unlock"]}
+        return {"kind": "regenre", "request": req, "label": f"Re-file genre · {name}"}
     raise ValueError("unknown kind of download")
 
 
@@ -762,6 +772,8 @@ class DownloadRun:
         req = job["request"]
         if job["kind"] == "fix":
             return self._fix(req, s, run_cfg)
+        if job["kind"] == "regenre":
+            return self._regenre(req, run_cfg)
         EDIT_REQUEST.write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
         changed = []
 
@@ -791,6 +803,38 @@ class DownloadRun:
         parts = [f"{core.plural(n, 'song')} back to automatic"]
         if count["pending"]:
             parts.append(f"{count['pending']} couldn't be checked (MusicBrainz didn't answer; tried again next time)")
+        return ", ".join(parts)
+
+    def _regenre(self, req: dict, run_cfg: str) -> str:
+        """Re-file Genre on an album page: fillgenres.py --ids, after unlocking hand-set genres when asked.
+        Returns the summary."""
+        self._step("genres", "active", 0, len(req["ids"]))
+        if req["unlock"]:
+            self._set(now="Unlocking genres")
+            EDIT_REQUEST.write_text(json.dumps({"action": "unlock", "ids": req["ids"], "fields": ["genre"]}), encoding="utf-8")
+            self._stream([core.PY, str(PIPELINE / "tageditor.py"), run_cfg, str(EDIT_REQUEST)])
+        self._set(now="Genres from Last.fm")
+        EDIT_IDS.write_text(json.dumps(req["ids"]), encoding="utf-8")
+        picked: collections.Counter = collections.Counter()
+        kept = []
+
+        def on_line(line: str):
+            m = re.match(r"\s*genre: .+: (.+)$", line)
+            if m:
+                if m.group(1).endswith("(set by hand)"):
+                    kept.append(line)
+                else:   # "Rock", "none found, kept Folk", "none found, Shoegaze -> Rock", "none found"
+                    said = m.group(1)
+                    picked["no genre" if said == "none found" else said.rsplit(" ", 1)[-1] if said.startswith("none found") else said] += 1
+                self._step("genres", done=sum(picked.values()) + len(kept))
+            return core.only_problems(line)
+
+        self._stream([core.PY, str(PIPELINE / "fillgenres.py"), run_cfg, "--ids", str(EDIT_IDS)], on_line)
+        self._step("genres", "done")
+        parts = [f"{core.plural(sum(picked.values()), 'song')} re-filed"
+                 + (": " + ", ".join(f"{g} ({n})" for g, n in picked.most_common(3)) if picked else "")]
+        if kept:
+            parts.append(f"{len(kept)} kept the genre you set by hand")
         return ", ".join(parts)
 
     def _fix(self, req: dict, s: dict, run_cfg: str) -> str:
@@ -928,7 +972,8 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
                or (key == "lists" and not (has_lists and s.get("playlist_files")))
                or (key == "download" and job["kind"] in ("import", "scan"))
                or (job["kind"] in ("rematch", "auto", "fix") and key in ("find", "download", "clean", "lists"))
-               or (job["kind"] == "edit" and key != "tag"))
+               or (job["kind"] == "edit" and key != "tag")
+               or (job["kind"] == "regenre" and key != "genres"))
     name = ("Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] == "import"
             else "Scan" if key == "find" and job["kind"] == "scan" else name)
     name = "Match" if key == "tag" and job["kind"] in ("rematch", "auto", "fix") else name

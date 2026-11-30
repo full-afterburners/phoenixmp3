@@ -33,6 +33,10 @@
 #    by hand are kept: genre_filed remembers the genre this script chose.
 #    --since <unix time> limits the run to songs added after that time (one
 #    download). --pretend changes nothing.
+#  - --ids <file.json> (a list of song ids; Re-file Genre on an album page) re-files just those
+#    songs. They were asked for by hand, so a genre set in another program is picked again too, and
+#    old empty tag lists are fetched again; a genre locked in the Edit sheet is still kept.
+#    With --preview it only reports.
 #  - Your own choices made in the app live in my-genres.txt (the list) and
 #    my-genres.yaml (lastgenre source/family/moves). Both are personal, so a new
 #    release can't overwrite them, and when present they win over genres.txt and
@@ -44,7 +48,7 @@
 #    exactly what unsaved changes would do.
 #
 #   python fillgenres.py [<run-config.yaml>] [--pretend] [--refile] [--since <time>]
-#                        [--rules <folder>] [--preview]
+#                        [--rules <folder>] [--preview] [--ids <file.json>]
 import datetime
 import json
 import re
@@ -419,6 +423,7 @@ class Args:
     since: float | None = None
     rules: Path = HERE
     preview: bool = False
+    ids: Path | None = None
 
 
 def parse_args(argv: list[str]) -> Args:
@@ -431,10 +436,14 @@ def parse_args(argv: list[str]) -> Args:
             opts["since"] = float(next(it))
         elif a == "--rules":
             opts["rules"] = Path(next(it))
+        elif a == "--ids":
+            opts["ids"] = Path(next(it))
         else:
             rest.append(a)
     if opts.get("preview"):   # a preview is a re-file that changes nothing
         opts.update(refile=True, pretend=True)
+    if opts.get("ids"):   # Re-file Genre on an album page: those songs, picked again
+        opts["refile"] = True
     return Args(run_config=rest[0] if rest else None, **opts)
 
 
@@ -494,7 +503,10 @@ def main():
 
     lib = Library(config["library"].as_filename(), config["directory"].as_filename())
     backfill, changes, checked, untagged = [], 0, 0, 0
-    for item in lib.items():
+    asked = None   # --ids: the songs the user asked to re-file (a genre from another program is re-picked too)
+    if args.ids:
+        asked = [i for i in (lib.get_item(int(n)) for n in json.loads(args.ids.read_text(encoding="utf-8"))) if i]
+    for item in asked if asked is not None else lib.items():
         if args.since is not None and item.added < args.since:
             continue
         current = list(item.get("genres", with_album=False) or [])
@@ -507,8 +519,10 @@ def main():
                 backfill.append(item)   # done after the new songs, so they're tagged first
             continue
         if pinned:   # --refile / --preview leave it alone too
+            if asked is not None and not args.preview:
+                print(f"  genre: {item.artist} - {item.title}: kept {current[0]} (set by hand)", flush=True)
             continue
-        if listed and hand_set(item, current):
+        if listed and asked is None and hand_set(item, current):
             print(f"  genre: {item.artist} - {item.title}: kept hand-set {', '.join(current)}", flush=True)
             continue
         if args.preview:   # kept tags only: no Last.fm, so it's quick and works offline
@@ -524,10 +538,11 @@ def main():
             continue
         # A song without a listed genre: its kept tags gave none before. Ask Last.fm again
         # once they're RETRY_DAYS old; until then, re-check quietly from the kept ones.
-        retry = not listed and not args.refile
+        retry = (not listed and not args.refile) or asked is not None   # asked for: old empty tag lists are fetched again
         tags = lookup.tags_for(item, args.pretend, retry_stale=retry)
         if tags is not None:
-            file_genre(plugin, lookup, item, tags, current, ok, args.pretend, quiet=retry and not lookup.fetched)
+            file_genre(plugin, lookup, item, tags, current, ok, args.pretend,
+                       quiet=retry and asked is None and not lookup.fetched)
     if args.preview:
         print(f"preview: {changes} would change, {checked} checked, {untagged} without kept tags", flush=True)
     if backfill and not args.pretend:

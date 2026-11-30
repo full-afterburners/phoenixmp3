@@ -190,6 +190,12 @@ what the steps share with the window is in `core.py`.)
     tried (`pinned_home`). A song the pick doesn't fit stays exactly as it was. The
     identity and album locks of the songs it fits go, since MusicBrainz now decides them.
 
+  - `regenre` (Re-file Genre on an album page) runs `fillgenres.py --ids <file>`. It
+    re-picks those songs' genre with the saved genre settings. A genre set in another
+    program is picked again too, but one locked in the Edit sheet stays unless the
+    sheet's box is ticked, which unlocks it first. Before it runs, the sheet shows
+    `genrerules.songs_preview` (`fillgenres --preview --ids`, kept tags only).
+
   Library songs carry `lk`, their locked fields by the sheet's names, for the lock badges.
   Songs has an "Edited by Hand" filter, and Preferences > Set by hand has Show Them
   and Unlock All. Sandbox test: `dev/tag-editor/edit_test.py`.

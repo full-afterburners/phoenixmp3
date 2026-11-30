@@ -271,6 +271,8 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .fx-row:hover { border-color: var(--ink-3); }
 .fx-row[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .fx-step2 { margin-top: 12px; }
+.rf-result { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--sunk); border: 1px solid var(--line); }
+.rf-result p + p { margin-top: 4px; }
 .fx-step2 .choices { margin: 8px 0 4px; max-height: 220px; overflow: auto; }
 .cv-body { margin-top: 12px; min-height: 40px; }
 .cv-body .note { margin-bottom: 8px; }
@@ -1421,7 +1423,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const show = (src, uri, note) => {
       choice = uri || (src && src.kind === "caa" && groups.length > 1) ? src : null;
       apply.disabled = !choice;
-      preview.replaceChildren(uri ? h("img", { src: uri, alt: "The chosen cover" }) : null, note ? h("span", { class: "note" }, note) : null);
+      preview.replaceChildren(...[uri ? h("img", { src: uri, alt: "The chosen cover" }) : null, note ? h("span", { class: "note" }, note) : null].filter(Boolean));
     };
     const busy = text => preview.replaceChildren(h("span", { class: "note" }, text));
     const failed = e => show(null, null, `Couldn't get it (${errText(e)})`);
@@ -1470,6 +1472,41 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       h("div", { class: "row" }, tabs), body, preview,
       h("div", { class: "row ed-actions" }, apply, h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel"))));
     tabs.querySelector(groups.length ? "#cvTab-caa" : "#cvTab-file").click();
+  }
+  // Re-file Genre (album page): what the genre settings in use would give these songs, from their kept
+  // Last.fm tags (fillgenres --preview --ids), then a "regenre" job. Genres set by hand stay unless ticked.
+  function refileSheet(al, songs) {
+    const ids = songs.map(s => s.id), byHand = songs.filter(s => (s.lk || []).includes("genre"));
+    const now = new Map(); songs.forEach(s => now.set(s.g || "no genre", (now.get(s.g || "no genre") || 0) + 1));
+    const nowText = [...now].sort((a, b) => b[1] - a[1]).map(([g, n]) => songs.length === 1 ? g : `${g} (${n})`).join(", ");
+    const result = h("div", { class: "rf-result", id: "rfResult" }, h("p", { class: "note" }, "Working out what changes…"));
+    const unlock = byHand.length ? h("input", { type: "checkbox", id: "rfUnlock" }) : null;
+    const how = { album: "the album's Last.fm tags, then the artist's", artist: "the artist's Last.fm tags", track: "the song's, album's or artist's Last.fm tags" }[prefsState.source] || "Last.fm tags";
+    const close = sheet("Re-file genre", h("div", { class: "tagedit" },
+      h("h3", {}, "Re-file genre"),
+      h("p", { class: "note ed-sub" }, `${al.name} · now ${nowText}`),
+      h("p", { class: "note" }, `The genre is picked again from ${how}, with the genres on your list (`, h("a", { href: "#genres", onclick: () => close() }, "Genres"), ").",),
+      result,
+      unlock ? h("label", { class: "row", style: "gap:8px;margin-top:10px" }, unlock,
+        `Also re-file the ${plural(byHand.length, "song")} whose genre you set by hand (${byHand.map(s => s.g || "none").filter((g, i, a) => a.indexOf(g) === i).join(", ")})`) : null,
+      h("div", { class: "row ed-actions" },
+        h("button", { class: "btn primary", type: "button", id: "rfGo", onclick: () => {
+          close(); startEdit({ kind: "regenre", request: { ids, unlock: !!(unlock && unlock.checked), name: al.name } }, `the genre re-file for ${al.name}`);
+        } }, icon("refresh"), "Re-file"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel"))));
+    if (!IN_APP) { result.replaceChildren(h("p", { class: "note" }, "Would show what changes (mockup)")); return; }
+    apiReady.then(() => window.pywebview.api.genre_preview(ids)).then(r => {
+      const moves = Object.entries(r.moves), to = new Map();
+      moves.forEach(([, [, then]]) => to.set(then || "no genre", (to.get(then || "no genre") || 0) + 1));
+      const fixed = byHand.length, same = songs.length - moves.length - r.untagged - fixed;
+      result.replaceChildren(...[
+        moves.length ? h("p", {}, h("b", {}, `${plural(moves.length, "song")} change: `), [...to].map(([g, n]) => songs.length === 1 ? g : `${g} (${n})`).join(", "))
+          : h("p", {}, h("b", {}, r.untagged ? "No change from the tags phoenixmp3 has." : "Nothing changes: the genre is already what your settings pick.")),
+        same > 0 && moves.length ? h("p", { class: "note" }, `${plural(same, "song")} stay${same === 1 ? "s" : ""} as ${same === 1 ? "it is" : "they are"}.`) : null,
+        r.untagged ? h("p", { class: "note" }, `${plural(r.untagged, "song")} ha${r.untagged === 1 ? "s" : "ve"} no Last.fm tags yet; Re-file looks them up.`) : null,
+        fixed ? h("p", { class: "note" }, `${plural(fixed, "song")} keep${fixed === 1 ? "s" : ""} the genre you set by hand unless you tick the box.`) : null]
+        .filter(Boolean));   // replaceChildren would show a null as the word "null"
+    }, e => result.replaceChildren(h("p", { class: "note" }, `Couldn't work it out beforehand (${errText(e)}); Re-file still works.`)));
   }
   // Wrong song? / Wrong album?: search MusicBrainz (every recording listed, live takes and demos too) and
   // pick the right one; identify.py then decides the songs with that pick ("fix" job). A song the pick
@@ -1593,7 +1630,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           h("button", { class: "btn", type: "button", id: "showInFolder", onclick: () => IN_APP
             ? window.pywebview.api.show_song(songs[0].id).catch(e => toast(`Couldn't show it (${errText(e)})`))
             : toast(`Would open ${L.folder}\\${songs[0].f}`) }, icon("folder"), "Show in Folder"),
-          h("button", { class: "btn", type: "button", onclick: () => toast("Would re-pick this album's genre with your current genre settings") }, icon("refresh"), "Re-file Genre"),
+          h("button", { class: "btn", type: "button", id: "refileAlbum", title: "Pick this album's genre again with your genre settings", onclick: () => refileSheet(al, songs) }, icon("refresh"), "Re-file Genre"),
           h("button", { class: "btn", type: "button", id: "deleteAlbum", title: "Delete this album's songs from your library", onclick: () => deleteSongs(songs, `“${al.name}” (${plural(songs.length, "song")})`) }, icon("x"), "Delete")),
         isSingle ? null : getRest(al, songs.length, tickets))));
     const order = () => songs.map(s => s.id);
@@ -2737,7 +2774,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   function downloadEnded(f, kind) {   // one download finished: its songs are in the library now
     if (kind === "playlists") plChecks.clear();   // counts changed: check them again next time
     const undoable = kind === "edit" && f && f.result === "done" && !(f.label || "").startsWith("Undo");
-    if (f && (kind === "edit" || kind === "auto"))
+    if (f && ["edit", "auto", "fix", "regenre"].includes(kind))
       toast((f.result === "done" ? `Saved: ${f.summary}` : f.summary || "The edit ended")
         + (f.problems && f.problems.length ? ` (${plural(f.problems.length, "problem")}: see Activity)` : ""),
         undoable ? { label: "Undo", run: () => startEdit({ kind: "edit", request: { action: "undo" } }, "undo") } : null);

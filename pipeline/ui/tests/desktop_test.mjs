@@ -264,6 +264,17 @@ try {
       await js(`JSON.stringify(window.__edJobs.at(-1)).slice(0, 120)`));
     check("no sheet is left open", await waitFor(`!document.querySelector('.sheet-back')`, 3000), await js(`[...document.querySelectorAll('.sheet h3')].map(x => x.textContent).join(' | ')`));
     await new Promise(r => setTimeout(r, 2000));
+    // Re-file Genre: the preview is real (fillgenres --preview --ids changes nothing); starting it is faked
+    await waitFor(`!!document.getElementById('refileAlbum')`, 10000);
+    await js(`document.getElementById('refileAlbum').click()`);
+    check("Re-file Genre shows what would change before it runs", await waitFor(`/change|Nothing changes|No change|Last\\.fm tags yet/.test(document.getElementById('rfResult')?.innerText || '') && !/Working out/.test(document.getElementById('rfResult').innerText)`, 60000),
+      await js(`document.getElementById('rfResult')?.innerText`));
+    const nr = await js(`window.__edJobs.length`);
+    await js(`document.getElementById('rfGo').click()`);
+    check("Re-file sends the album's songs as a regenre job", await waitFor(`window.__edJobs.length === ${nr + 1}`, 3000) &&
+      await js(`(() => { const j = window.__edJobs.at(-1); return j.kind === 'regenre' && j.request.ids.length === ${nRows} && j.request.unlock === false && !!j.request.name; })()`),
+      await js(`JSON.stringify(window.__edJobs.at(-1)).slice(0, 120)`));
+    await new Promise(r => setTimeout(r, 2000));
     // ticks: two songs from different albums on the Songs page -> one sheet, mixed album
     await js(`location.hash = 'songs'`);
     await waitFor(`document.querySelectorAll('#view .tbl tbody .selbox').length > 1`, 10000);

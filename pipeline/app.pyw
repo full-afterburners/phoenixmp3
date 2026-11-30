@@ -146,6 +146,10 @@ class Api:
         """The albums a recording is on, for "Which album?"."""
         return _logged("listing a song's albums", musicinfo.recording_groups, rec_id)
 
+    def genre_preview(self, song_ids: list) -> dict:
+        """What Re-file Genre would give these songs with the saved genre settings (kept tags only)."""
+        return _logged("previewing a genre re-file", genrerules.songs_preview, song_ids)
+
     def undo_info(self) -> dict | None:
         """The edit that Undo would put back, or None."""
         return tageditor.undo_info()

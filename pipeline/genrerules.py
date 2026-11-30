@@ -5,6 +5,7 @@
 # fillgenres.py --preview (kept Last.fm tags only, changes nothing) twice at once: with
 # the saved settings and with the new ones. Re-filing runs fillgenres.py --refile as a
 # background job whose progress the window polls.
+import json
 import os
 import re
 import subprocess
@@ -99,9 +100,22 @@ def write_rules(folder: Path, rules: dict) -> None:
                                  + yaml.safe_dump({"lastgenre": lastgenre}, allow_unicode=True, sort_keys=False))
 
 
-def _preview(rules_dir: Path | None) -> tuple[dict, int]:
+def songs_preview(ids) -> dict:
+    """Re-file Genre on an album page, before it runs: {"moves": {song id: [genre now, genre after]},
+    "untagged": songs without kept Last.fm tags (looked up when it runs)}, with the saved settings."""
+    import tageditor
+    ids = tageditor.song_ids(ids)
+    with tempfile.TemporaryDirectory(prefix="phoenix-ids-") as tmp:
+        path = Path(tmp) / "ids.json"
+        path.write_text(json.dumps(ids), encoding="utf-8")
+        moves, untagged = _preview(None, path)
+    return {"moves": {str(k): list(v) for k, v in moves.items()}, "untagged": untagged}
+
+
+def _preview(rules_dir: Path | None, ids: Path | None = None) -> tuple[dict, int]:
     """{song id: (genre now, genre after)} for songs a re-file would change, and how many lack kept tags."""
-    cmd = [str(PYTHON), str(PIPELINE / "fillgenres.py"), "--preview"] + (["--rules", str(rules_dir)] if rules_dir else [])
+    cmd = [str(PYTHON), str(PIPELINE / "fillgenres.py"), "--preview"] + (["--rules", str(rules_dir)] if rules_dir else []) \
+        + (["--ids", str(ids)] if ids else [])
     run = subprocess.run(cmd, cwd=PIPELINE, env=child_env(), capture_output=True, text=True, encoding="utf-8",
                          errors="replace", timeout=300, creationflags=CREATE_NO_WINDOW)
     if run.returncode != 0:
