@@ -233,11 +233,14 @@ def stage(plan: dict, better: bool, covers: bool, raw: Path, log) -> dict:
 
 
 def strays() -> list[Path]:
-    """Audio files in the music folder that the library doesn't know: songs dropped in by hand
-    (Preferences > Scan Music Folder). Playlists/ and copy-protected .m4p files are left out."""
-    out_dir = appdata.output_dir(core.load_settings())
+    """Audio files in the music folders (the main one and every extra one that's there) that the library
+    doesn't know: songs put there by hand (Scan Music Folder). Playlists/ and copy-protected .m4p files
+    are left out."""
+    s = core.load_settings()
+    out_dir = appdata.output_dir(s)
     if not out_dir.is_dir():
         return []
+    folders = [out_dir] + [root for n, root, _m in core.roots(s)[1:] if core.root_state(n, s) in ("ok", "unclaimed")]
     known = set()
     if appdata.has_library():
         with appdata.open_db() as db:
@@ -245,8 +248,11 @@ def strays() -> list[Path]:
                 p = Path(appdata.as_text(path))
                 known.add(os.path.normcase(str(p if p.is_absolute() else out_dir / p)))
     playlists = out_dir / "Playlists"
-    return sorted(f for f in out_dir.rglob("*") if f.is_file() and f.suffix.lower() in KEEP | CONVERT
-                  and playlists not in f.parents and os.path.normcase(str(f)) not in known)
+    found = set()
+    for folder in folders:
+        found |= {f for f in folder.rglob("*") if f.is_file() and f.suffix.lower() in KEEP | CONVERT
+                  and playlists not in f.parents and os.path.normcase(str(f)) not in known}
+    return sorted(found)
 
 
 def relink(links: dict) -> int:

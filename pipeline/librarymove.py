@@ -7,6 +7,9 @@
 #  - copy(src, dest, ...): copies file by file (to a temporary name, then renamed, so a stopped move
 #    leaves no half files), skipping ones already there, then compares every file's size.
 # The old folder is left as it is; the window offers to put it in the Recycle Bin afterwards.
+# An extra music folder's songs are stored with full paths (they're outside beets' directory), so moving
+# one, or finding it again under another drive letter, ends with rewrite_prefix: one find-and-replace on
+# the start of those paths.
 import os
 import shutil
 from pathlib import Path
@@ -52,6 +55,27 @@ def check(src: Path, dest: Path) -> dict:
     if copy_bytes + SPACE_MARGIN > free:
         raise ValueError(f"not enough room there: it needs {copy_bytes / 1e9:.1f} GB and has {free / 1e9:.1f} GB free")
     return {"files": len(files), "bytes": total, "copy_bytes": copy_bytes}
+
+
+def rewrite_prefix(db_path: Path, old: Path, new: Path) -> dict:
+    """An extra music folder moved (copied there, or found under another drive letter): its songs' stored
+    paths (absolute, since they're outside beets' directory) start with new instead of old, all in one
+    transaction. Returns {old path: new path} for writeplaylists.relink."""
+    import sqlite3
+    from contextlib import closing
+    o = os.path.normpath(str(old))
+    prefix = os.path.normcase(o.rstrip(os.sep) + os.sep)
+    moves, rows = {}, []
+    with closing(sqlite3.connect(db_path)) as db:
+        for song_id, raw in db.execute("select id, path from items").fetchall():
+            text = os.fsdecode(raw) if isinstance(raw, bytes) else raw
+            if os.path.normcase(os.path.normpath(text)).startswith(prefix):
+                moved = str(Path(new) / os.path.normpath(text)[len(o.rstrip(os.sep)) + 1:])
+                rows.append((os.fsencode(moved) if isinstance(raw, bytes) else moved, song_id))
+                moves[text] = moved
+        with db:
+            db.executemany("update items set path = ? where id = ?", rows)
+    return moves
 
 
 def copy(src: Path, dest: Path, progress=None, check_stop=None) -> dict:

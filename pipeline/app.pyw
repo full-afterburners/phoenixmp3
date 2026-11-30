@@ -355,14 +355,54 @@ class Api:
             return None
         return _logged("changing the downloads folder", appsettings.set_downloads, path)
 
-    def music_subfolders(self, rel: str = "") -> list:
-        """The folders inside one folder of the music folder ("" = the top) and their matching mode."""
-        return _logged("listing the music folder", appsettings.subfolders, rel)
+    def music_subfolders(self, rel: str = "", root: int = 0) -> list:
+        """The folders inside one folder of a music folder ("" = the top; root 0 = main, 1.. = extra)."""
+        return _logged("listing the music folder", appsettings.subfolders, rel, root)
 
-    def set_matching(self, folder: str, mode: str) -> dict:
-        """How much matching may change music you put in the folder: folder "" = the default."""
+    def set_matching(self, folder: str, mode: str, root: int = 0) -> dict:
+        """How much matching may change music you put in a music folder: folder "" = its default."""
         self._not_downloading()
-        return _logged("saving a matching setting", appsettings.set_matching, folder, mode)
+        return _logged("saving a matching setting", appsettings.set_matching, folder, mode, root)
+
+    # ---------- other music folders (music added where it is, never downloaded into) ----------
+
+    def add_extra_folder(self) -> dict | None:
+        """Music Folder > Add a Music Folder…: Windows' folder picker; None if cancelled."""
+        self._not_downloading()
+        path = self._pick(Path.home() / "Music")
+        if not path:
+            return None
+        return _logged("adding a music folder", appsettings.add_extra, path)
+
+    def move_extra_folder(self, root: int) -> dict | None:
+        """An extra folder's Move…: the picker, then a queued "move" job (copy, check, then its songs' paths)."""
+        self._not_downloading()
+        path = self._pick(Path.home())
+        if not path:
+            return None
+        return self.start_download({"kind": "move", "root": root, "dest": path})
+
+    def remove_extra_folder(self, root: int) -> dict:
+        """An extra folder's Remove: a queued "forget" job takes its songs out of the library (files stay)."""
+        return self.start_download({"kind": "forget", "root": root})
+
+    def locate_folder(self, root: int) -> dict | None:
+        """"It moved" (another drive letter, renamed): pick where it is now. The folder must carry this
+        library's marker; nothing is copied. Main folder: the setting; an extra one: its songs' paths."""
+        path = self._pick(Path.home())
+        if not path:
+            return None
+        with self._busy:
+            if self._downloads.running() or self._refile.running():
+                raise ValueError("something is running; find the folder when it's finished")
+            p = _logged("finding a music folder", appsettings.check_locate, root, path)
+            if root == 0:
+                appsettings.moved_to(p)
+            else:
+                old = Path(core.load_settings()["extra_folders"][root - 1]["path"])
+                _logged("finding a music folder", downloadrun.DownloadRun.relocate, root, old, p)
+        self._downloads.folder_back()
+        return appsettings.folder_info()
 
     def recycle_old_folder(self) -> dict:
         """After a move: the old music folder to the Recycle Bin (only that folder, only once)."""

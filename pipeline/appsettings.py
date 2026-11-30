@@ -106,7 +106,17 @@ def music_status() -> dict:
     if state == "unclaimed":
         _claim(s)
         state = "ok"
-    return {"state": state, "folder": str(core.out_dir(s)), "first_run": not s["folder_set"]}
+    extras = []
+    for n, x in enumerate(s["extra_folders"], 1):   # other music folders: never block anything when missing
+        st = core.root_state(n, s)
+        if st == "unclaimed" and s["library_id"]:
+            try:
+                core.write_marker(Path(x["path"]), s["library_id"])
+            except OSError:
+                pass
+            st = "ok"
+        extras.append({"path": x["path"], "state": "ok" if st == "unclaimed" else st})
+    return {"state": state, "folder": str(core.out_dir(s)), "first_run": not s["folder_set"], "extras": extras}
 
 
 def check_folder(path: str) -> Path:
@@ -129,21 +139,31 @@ def _inherited(rel: str, matching: dict) -> str:
     return matching[""]
 
 
-def _real_subdir(s: dict, rel: str) -> str:
-    """rel checked: a folder inside the music folder ("" = the music folder itself)."""
-    if rel and (core.clean_subdir(rel) != rel or not (core.out_dir(s) / rel).is_dir()):
+def _root(s: dict, root) -> tuple[Path, dict]:
+    """(folder, matching) of music folder number root: 0 the main one, 1.. the extra ones."""
+    if not isinstance(root, int) or isinstance(root, bool) or not 0 <= root <= len(s["extra_folders"]):
+        raise ValueError("unknown music folder")
+    _n, path, matching = core.roots(s)[root]
+    return path, matching
+
+
+def _real_subdir(s: dict, rel: str, root: int = 0) -> str:
+    """rel checked: a folder inside music folder number root ("" = that folder itself)."""
+    if rel and (core.clean_subdir(rel) != rel or not (_root(s, root)[0] / rel).is_dir()):
         raise ValueError("that folder isn't in your music folder")
     return rel
 
 
-def subfolders(rel: str = "") -> list[dict]:
-    """The folders inside one folder of the music folder (rel "" = the top), each with its own matching
-    mode ("" = same as the folder above), the mode it would get from above, and whether it has folders
-    inside. The downloads folder, Playlists and hidden folders are left out (Music Folder page)."""
+def subfolders(rel: str = "", root: int = 0) -> list[dict]:
+    """The folders inside one folder of a music folder (rel "" = the top; root 0 = the main folder, 1..
+    the extra ones), each with its own matching mode ("" = same as the folder above), the mode it would
+    get from above, and whether it has folders inside. The downloads folder, Playlists and hidden folders
+    are left out (Music Folder page)."""
     s = core.load_settings()
-    rel = _real_subdir(s, rel if isinstance(rel, str) else "")
-    base = core.out_dir(s) / rel if rel else core.out_dir(s)
-    skip = {s["downloads_dir"], "Playlists"}
+    base_root, matching = _root(s, root)
+    rel = _real_subdir(s, rel if isinstance(rel, str) else "", root)
+    base = base_root / rel if rel else base_root
+    skip = {s["downloads_dir"], "Playlists"} if root == 0 else set()
     out = []
     try:
         dirs = sorted((d for d in base.iterdir() if d.is_dir() and not d.name.startswith(".")), key=lambda d: d.name.lower())
@@ -157,8 +177,8 @@ def subfolders(rel: str = "") -> list[dict]:
             inside = any(x.is_dir() and not x.name.startswith(".") for x in d.iterdir())
         except OSError:
             inside = False
-        out.append({"name": d.name, "path": key, "matching": s["matching"].get(key, ""),
-                    "inherited": _inherited(key, s["matching"]), "children": inside})
+        out.append({"name": d.name, "path": key, "matching": matching.get(key, ""),
+                    "inherited": _inherited(key, matching), "children": inside})
         if len(out) >= MAX_SUBFOLDERS:
             break
     return out
@@ -170,7 +190,9 @@ def folder_info() -> dict:
     s = core.load_settings()
     st = music_status()
     root = core.out_dir(s)
-    return {**st, "downloads": str(core.downloads_path(s)), "songs": core.library_size(),
+    extras = [{**x, "index": n, "songs": core.songs_in_root(s, n), "matching": s["extra_folders"][n - 1]["matching"][""]}
+              for n, x in enumerate(st["extras"], 1)]
+    return {**st, "downloads": str(core.downloads_path(s)), "songs": core.library_size(), "extras": extras,
             "matching": s["matching"][""], "backup": core.backup_info(root) if st["state"] == "ok" else None}
 
 
@@ -210,21 +232,80 @@ def restore_library(replace: bool = False) -> dict:
 
 
 @_locked
-def set_matching(folder: str, mode: str) -> dict:
-    """folder "" = the default for music you put in the music folder; any folder inside it ("CDs",
-    "CDs/Dad") sets its own (mode "" = the same as the folder above)."""
+def set_matching(folder: str, mode: str, root: int = 0) -> dict:
+    """folder "" = the default for music you put in music folder number root; any folder inside it
+    ("CDs", "CDs/Dad") sets its own (mode "" = the same as the folder above)."""
     s = core.load_settings()
-    folder = _real_subdir(s, folder if isinstance(folder, str) else "")
+    _path, current = _root(s, root)
+    folder = _real_subdir(s, folder if isinstance(folder, str) else "", root)
     if mode not in core.MATCHING_MODES and not (folder and mode == ""):
         raise ValueError("unknown matching mode")
-    matching = dict(s["matching"])
+    matching = dict(current)
     if mode:
         matching[folder] = mode
     else:
         matching.pop(folder, None)
-    s["matching"] = matching
+    if root == 0:
+        s["matching"] = matching
+    else:
+        s["extra_folders"] = [{**x, "matching": matching} if n == root else x for n, x in enumerate(s["extra_folders"], 1)]
     core.save_settings(s)
     return get()
+
+
+def _overlaps(a: Path, b: Path) -> bool:
+    a, b = a.resolve(), b.resolve()
+    return a == b or a in b.parents or b in a.parents
+
+
+@_locked
+def add_extra(path: str) -> dict:
+    """Another music folder: music added where it is (Scan Music Folder), never moved or downloaded into.
+    Not inside the main folder or another extra one (or the other way round)."""
+    p = check_folder(path)
+    s = core.load_settings()
+    for _n, root, _m in core.roots(s):
+        if _overlaps(p, root):
+            raise ValueError("that folder is inside one of your music folders (or holds one); pick another")
+    if not s["library_id"]:
+        _claim(s)
+        s = core.load_settings()
+    try:
+        core.write_marker(p, s["library_id"])
+    except OSError as e:
+        raise ValueError(f"phoenixmp3 can't write in that folder ({e.strerror or e})") from e
+    s["extra_folders"] = s["extra_folders"] + [{"path": str(p), "matching": {"": core.DEFAULT_MATCHING}}]
+    core.save_settings(s)
+    return {**get(), "index": len(s["extra_folders"]), "has_music": has_music(p)}
+
+
+@_locked
+def drop_extra(path: str) -> None:
+    """After a "forget" job took its songs out of the library: the extra folder leaves the settings."""
+    s = core.load_settings()
+    s["extra_folders"] = [x for x in s["extra_folders"] if os.path.normcase(x["path"]) != os.path.normcase(path)]
+    core.save_settings(s)
+
+
+@_locked
+def set_extra_path(root: int, path: Path) -> None:
+    s = core.load_settings()
+    s["extra_folders"] = [{**x, "path": str(path)} if n == root else x for n, x in enumerate(s["extra_folders"], 1)]
+    core.save_settings(s)
+
+
+def check_locate(root: int, path: str) -> Path:
+    """"It moved" (another drive letter, renamed): the folder picked must carry this library's marker."""
+    s = core.load_settings()
+    _root(s, root)
+    p = check_folder(path)
+    mid = core.marker_id(p / core.MARKER_NAME)
+    if not mid or mid != s["library_id"]:
+        raise ValueError("that isn't the folder phoenixmp3 is missing (it has no marker of this library)")
+    for n, other, _m in core.roots(s):
+        if n != root and _overlaps(p, other):
+            raise ValueError("that folder is inside another of your music folders")
+    return p
 
 
 def has_music(p: Path) -> bool:

@@ -33,7 +33,10 @@ def main():
     if core.folder_state(core.load_settings()) == "other":   # a different folder at the same path
         print(f"prune skipped ({folder} isn't this library's music folder) - library left as is", flush=True)
         return
-    items = list(lib.items())
+    # songs in an extra music folder that isn't there (a drive unplugged) are offline, not deleted
+    s = core.load_settings()
+    away = {n for n, _r, _m in core.roots(s)[1:] if core.root_state(n, s) not in ("ok", "unclaimed")}
+    items = [i for i in lib.items() if not away or (f := core.root_of(i.path, s)) is None or f[0] not in away]
     gone = [i for i in items if not os.path.exists(os.fsdecode(i.path))]
     if len(gone) > MAX_SURE and len(gone) * 2 > len(items):
         print(f"prune skipped ({len(gone)} of {len(items)} songs not found, the files look "

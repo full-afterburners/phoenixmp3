@@ -12,7 +12,7 @@ from pathlib import Path
 import appdata
 import myplaylists
 from core import load_settings
-from writeplaylists import safe_name
+from writeplaylists import m3u_line, safe_name
 
 MAX_SONGS = 20000
 
@@ -102,7 +102,7 @@ def save(name: str, ids, replace: bool = False) -> dict:
         if rid not in by_id:
             continue   # removed from the library meanwhile
         path, length, artist, title = by_id[rid]
-        lines += [f"#EXTINF:{round(length)},{artist} - {title}", Path(os.path.relpath(path, f.parent)).as_posix()]
+        lines += [f"#EXTINF:{round(length)},{artist} - {title}", m3u_line(path, f.parent)]
     if len(lines) == 1:
         raise ValueError("none of those songs are in the library any more")
     f.parent.mkdir(parents=True, exist_ok=True)

@@ -475,6 +475,16 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .ft-row select { height: 26px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--ink-2); font: inherit; font-size: 12px; max-width: 170px; }
 .ft-row select.own { color: var(--ink); border-color: var(--ink-3); font-weight: 600; }
 @media (max-width: 640px) { .mf-hero { grid-template-columns: minmax(0, 1fr); } .ft-mode { display: none; } }
+.mf-extras { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.mf-extras:empty { display: none; }
+.mf-extra { padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--sunk); }
+.mf-extra.gone { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.mf-extra-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; margin-bottom: 10px; }
+.mf-icon.small { width: 44px; height: 44px; border-radius: 12px; background: var(--ink-2); }
+.mf-icon.small .i { width: 22px; height: 22px; }
+.mf-extra.gone .mf-icon.small { background: var(--warn); }
+.mf-extra .mf-path { font-size: 13.5px; }
+.mf-extra .ftree { background: var(--raised); }
 .browse.in-lib { max-width: none; margin-top: 0; }
 .btn.small { height: 26px; padding: 0 9px; font-size: 12px; }
 [hidden] { display: none !important; }   /* .btn, .pref etc. set display, which would beat the hidden attribute */
@@ -4617,6 +4627,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           : `${st.folder} doesn't hold this library's songs (another drive with the same letter?). Downloads and edits wait until the right one is back.`)),
       h("div", { class: "row" },
         h("button", { class: "btn", type: "button", id: "folderRetry", onclick: () => checkFolder().then(n => { if (n && n.state !== "ok") toast("Still not there"); }) }, "Try Again"),
+        h("button", { class: "btn", type: "button", id: "bannerLocate", title: "Found it on another drive, or renamed it? Point at it: nothing is copied", onclick: () => locateFolder(0) }, "Locate…"),
         h("button", { class: "btn ghost", type: "button", onclick: () => go("folder") }, "Change…")));
     b.hidden = false;
   }
@@ -4707,26 +4718,26 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     fill: ["Fill gaps", "Keeps your tags and only fills in what's missing: a blank album, a year, a cover, or a title for a track called \"Track 01\"."],
     full: ["Full", "MusicBrainz decides everything and can overwrite your tags, like it does for downloads."],
   };
-  function setMatching(folder, mode, effective) {
-    return window.pywebview.api.set_matching(folder, mode).then(n => {
+  function setMatching(folder, mode, effective, root = 0) {
+    return window.pywebview.api.set_matching(folder, mode, root).then(n => {
       toast(effective === "off" ? "Saved: songs scanned from now on are left as they are" : "Saved: applies to songs scanned from now on",
-        effective !== "off" ? { label: "Check Them Now", run: () => startDownload({ kind: "rematch", every: false, redo_edited: false, folder }) } : null);
+        effective !== "off" ? { label: "Check Them Now", run: () => startDownload({ kind: "rematch", every: false, redo_edited: false, folder, root }) } : null);
       return n;
     }, e => { toast(`Couldn't save it (${errText(e)})`); throw e; });
   }
-  // Every folder in the music folder, at any depth, can have its own mode; one without its own follows
-  // the folder above it. Folders load as they're opened.
-  function folderTree() {
+  // Every folder in a music folder (root 0 = the main one, 1.. = extra ones), at any depth, can have its
+  // own mode; one without its own follows the folder above it. Folders load as they're opened.
+  function folderTree(root = 0) {
     const open = new Set();
-    const box = h("div", { class: "ftree", role: "tree", "aria-label": "Folders in your music folder" });
+    const box = h("div", { class: "ftree", role: "tree", "aria-label": "Folders in this music folder", "data-root": root });
     function rows(rel, depth) {
-      return window.pywebview.api.music_subfolders(rel).then(list => Promise.all(list.map(f => {
+      return window.pywebview.api.music_subfolders(rel, root).then(list => Promise.all(list.map(f => {
         const isOpen = open.has(f.path);
         const effective = f.matching || f.inherited;
         const chev = f.children ? h("button", { class: "ft-chev", type: "button", "aria-label": (isOpen ? "Close " : "Open ") + f.name, "aria-expanded": String(isOpen),
           onclick: () => { if (isOpen) open.delete(f.path); else open.add(f.path); draw(); } }, icon("chevron")) : h("span", { class: "ft-chev" });
         const sel = h("select", { "aria-label": `Matching for ${f.path}`, class: f.matching ? "own" : "",
-          onchange: e => setMatching(f.path, e.target.value, e.target.value || f.inherited).then(draw, () => { e.target.value = f.matching; }) },
+          onchange: e => setMatching(f.path, e.target.value, e.target.value || f.inherited, root).then(draw, () => { e.target.value = f.matching; }) },
           h("option", { value: "", selected: !f.matching }, `Same as above (${MATCHING[f.inherited][0]})`),
           ...Object.entries(MATCHING).map(([v, [t]]) => h("option", { value: v, selected: f.matching === v }, t)));
         const row = h("div", { class: "ft-row" + (isOpen ? " open" : ""), role: "treeitem", "data-path": f.path, style: `--d:${depth}` },
@@ -4735,12 +4746,57 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       }))).then(r => r.flat());
     }
     function draw() {
-      rows("", 0).then(list => box.replaceChildren(...(list.length ? list : [h("p", { class: "note" }, "No folders in your music folder yet. Put one in (a CD collection, an old library), then Scan for New Songs.")])),
+      rows("", 0).then(list => box.replaceChildren(...(list.length ? list : [h("p", { class: "note" }, "No folders in here yet. Put one in (a CD collection, an old library), then Scan for New Songs.")])),
         e => box.replaceChildren(h("p", { class: "note" }, `Couldn't list the folders (${errText(e)})`)));
     }
     draw();
     box.redraw = draw;
     return box;
+  }
+  // Off / Fill gaps / Full for one music folder: its default, what it means, and the folder tree
+  function matchingBlock(root, mode, there) {
+    const desc = h("p", { class: "mf-desc" }, MATCHING[mode][1]);
+    const tree = there ? folderTree(root) : h("p", { class: "note" }, "Its folders show when it's back.");
+    const seg = h("div", { class: "seg", role: "group", "aria-label": "Matching for music you put in this folder" },
+      Object.entries(MATCHING).map(([v, [t]]) => h("button", { type: "button", "aria-pressed": String(mode === v), onclick: e => {
+        const btn = e.currentTarget;
+        setMatching("", v, v, root).then(() => { [...btn.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+          desc.textContent = MATCHING[v][1]; if (tree.redraw) tree.redraw(); }, () => {});
+      } }, t)));
+    return [seg, desc, h("h4", {}, "Folder by folder"),
+      h("p", { class: "note" }, "Any folder can have its own setting, at any depth; folders inside it follow it unless they have their own."), tree];
+  }
+  function locateFolder(root, after) {   // "it moved": a drive letter changed, or it was renamed
+    window.pywebview.api.locate_folder(root).then(n => { if (!n) return; toast("Found it: everything points there now"); folderState = null; checkFolder(); reloadLibrary().catch(() => {}); if (after) after(n); },
+      e => toast(`Couldn't use that folder (${errText(e)})`));
+  }
+  function extraCard(x, redraw) {
+    const there = x.state === "ok";
+    const remove = () => {
+      const close = sheet("Remove this music folder", h("h3", {}, "Remove this music folder?"),
+        h("p", { class: "note", style: "margin:6px 0 14px" }, h("code", {}, x.path)),
+        h("p", {}, `Its ${plural(x.songs, "song")} leave your library. The files stay exactly where they are, and you can add the folder again any time.`),
+        h("div", { class: "row" },
+          h("button", { class: "btn primary", type: "button", id: "extraRemoveGo", onclick: () => { close();
+            window.pywebview.api.remove_extra_folder(x.index).then(st => { dl = st; dlLogOpen = false; watchDownload(); go("activity"); },
+              e => toast(`Couldn't remove it (${errText(e)})`)); } }, "Remove"),
+          h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
+    };
+    return h("div", { class: "mf-extra" + (there ? "" : " gone"), "data-root": x.index },
+      h("div", { class: "mf-extra-head" },
+        h("div", { class: "mf-icon small" }, icon("folder")),
+        h("div", { class: "mf-main" },
+          h("code", { class: "mf-path" }, x.path),
+          h("div", { class: "mf-chips" },
+            h("span", { class: "chip " + (there ? "ok" : "warn") }, there ? "Connected" : x.state === "missing" ? "Not there: drive unplugged?" : "Not this library's folder"),
+            h("span", { class: "chip mute" }, plural(x.songs, "song"))),
+          h("div", { class: "row" },
+            there ? h("button", { class: "btn", type: "button", onclick: () => startDownload({ kind: "scan" }) }, icon("refresh"), "Scan") : null,
+            there ? h("button", { class: "btn", type: "button", onclick: () => window.pywebview.api.move_extra_folder(x.index)
+              .then(st => { if (st) { dl = st; dlLogOpen = false; watchDownload(); go("activity"); } }, e => toast(`Couldn't move it (${errText(e)})`)) }, "Move…")
+              : h("button", { class: "btn primary", type: "button", onclick: () => locateFolder(x.index, redraw) }, "Locate…"),
+            h("button", { class: "btn ghost", type: "button", onclick: remove }, "Remove…")))),
+      ...matchingBlock(x.index, x.matching, there));
   }
   function viewFolder() {
     if (!IN_APP) return h("div", {}, head("Music Folder", "Where your library lives"), h("p", { class: "empty" }, "In the app, this page manages your music folder."));
@@ -4750,13 +4806,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const there = f.state === "ok";
     const redraw = () => window.pywebview.api.folder_info().then(n => { if (location.hash === "#folder") view.replaceChildren(drawFolderPage(n)); }, () => {});
     const card = (title, text, ...kids) => h("section", { class: "mf-card" }, h("h3", {}, title), text ? h("p", { class: "note" }, text) : null, ...kids);
-    const desc = h("p", { class: "mf-desc" }, MATCHING[f.matching][1]);
-    const tree = folderTree();
-    const seg = h("div", { class: "seg", role: "group", "aria-label": "Matching for music you put in the folder" },
-      Object.entries(MATCHING).map(([v, [t]]) => h("button", { type: "button", "aria-pressed": String(f.matching === v), onclick: e => {
-        const btn = e.currentTarget;
-        setMatching("", v, v).then(() => { [...btn.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === btn))); desc.textContent = MATCHING[v][1]; tree.redraw(); }, () => {});
-      } }, t)));
+    const addExtra = () => window.pywebview.api.add_extra_folder().then(n => {
+      if (!n) return;
+      redraw();
+      toast(n.has_music ? "Music folder added" : "Music folder added: put music in it, then Scan", n.has_music ? { label: "Scan It Now", run: () => startDownload({ kind: "scan" }) } : null);
+    }, e => toast(`Couldn't add it (${errText(e)})`));
     return h("div", { class: "mfolder" }, head("Music Folder", "Where your library lives, and how phoenixmp3 treats it"),
       h("section", { class: "mf-hero" + (there ? "" : " gone") },
         h("div", { class: "mf-icon" }, icon("folder")),
@@ -4767,19 +4821,20 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
             h("span", { class: "chip mute" }, plural(f.songs, "song")),
             h("span", { class: "chip mute" }, f.backup ? `Backed up ${ago(f.backup.when)}` : "Not backed up yet")),
           h("div", { class: "row" },
-            h("button", { class: "btn", type: "button", disabled: !there, onclick: openMusicFolder }, icon("folder"), "Open in File Explorer"),
+            there ? h("button", { class: "btn", type: "button", onclick: openMusicFolder }, icon("folder"), "Open in File Explorer")
+              : h("button", { class: "btn primary", type: "button", id: "mfLocate", onclick: () => locateFolder(0, redraw) }, "Locate…"),
             h("button", { class: "btn", type: "button", id: "mfChange", onclick: () => changeFolder(redraw) }, f.songs ? "Move or Change…" : "Change…")))),
       card("Downloads", "Downloads go in their own folder inside your music folder, so they don't mix with music you put there yourself. Songs already downloaded stay where they are.",
         h("div", { class: "mf-line" }, h("code", { id: "downloadsFolder" }, f.downloads),
           h("button", { class: "btn", type: "button", id: "chooseDownloads", onclick: () => window.pywebview.api.choose_downloads()
             .then(n => { if (n) { toast("Downloads folder changed"); redraw(); } }, e => toast(`Couldn't change it (${errText(e)})`)) }, "Change…"))),
-      card("Music you put in the folder", "A CD collection, an old library: put it in your music folder and scan. It stays where it is, folders and all; nothing is moved, renamed or converted. How much may MusicBrainz change it?",
-        h("div", { class: "mf-line" }, seg,
+      card("Music you put in the folder", "A CD collection, an old library: put it in your music folder and scan. It stays where it is, folders and all; nothing is moved, renamed or converted. How much may MusicBrainz change it? (Downloads are always matched in full.)",
+        h("div", { class: "mf-line" }, h("span", {}),
           h("button", { class: "btn", type: "button", id: "prefScan", disabled: !there, onclick: () => startDownload({ kind: "scan" }) }, icon("refresh"), "Scan for New Songs")),
-        desc,
-        h("h4", {}, "Folder by folder"),
-        h("p", { class: "note" }, "Any folder can have its own setting, at any depth; folders inside it follow it unless they have their own. Downloads are always matched in full."),
-        tree),
+        ...matchingBlock(0, f.matching, there)),
+      card("Other music folders", "Keep some music apart, on another drive if you like: a CD collection, a shared folder. Its music shows in your library like the rest, stays where it is, and has its own matching setting. Downloads never go there. If its drive isn't plugged in, its songs just wait.",
+        h("div", { class: "mf-extras", id: "mfExtras" }, ...(f.extras || []).map(x => extraCard(x, redraw))),
+        h("div", { class: "mf-line" }, h("span", {}), h("button", { class: "btn", type: "button", id: "addExtra", onclick: addExtra }, icon("plus"), "Add a Music Folder…"))),
       card("Backup", "A copy of your library (edits, genres, matches, download history, My Playlists) is kept in a hidden folder inside your music folder, refreshed after every download or edit. On a new PC or after reinstalling, pick this folder and phoenixmp3 offers to restore it.",
         h("div", { class: "mf-line" }, h("span", { class: "note", id: "mfBackup" }, f.backup ? `Last backed up ${ago(f.backup.when)}, ${plural(f.backup.songs, "song")}` : "Not backed up yet"),
           h("button", { class: "btn", type: "button", id: "backUpNow", disabled: !there, onclick: () => window.pywebview.api.back_up_now()

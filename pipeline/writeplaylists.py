@@ -46,6 +46,16 @@ def safe_name(title):
     return name or "Playlist"
 
 
+def m3u_line(song, folder) -> str:
+    """A playlist file's line for a song: relative to the playlist's folder ("../Song.m4a"), so the music
+    folder can move; a song in another music folder on another drive (no relative path exists across
+    drives on Windows) gets its full path."""
+    try:
+        return Path(os.path.relpath(song, folder)).as_posix()
+    except ValueError:
+        return Path(song).as_posix()
+
+
 def relink(moves: dict, out_root: Path) -> int:
     """After songs were moved or renamed ({old path: new path}), point the lines of every .m3u8 in
     <out_root>/Playlists at the new paths, so a playlist this app wrote (or one pasted once, which
@@ -62,7 +72,7 @@ def relink(moves: dict, out_root: Path) -> int:
             if ln and not ln.startswith("#"):
                 new = moved.get(os.path.normcase(os.path.abspath(pl_dir / ln)))
                 if new:
-                    ln = Path(os.path.relpath(new, pl_dir)).as_posix()
+                    ln = m3u_line(new, pl_dir)
                     changed += 1
             out.append(ln)
         if out != lines:
@@ -154,7 +164,7 @@ def main():
             if item.id in written:   # two uploads of one song in the YouTube playlist: listed once
                 continue
             written.add(item.id)
-            rel = Path(os.path.relpath(path, out_dir)).as_posix()
+            rel = m3u_line(path, out_dir)
             lines += [f"#EXTINF:{round(item.length or 0)},{item.artist} - {item.title}", rel]
         target = out_dir / f"{safe_name(pl['title'])}.m3u8"
         target.write_text("\n".join(lines) + "\n", encoding="utf-8")

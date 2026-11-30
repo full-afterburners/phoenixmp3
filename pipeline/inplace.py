@@ -36,10 +36,8 @@ def add(lib, path: str, s: dict) -> tuple[int, str]:
             item["phx_locked"] = ",".join(sorted(locks))
     guessed = idf.name_guess(item, Path(path).stem)   # the library's name for now; matching writes it if it finds the song
     had_artist = real("artist", item.artist)
-    try:   # Artist/Album/NN Title: the folders name what the tags don't (library only, like the name guess)
-        folders = list(Path(path).resolve().relative_to(core.out_dir(s).resolve()).parts[:-1])
-    except ValueError:
-        folders = []
+    found = core.root_of(path, s)   # Artist/Album/NN Title, inside whichever music folder it's in:
+    folders = list(Path(found[3]).parts[:-1]) if found else []   # the folders name what the tags don't
     artist, album = from_path(folders)
     if not (artist and album):   # a lone "Misc" or "Loose" folder isn't an album
         artist = album = ""

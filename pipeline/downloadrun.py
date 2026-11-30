@@ -71,6 +71,7 @@ REFUSED_LIMIT = 3        # YouTube refusing this many songs in a row: stop downl
 LOG_KEEP = 300
 MAX_QUEUE = 20           # downloads waiting behind the running one
 FINISHED_KEEP = 10       # finished downloads listed in Activity
+FORGET_BATCH = 200       # songs per "beets remove" when an extra music folder is removed
 FOLDER_RECHECK = 30      # seconds between looks for a music folder that isn't there
 VIDEO_ID = re.compile(r"^[0-9A-Za-z_-]{11}$")
 ID_IN_NAME = re.compile(r"\[([0-9A-Za-z_-]{11})\]")
@@ -151,7 +152,8 @@ def parse_job(job) -> dict:
         folder = job.get("folder")
         if folder is not None and not (isinstance(folder, str) and (folder == "" or core.clean_subdir(folder) == folder)):
             raise ValueError("bad folder")
-        return {"kind": "rematch", "every": job["every"], "redo_edited": job["redo_edited"], "folder": folder,
+        root = _root_arg(job, core.load_settings())
+        return {"kind": "rematch", "every": job["every"], "redo_edited": job["redo_edited"], "folder": folder, "root": root,
                 "label": (f"Check the songs in {folder or 'your music folder'}" if folder is not None
                           else "Check All Songs" if job["every"] else "Check Unmatched Songs")}
     if job.get("kind") == "scan":
@@ -168,9 +170,21 @@ def parse_job(job) -> dict:
         req = tageditor.check_fix(job.get("request"))
         return {"kind": "fix", "request": req, "label": tageditor.label(req)}
     if job.get("kind") == "move":
+        s = core.load_settings()
+        root = _root_arg(job, s)
         dest = appsettings.check_folder(job.get("dest") if isinstance(job.get("dest"), str) else "")
-        plan = librarymove.check(core.out_dir(core.load_settings()), dest)
-        return {"kind": "move", "dest": str(dest), "plan": plan, "label": f"Move music to {dest}"}
+        src = core.roots(s)[root][1]
+        if root and any(n != root and appsettings._overlaps(dest, r) for n, r, _m in core.roots(s)):
+            raise ValueError("that folder is inside another of your music folders")
+        plan = librarymove.check(src, dest)
+        return {"kind": "move", "root": root, "dest": str(dest), "plan": plan, "label": f"Move music to {dest}"}
+    if job.get("kind") == "forget":   # Music Folder page > an extra folder's Remove: its songs leave the library
+        s = core.load_settings()
+        root = _root_arg(job, s)
+        if not root:
+            raise ValueError("the main music folder can't be removed")
+        path = s["extra_folders"][root - 1]["path"]
+        return {"kind": "forget", "root": root, "dest": path, "label": f"Remove {path} from the library"}
     if job.get("kind") == "regenre":
         raw = job.get("request") or {}
         if not isinstance(raw, dict) or not isinstance(raw.get("unlock"), bool):
@@ -182,10 +196,18 @@ def parse_job(job) -> dict:
     raise ValueError("unknown kind of download")
 
 
+def _root_arg(job: dict, s: dict) -> int:
+    """job["root"]: which music folder (0 the main one, 1.. the extra ones; missing = 0)."""
+    root = job.get("root", 0)
+    if not isinstance(root, int) or isinstance(root, bool) or not 0 <= root <= len(s["extra_folders"]):
+        raise ValueError("unknown music folder")
+    return root
+
+
 def _job_key(job: dict) -> str:
     """What makes two checked jobs the same download, to refuse queueing one twice."""
     return json.dumps({"kind": job["kind"], "urls": job.get("urls"), "picks": job.get("picks"), "token": job.get("token"), "dest": job.get("dest"),
-                       "folder": job.get("folder"), "every": job.get("every"),
+                       "folder": job.get("folder"), "every": job.get("every"), "root": job.get("root"),
                        "release": (job.get("release") or {}).get("id"), "request": job.get("request")}, sort_keys=True)
 
 
@@ -373,8 +395,11 @@ class DownloadRun:
             self._check()
 
     def _move(self, job: dict) -> str:
-        """A "move" job: copy the music folder's tree to job["dest"], then use it (librarymove.py)."""
-        src, dest = core.out_dir(core.load_settings()), Path(job["dest"])
+        """A "move" job: copy a music folder's tree to job["dest"], then use it (librarymove.py). The main
+        folder: the settings point there (song paths are relative to it). An extra folder: its songs'
+        full paths are rewritten (one transaction) and playlist files follow."""
+        root = job.get("root", 0)
+        src, dest = core.roots(core.load_settings())[root][1], Path(job["dest"])
         plan = librarymove.check(src, dest)   # again: things may have changed while it was queued
         self._step("find", "active", 0, plan["files"])
         self._set(now=f"Copying {core.plural(plan['files'], 'file')} ({plan['copy_bytes'] / 1e9:.1f} GB) to {dest}")
@@ -382,12 +407,46 @@ class DownloadRun:
         done = librarymove.copy(src, dest, progress=lambda n, total: self._step("find", done=n, total=total),
                                 check_stop=self._check)
         self._step("find", "done", done["files"], done["files"])
-        appsettings.moved_to(dest)
-        core.write_run_config(core.load_settings())
+        if root:
+            self.relocate(root, src, dest)
+        else:
+            appsettings.moved_to(dest)
+            core.write_run_config(core.load_settings())
         self.moved_from = src
         self._log(f"  Copied {core.plural(done['copied'], 'file')}"
                   + (f" ({done['skipped']} were there already)" if done["skipped"] else "") + f"; the music folder is now {dest}")
         return f"Your music is now in {dest}. The old folder is still there."
+
+    @staticmethod
+    def relocate(root: int, old: Path, new: Path) -> int:
+        """An extra music folder is now at new (moved, or found under another drive letter): its songs'
+        paths, its setting, and playlist files that list them. Returns how many songs moved."""
+        import writeplaylists
+        moves = librarymove.rewrite_prefix(core.LIBRARY_DB, old, new)
+        appsettings.set_extra_path(root, new)
+        if moves:
+            writeplaylists.relink(moves, core.out_dir(core.load_settings()))
+        return len(moves)
+
+    def _forget(self, job: dict, run_cfg: str) -> str:
+        """An extra music folder's Remove: its songs leave the library (beets remove, without -d: the
+        files are never touched), then the folder leaves the settings."""
+        s = core.load_settings()
+        root, path = job["root"], job["dest"]
+        ids = [i for i, p, _y in core.song_paths() if (f := core.root_of(p, s)) and f[0] == root]
+        self._step("find", "active", 0, len(ids))
+        self._set(now=f"Taking {core.plural(len(ids), 'song')} out of the library")
+        for start in range(0, len(ids), FORGET_BATCH):   # beets' query: "id:1 , id:2 , ..." (an OR)
+            query = []
+            for i in ids[start:start + FORGET_BATCH]:
+                query += [f"id:{i}", ","]
+            code = self._stream([core.PY, "-m", "beets", "-c", run_cfg, "remove", "-f"] + query[:-1])
+            if code:
+                raise RuntimeError("beets couldn't take the songs out of the library")
+            self._step("find", done=min(start + FORGET_BATCH, len(ids)))
+        appsettings.drop_extra(path)
+        self._step("find", "done", len(ids), len(ids))
+        return f"{core.plural(len(ids), 'song')} from {path} taken out of the library; the files are still there"
 
     def _stream(self, cmd: list[str], on_line=None, ytdlp: bool = False) -> int:
         """Run one step; every line goes to last-run.log. on_line(line) handles it for the window."""
@@ -849,7 +908,7 @@ class DownloadRun:
         which = "all" if job["every"] else "unmatched"
         if job.get("folder") is not None:   # a folder's matching setting changed: the music you put there
             EDIT_IDS.parent.mkdir(exist_ok=True)
-            EDIT_IDS.write_text(json.dumps(core.yours_in(job["folder"], s)), encoding="utf-8")
+            EDIT_IDS.write_text(json.dumps(core.yours_in(job["folder"], s, job.get("root", 0))), encoding="utf-8")
             which = f"ids:{EDIT_IDS}"
         args = [core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", which]
         count = self._identify(args + (["--redo-edited"] if job["redo_edited"] else []))
@@ -959,13 +1018,17 @@ class DownloadRun:
     def _worker(self, job: dict, queued: bool) -> None:
         result = "failed"
         try:
-            if queued or job["kind"] in EDIT_KINDS + ("move",):   # one log for the whole queue; an edit doesn't wipe the last download's
+            if queued or job["kind"] in EDIT_KINDS + ("move", "forget"):   # one log for the whole queue; an edit doesn't wipe the last download's
                 core.runlog(f"\n{datetime.datetime.now():%Y-%m-%d %H:%M}  {'Next in the queue: ' if queued else ''}{job['label']}")
             else:
                 core.start_runlog(f"New window: {job['label']}")
             self._wait_for_folder()
             if job["kind"] == "move":
                 self._set(summary=self._move(job))
+                result = "done"
+                return
+            if job["kind"] == "forget":
+                self._set(summary=self._forget(job, str(core.write_run_config(core.load_settings()))))
                 result = "done"
                 return
             s = core.load_settings()
@@ -1093,7 +1156,8 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
                or (job["kind"] in ("rematch", "auto", "fix") and key in ("find", "download", "clean", "lists"))
                or (job["kind"] == "edit" and key != "tag")
                or (job["kind"] == "regenre" and key != "genres")
-               or (job["kind"] == "move" and key != "find"))
+               or (job["kind"] in ("move", "forget") and key != "find"))
+    name = "Remove" if key == "find" and job["kind"] == "forget" else name
     name = ("Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] in ("import", "move")
             else "Scan" if key == "find" and job["kind"] == "scan" else name)
     name = "Match" if key == "tag" and job["kind"] in ("rematch", "auto", "fix") else name

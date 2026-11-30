@@ -61,6 +61,7 @@ DEFAULTS = {
     "folder_set": False,      # the music folder was chosen (the first-start screen asks until it is)
     "library_id": "",         # written into the music folder's marker file, so a different folder isn't taken for it
     "matching": {"": "fill"},  # music you put in the folder: off / fill / full per folder (see matching_for)
+    "extra_folders": [],      # other music folders: [{"path", "matching"}], music added where it is (see roots)
     "square_art": True,
     "small_art": False,
     "playlist_files": False,
@@ -129,6 +130,7 @@ def load_settings():
         s["output_dir"] = store_dir(p)
     s["downloads_dir"] = clean_subdir(s["downloads_dir"])
     s["matching"] = clean_matching(s["matching"])
+    s["extra_folders"] = clean_extra(s["extra_folders"])
     if not s["folder_set"] and LIBRARY_DB.exists():   # an install from before the first-start screen: it has its folder
         s["folder_set"] = True
     return s
@@ -170,42 +172,85 @@ def clean_matching(value) -> dict:
     return out
 
 
-def matching_for(path, s) -> str:
-    """The matching mode of the folder a file is in (a file outside the music folder: the default)."""
+def clean_extra(value) -> list[dict]:
+    """settings["extra_folders"]: [{"path": absolute, "matching": {...}}], other entries dropped."""
+    out, seen = [], set()
+    for x in value if isinstance(value, list) else []:
+        path = x.get("path") if isinstance(x, dict) else None
+        if isinstance(path, str) and Path(path).is_absolute() and os.path.normcase(path) not in seen:
+            seen.add(os.path.normcase(path))
+            out.append({"path": str(Path(path)), "matching": clean_matching(x.get("matching"))})
+    return out
+
+
+def roots(s) -> list[tuple[int, Path, dict]]:
+    """Every music folder: (0, the main one, its matching), then (1.., each extra folder, its matching)."""
+    return [(0, out_dir(s), s["matching"])] + [(n, Path(x["path"]), x["matching"]) for n, x in enumerate(s["extra_folders"], 1)]
+
+
+def _rel(path: Path, root: Path) -> str | None:
+    """path relative to root as "a/b", or None when it isn't inside (text only: no disk access, so a
+    drive that's unplugged or slow never stalls this)."""
+    p, r = os.path.normcase(os.path.normpath(str(path))), os.path.normcase(os.path.normpath(str(root)))
+    if p == r:
+        return ""
+    if p.startswith(r.rstrip(os.sep) + os.sep):
+        return Path(str(path)[len(r.rstrip(os.sep)) + 1:]).as_posix()
+    return None
+
+
+def root_of(path, s) -> tuple[int, Path, dict, str] | None:
+    """(index, root, matching, path relative to it) of the music folder a file is in (the innermost)."""
     p = Path(os.fsdecode(path) if isinstance(path, bytes) else path)
-    try:
-        rel = p.resolve().relative_to(out_dir(s).resolve()).as_posix()
-    except (ValueError, OSError):
-        return s["matching"][""]
+    if not p.is_absolute():
+        p = out_dir(s) / p
+    best = None
+    for n, root, matching in roots(s):
+        rel = _rel(p, root)
+        if rel is not None and (best is None or len(str(root)) > len(str(best[1]))):
+            best = (n, root, matching, rel)
+    return best
+
+
+def mode_in(matching: dict, rel: str) -> str:
     best = ""
-    for k in s["matching"]:
+    for k in matching:
         if k and (rel == k or rel.startswith(k + "/")) and len(k) > len(best):
             best = k
-    return s["matching"][best]
+    return matching[best]
+
+
+def matching_for(path, s) -> str:
+    """The matching mode of the folder a file is in (a file outside every music folder: the main default)."""
+    found = root_of(path, s)
+    return mode_in(found[2], found[3]) if found else s["matching"][""]
 
 
 def item_matching(item, s) -> str:
     return matching_for(item.path, s) if is_yours(item) else "full"
 
 
-def yours_in(folder: str, s) -> list[int]:
-    """Library ids of the music you put in a folder of the music folder ("" = all of it), read-only."""
+def song_paths() -> list[tuple[int, Path, bool]]:
+    """(id, path as stored, yours) of every song, read-only."""
     if not LIBRARY_DB.exists():
         return []
-    root = out_dir(s)
     with closing(sqlite3.connect(f"file:{LIBRARY_DB.as_posix()}?mode=ro", uri=True)) as db:
-        rows = db.execute("select i.id, i.path from items i join item_attributes a on a.entity_id = i.id "
-                          "where a.key = 'phx_origin' and a.value = ?", (ORIGIN_YOURS,)).fetchall()
+        yours = {r[0] for r in db.execute("select entity_id from item_attributes where key = 'phx_origin' and value = ?", (ORIGIN_YOURS,))}
+        return [(i, Path(os.fsdecode(raw) if isinstance(raw, bytes) else raw), i in yours) for i, raw in db.execute("select id, path from items")]
+
+
+def yours_in(folder: str, s, root: int = 0) -> list[int]:
+    """Library ids of the music you put in a folder ("" = all of it) of music folder number root."""
     out = []
-    for song_id, raw in rows:
-        p = Path(os.fsdecode(raw) if isinstance(raw, bytes) else raw)
-        try:
-            rel = (p if p.is_absolute() else root / p).relative_to(root).as_posix()
-        except ValueError:
-            continue
-        if not folder or rel == folder or rel.startswith(folder + "/"):
+    for song_id, p, yours in song_paths():
+        found = root_of(p, s) if yours else None
+        if found and found[0] == root and (not folder or found[3] == folder or found[3].startswith(folder + "/")):
             out.append(song_id)
     return out
+
+
+def songs_in_root(s, root: int) -> int:
+    return sum(1 for _i, p, _y in song_paths() if (f := root_of(p, s)) and f[0] == root)
 
 
 def may_write(item, s) -> bool:
@@ -231,6 +276,24 @@ def folder_state(s) -> str:
                 return "ok" if mid and mid == s["library_id"] else "unclaimed"
             return "other"
         return "unclaimed" if _songs_found(root) else "other"
+    except OSError:
+        return "missing"
+
+
+def root_state(n: int, s) -> str:
+    """folder_state for music folder number n: an extra folder is "ok", "unclaimed" (no marker:
+    appsettings.music_status writes one), "missing" or "other" (another library's marker)."""
+    if n == 0:
+        return folder_state(s)
+    path = Path(s["extra_folders"][n - 1]["path"])
+    try:
+        if not path.is_dir():
+            return "missing"
+        marker = path / MARKER_NAME
+        if not marker.is_file():
+            return "unclaimed"
+        mid = marker_id(marker)
+        return "other" if s["library_id"] and mid and mid != s["library_id"] else "ok"
     except OSError:
         return "missing"
 
