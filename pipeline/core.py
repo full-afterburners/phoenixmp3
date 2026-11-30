@@ -40,6 +40,7 @@ BACKUP_FILES = ("settings.json", "downloaded.txt", "unavailable.txt", "replaced.
                 "my-genres.txt", "my-genres.yaml", "app-prefs.json")
 ORIGIN_YOURS = "yours"                      # phx_origin of music matched where it is (Scan Music Folder)
 MATCHING_MODES = ("off", "fill", "full")
+LABEL_MAX = 60                               # characters in a music folder's own name
 DEFAULT_MATCHING = "fill"
 RUN_CONFIG = PIPELINE / "run-config.yaml"    # beets config overlay, rebuilt each run
 
@@ -61,7 +62,8 @@ DEFAULTS = {
     "folder_set": False,      # the music folder was chosen (the first-start screen asks until it is)
     "library_id": "",         # written into the music folder's marker file, so a different folder isn't taken for it
     "matching": {"": "fill"},  # music you put in the folder: off / fill / full per folder (see matching_for)
-    "extra_folders": [],      # other music folders: [{"path", "matching"}], music added where it is (see roots)
+    "extra_folders": [],      # other music folders: [{"path", "matching", "label"}], music added where it is (see roots)
+    "folder_label": "",       # the main music folder's name on the Music Folders page ("" = its path)
     "square_art": True,
     "small_art": False,
     "playlist_files": False,
@@ -131,6 +133,7 @@ def load_settings():
     s["downloads_dir"] = clean_subdir(s["downloads_dir"])
     s["matching"] = clean_matching(s["matching"])
     s["extra_folders"] = clean_extra(s["extra_folders"])
+    s["folder_label"] = clean_label(s["folder_label"])
     if not s["folder_set"] and LIBRARY_DB.exists():   # an install from before the first-start screen: it has its folder
         s["folder_set"] = True
     return s
@@ -172,6 +175,13 @@ def clean_matching(value) -> dict:
     return out
 
 
+def clean_label(value) -> str:
+    """A music folder's own name (optional): plain text, at most LABEL_MAX characters."""
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"[\x00-\x1f\x7f]", "", value).strip()[:LABEL_MAX]
+
+
 def clean_extra(value) -> list[dict]:
     """settings["extra_folders"]: [{"path": absolute, "matching": {...}}], other entries dropped."""
     out, seen = [], set()
@@ -179,7 +189,7 @@ def clean_extra(value) -> list[dict]:
         path = x.get("path") if isinstance(x, dict) else None
         if isinstance(path, str) and Path(path).is_absolute() and os.path.normcase(path) not in seen:
             seen.add(os.path.normcase(path))
-            out.append({"path": str(Path(path)), "matching": clean_matching(x.get("matching"))})
+            out.append({"path": str(Path(path)), "matching": clean_matching(x.get("matching")), "label": clean_label(x.get("label"))})
     return out
 
 

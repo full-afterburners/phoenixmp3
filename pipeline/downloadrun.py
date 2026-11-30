@@ -156,8 +156,13 @@ def parse_job(job) -> dict:
         return {"kind": "rematch", "every": job["every"], "redo_edited": job["redo_edited"], "folder": folder, "root": root,
                 "label": (f"Check the songs in {folder or 'your music folder'}" if folder is not None
                           else "Check All Songs" if job["every"] else "Check Unmatched Songs")}
-    if job.get("kind") == "scan":
-        return {"kind": "scan", "label": "Scan Music Folder"}
+    if job.get("kind") == "scan":   # root: one music folder (Music Folders page), missing: all of them
+        s = core.load_settings()
+        if "root" not in job or job["root"] is None:
+            return {"kind": "scan", "root": None, "label": "Scan Music Folders"}
+        root = _root_arg(job, s)
+        name = s["folder_label"] if root == 0 else s["extra_folders"][root - 1]["label"]
+        return {"kind": "scan", "root": root, "label": f"Scan {name or core.roots(s)[root][1]}"}
     if job.get("kind") == "edit":
         req = tageditor.check(job.get("request"))
         if req["action"] == "unlock":
@@ -782,7 +787,7 @@ class DownloadRun:
         except OSError as e:
             self._log(f"  couldn't remove the extra copy {p.name} ({e}), left in newdownloads")
 
-    def _scan(self, s: dict, run_cfg: str) -> str:
+    def _scan(self, s: dict, run_cfg: str, root: int | None = None) -> str:
         """Preferences > Scan Music Folder: songs put straight into the music folder are added where they
         are (inplace.py: never moved, renamed or converted), then matched as their folder's matching mode
         allows (identify.py --library ids:), then the album, genre and sound steps. Returns the summary."""
@@ -790,7 +795,7 @@ class DownloadRun:
         self._step("find", "active")
         self._set(now="Looking for new songs in your music folder")
         self._stream([core.PY, str(PIPELINE / "prunelib.py"), run_cfg])   # forget songs deleted from the folder
-        found = importfolder.strays()
+        found = importfolder.strays(root)
         self._step("find", total=len(found))
         started = time.time() - 1
         to_match: list[int] = []
@@ -1052,7 +1057,7 @@ class DownloadRun:
                 result = "done"
                 return
             if job["kind"] == "scan":   # music put in the folder by hand: added where it is, then matched
-                self._set(summary=self._scan(s, run_cfg))
+                self._set(summary=self._scan(s, run_cfg, job.get("root")))
                 result = "done"
                 return
             if job["kind"] == "rematch":   # no downloading: match the library again, then the steps after matching

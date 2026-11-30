@@ -232,15 +232,16 @@ def stage(plan: dict, better: bool, covers: bool, raw: Path, log) -> dict:
     return {"copied": copied, "converted": converted, "replaced": len(replaced), "failed": failed, "links": links}
 
 
-def strays() -> list[Path]:
-    """Audio files in the music folders (the main one and every extra one that's there) that the library
-    doesn't know: songs put there by hand (Scan Music Folder). Playlists/ and copy-protected .m4p files
-    are left out."""
+def strays(root: int | None = None) -> list[Path]:
+    """Audio files in the music folders (the main one and every extra one that's there; root: just that
+    one) that the library doesn't know: songs put there by hand (Scan Music Folder). Playlists/ and
+    copy-protected .m4p files are left out."""
     s = core.load_settings()
     out_dir = appdata.output_dir(s)
     if not out_dir.is_dir():
         return []
-    folders = [out_dir] + [root for n, root, _m in core.roots(s)[1:] if core.root_state(n, s) in ("ok", "unclaimed")]
+    folders = [r for n, r, _m in core.roots(s) if (root is None or n == root)
+               and (n == 0 or core.root_state(n, s) in ("ok", "unclaimed"))]
     known = set()
     if appdata.has_library():
         with appdata.open_db() as db:

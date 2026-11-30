@@ -382,6 +382,10 @@ class Api:
             return None
         return self.start_download({"kind": "move", "root": root, "dest": path})
 
+    def set_folder_label(self, root: int, label: str) -> dict:
+        """A music folder's own name on the Music Folders page ("" = show its path)."""
+        return _logged("naming a music folder", appsettings.set_label, root, label)
+
     def remove_extra_folder(self, root: int) -> dict:
         """An extra folder's Remove: a queued "forget" job takes its songs out of the library (files stay)."""
         return self.start_download({"kind": "forget", "root": root})

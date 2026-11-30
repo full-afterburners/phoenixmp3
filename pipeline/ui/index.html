@@ -452,6 +452,13 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .mf-main { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .mf-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mf-path { font: 600 14.5px ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; min-width: 0; }
+.mf-titlebox { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mf-label-text { font-size: 19px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.mf-path.sub { font-weight: 500; font-size: 12.5px; color: var(--ink-2); }
+.mf-name-btn { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); }
+.mf-name-btn .i { width: 13px; height: 13px; }
+.mf-naming input { height: 32px; min-width: 0; width: min(320px, 100%); border-radius: 8px; border: 1px solid var(--accent); background: var(--raised); color: var(--ink);
+  padding: 0 10px; font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
 .mf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .mf-dl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
 .mf-dl > .i { width: 16px; height: 16px; color: var(--accent); }
@@ -680,13 +687,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 .folder-banner .row { margin: 0; flex-wrap: nowrap; }
 @media (max-width: 760px) { .folder-banner { grid-template-columns: auto minmax(0, 1fr); margin: 0 16px 10px; } .folder-banner .row { grid-column: 1 / -1; } }
 
-/* first start: where the music lives, before anything else */
-.firstrun { position: fixed; inset: 0; z-index: 60; overflow: auto; display: grid; place-items: center; padding: 32px 16px;
-  background: radial-gradient(1200px 500px at 50% -10%, var(--accent-soft), transparent 70%), var(--bg); }
-.firstrun .fr { width: min(620px, 100%); }
-.firstrun .logo { display: block; width: 56px; height: 56px; margin-bottom: 18px; }
-.firstrun h1 { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 8px; }
-.firstrun .lede { color: var(--ink-2); font-size: 15px; margin: 0 0 26px; max-width: 52ch; }
+/* first start: the Music Folders page asks where the music lives (setupPage) */
+.mf-setup { width: min(680px, 100%); margin: 4vh auto 0; padding: 32px; border-radius: 20px; border: 1px solid var(--line);
+  background: radial-gradient(900px 360px at 50% -20%, var(--accent-soft), transparent 70%), var(--raised); }
+.mf-setup .logo { display: block; width: 56px; height: 56px; margin-bottom: 18px; }
+.mf-setup h1 { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 8px; }
+.mf-setup .lede { color: var(--ink-2); font-size: 15px; margin: 0 0 22px; max-width: 56ch; }
 .fr-picks { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
 .fr-pick { text-align: left; display: grid; gap: 6px; align-content: start; padding: 18px; border-radius: 14px; border: 1px solid var(--line);
   background: var(--raised); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
@@ -699,7 +705,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 .fr-done p { margin: 0 0 10px; }
 .fr-done .row { margin-top: 22px; }
 .fr-msg { color: var(--bad); margin-top: 14px; min-height: 1.2em; }
-@media (max-width: 560px) { .fr-picks { grid-template-columns: 1fr; } .firstrun h1 { font-size: 28px; } }
+@media (max-width: 560px) { .fr-picks { grid-template-columns: 1fr; } .mf-setup { padding: 20px; } .mf-setup h1 { font-size: 28px; } }
 .pcard b { font-size: 14px; display: block; }
 .pcard .row { margin-top: 6px; }
 
@@ -1145,7 +1151,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const raw = (location.hash || "#" + startPage).slice(1);
     const [name, ...rest] = raw.split("-");
     const arg = rest.join("-");
-    const fn = VIEWS[name] || viewRecent;
+    const fn = folderState && folderState.first_run ? viewFolder : VIEWS[name] || viewRecent;
     document.querySelectorAll(".nav a").forEach(a => {
       const target = a.getAttribute("href").slice(1);
       const match = target === name || (name === "album" && target === "albums") || (name === "artist" && target === "artists") || (name === "genre" && target === "genres") || (name === "playlist" && target === "playlists") || (name.startsWith("mb") && target === "get");
@@ -4612,13 +4618,17 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // path that isn't this library's). While it isn't ok the library still browses from library.db; jobs
   // wait in Python until the folder is back (Try Again, or the window getting focus, wakes them).
   const FOLDER_RECHECK_MS = 60000;
-  let folderState = null, folderTimer = null;
+  let folderState = null, folderTimer = null, folderBoot = true;
   function checkFolder() {
     if (!IN_APP) return Promise.resolve(null);
     return apiReady.then(() => window.pywebview.api.music_status()).then(st => {
       const was = folderState && folderState.state;
+      const boot = folderBoot;
+      folderBoot = false;
       folderState = st;
-      if (st.first_run) { firstRun(); return st; }
+      // first start, or the main folder isn't there when the app opens: start on the Music Folders page
+      if (st.first_run || (boot && st.state !== "ok")) { if (location.hash !== "#folder") go("folder"); else route(); }
+      if (st.first_run) return st;
       drawFolderBanner(st);
       clearTimeout(folderTimer);
       if (st.state !== "ok") folderTimer = setTimeout(checkFolder, FOLDER_RECHECK_MS);
@@ -4640,46 +4650,46 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         h("button", { class: "btn ghost", type: "button", onclick: () => go("folder") }, "Change…")));
     b.hidden = false;
   }
-  function firstRun() {
-    if ($("firstRun")) return;
+  // First start: the Music Folders page in setup mode (no folder chosen yet): where should the music live?
+  // Then, for the folder picked: open the library saved there, bring in the music already in it, or start.
+  function setupPage() {
     const msg = h("p", { class: "fr-msg", role: "status" });
-    const box = h("div", { class: "fr" });
-    const scr = h("div", { class: "firstrun", id: "firstRun", role: "dialog", "aria-modal": "true", "aria-label": "Where's your music?" }, box);
+    const box = h("div", { class: "mf-setup" });
+    const finish = then => { folderState = null; checkFolder().then(() => { if (location.hash === "#folder") route(); }); reloadLibrary().catch(() => {}); if (then) then(); };
     const use = choose => window.pywebview.api.first_folder(choose).then(r => { if (r) done(r); },
       e => { msg.textContent = `Couldn't use that folder (${errText(e)})`; });
     const pick = (cls, ic, title, text, onclick, id) => h("button", { class: "fr-pick " + cls, type: "button", id, onclick }, icon(ic), h("b", {}, title), h("small", {}, text));
     box.append(h("span", { class: "logo", "aria-hidden": "true" }),
       h("h1", {}, "Where's your music?"),
-      h("p", { class: "lede" }, "Pick the folder phoenixmp3 keeps your library in. It can be anywhere: this PC, another drive, an SSD you plug in. Downloads get their own folder inside it."),
+      h("p", { class: "lede" }, "Pick the folder phoenixmp3 keeps your music in. It can be anywhere: this PC, another drive, an SSD you plug in. You can add more folders later."),
       h("div", { class: "fr-picks" },
-        pick("main", "folder", "Choose a folder…", "Your existing music folder is fine: the songs in it stay exactly where they are. Or make a new folder from the picker.", () => use(true), "frChoose"),
+        pick("main", "folder", "Choose a folder…", "A folder that already has your music is fine: the songs stay exactly where they are. You can also make a new folder in the picker.", () => use(true), "frChoose"),
         pick("", "plus", "Make one for me", "A music_library folder next to phoenixmp3.", () => use(false), "frDefault")),
       msg);
     function done(r) {
-      box.className = "fr fr-done";
-      const finish = then => { scr.remove(); folderState = null; checkFolder(); reloadLibrary().catch(() => {}); if (then) then(); };
+      const b = r.backup;
       const restore = e => {
         const btn = e.currentTarget; btn.disabled = true;
         window.pywebview.api.restore_library().then(n => finish(() => toast(`Library restored: ${plural(n.songs, "song")}`)),
           err => { btn.disabled = false; toast(`Couldn't restore it (${errText(err)})`); });
       };
-      const b = r.backup;
+      box.classList.add("fr-done");
       box.replaceChildren(...[h("span", { class: "logo", "aria-hidden": "true" }),
         h("h1", {}, b ? "Welcome back" : "All set"),
-        b ? h("p", { class: "lede" }, `This folder has your library from before: ${plural(b.songs, "song")}, backed up ${ago(b.when)}. Restore it and your edits, genres, matches and download history come back.`) : null,
-        h("p", {}, "Your library lives in ", h("code", {}, r.folder), "."),
-        h("p", {}, "Downloads go in ", h("code", {}, r.downloads), ". You can change both on the Music Folder page."),
-        r.has_music && !b ? h("p", { class: "lede" }, "That folder already has music in it. Bring it in now and it's added where it is, folders and all; MusicBrainz only fills in tags it's missing.") : null,
+        b ? h("p", { class: "lede" }, `This folder has your library from before: ${plural(b.songs, "song")}, saved ${ago(b.when)}. Open it and your edits, genres and download history come back.`) : null,
+        h("p", {}, "Your music lives in ", h("code", {}, r.folder), "."),
+        h("p", {}, "Downloads go in ", h("code", {}, r.downloads), "."),
+        r.has_music && !b ? h("p", { class: "lede" }, "That folder already has music in it. Bring it in now: it stays where it is, and MusicBrainz only fills in tags that are missing.") : null,
         h("div", { class: "row" },
-          b ? h("button", { class: "btn primary", type: "button", id: "frRestore", onclick: restore }, "Restore My Library") : null,
-          r.has_music && !b ? h("button", { class: "btn primary", type: "button", id: "frScan", onclick: () => finish(() => startDownload({ kind: "scan" })) }, "Bring In My Music") : null,
+          b ? h("button", { class: "btn primary", type: "button", id: "frRestore", onclick: restore }, "Open My Library") : null,
+          r.has_music && !b ? h("button", { class: "btn primary", type: "button", id: "frScan", onclick: () => finish(() => startDownload({ kind: "scan", root: 0 })) }, "Bring In My Music") : null,
           h("button", { class: r.has_music || b ? "btn" : "btn primary", type: "button", id: "frStart", onclick: () => finish() },
-            b ? "Start a New Library" : r.has_music ? "Later" : "Start"))]
+            b ? "Start a New Library" : r.has_music ? "Later" : "Done"))]
         .filter(Boolean));   // replaceChildren would show a null as the word "null"
       box.querySelector(".btn.primary")?.focus();
     }
-    document.body.append(scr);
-    $("frChoose").focus();
+    setTimeout(() => $("frChoose")?.focus(), 0);
+    return h("div", { class: "mfolder" }, box);
   }
   const ago = t => { const m = Math.round((Date.now() / 1000 - t) / 60);
     return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
@@ -4738,7 +4748,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   const MATCHING = {
     off: ["Off", "Leaves your files alone. Songs show with the tags they already have."],
     fill: ["Fill gaps", "Keeps your tags and only fills in what's missing: an album, a year, a cover, a real title for \"Track 01\"."],
-    full: ["Full", "MusicBrainz sets every tag and can overwrite yours, the same as for downloads."],
+    full: ["Full", "MusicBrainz sets every tag and can overwrite yours."],
   };
   function setMatching(folder, mode, effective, root = 0) {
     return window.pywebview.api.set_matching(folder, mode, root).then(n => {
@@ -4803,6 +4813,29 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
   const stateChip = x => h("span", { class: "chip " + (x.state === "ok" ? "ok" : "warn") },
     x.state === "ok" ? "Connected" : x.state === "missing" ? "Not there: drive unplugged?" : "Not this library's folder");
+  // a folder's title: its own name if it has one (the path under it), else the path; Name… edits it in place
+  function folderTitle(x, root, path, main) {
+    const tag = h("span", { class: "chip " + (main ? "acc" : "mute") }, main ? "Main folder" : "Added folder");
+    const box = h("div", { class: "mf-titlebox" });
+    const show = label => box.replaceChildren(...[   // filtered: replaceChildren shows a null as "null"
+      h("div", { class: "mf-title" }, label ? h("b", { class: "mf-label-text" }, label) : h("code", { class: "mf-path", id: main ? "mfPath" : null }, path), tag,
+        h("button", { class: "btn ghost small mf-name-btn", type: "button", title: label ? "Rename this folder" : "Give this folder a name (optional)", onclick: edit },
+          icon("pencil"), label ? "Rename" : "Name…")),
+      label ? h("code", { class: "mf-path sub", id: main ? "mfPath" : null }, path) : null].filter(Boolean));
+    function edit() {
+      const input = h("input", { type: "text", maxlength: 60, value: x.label || "", placeholder: "A name, like CDs or Dad's music", "aria-label": "Folder name",
+        onkeydown: e => { if (e.key === "Enter") save(); if (e.key === "Escape") show(x.label); } });
+      const save = () => window.pywebview.api.set_folder_label(root, input.value).then(r => { x.label = r.label; show(r.label); toast(r.label ? "Name saved" : "Name removed"); },
+        e => toast(`Couldn't save the name (${errText(e)})`));
+      box.replaceChildren(h("div", { class: "mf-title mf-naming" }, input,
+        h("button", { class: "btn primary small", type: "button", onclick: save }, "Save"),
+        h("button", { class: "btn ghost small", type: "button", onclick: () => show(x.label) }, "Cancel")),
+        h("code", { class: "mf-path sub" }, path));
+      input.focus(); input.select();
+    }
+    show(x.label);
+    return box;
+  }
   // one card per music folder: the main one (downloads, backup, move or switch) and each other one
   function folderCard(x, main, redraw) {
     const there = x.state === "ok";
@@ -4819,12 +4852,15 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
     };
     const path = main ? x.folder : x.path;
+    const root = main ? 0 : x.index;
+    const scan = btn([icon("refresh"), "Scan for New Songs"], () => startDownload({ kind: "scan", root }),
+      { class: "btn primary", id: main ? "prefScan" : null, disabled: !there, title: "Add music put in this folder since the last scan" });
     const actions = main
-      ? [there ? btn([icon("folder"), "Open"], openMusicFolder) : btn("Locate…", () => locateFolder(0, redraw), { class: "btn primary", id: "mfLocate", title: "Found it on another drive, or renamed it? Point at it: nothing is copied" }),
+      ? [scan, there ? btn([icon("folder"), "Open"], openMusicFolder) : btn("Locate…", () => locateFolder(0, redraw), { class: "btn primary", id: "mfLocate", title: "Found it on another drive, or renamed it? Point at it: nothing is copied" }),
          btn("Move…", () => moveFolder(path, redraw), { id: "mfMove", disabled: !there || !x.songs, title: "Copy your music to another place and keep using the same library" }),
          btn("Use Another Folder…", () => useOtherFolder(path, redraw), { id: "mfOther", title: "Start a new library somewhere else, or open one saved there" }),
          btn("Back Up Now", () => window.pywebview.api.back_up_now().then(n => { toast("Backed up"); redraw(); }, e => toast(`Couldn't back up (${errText(e)})`)), { id: "backUpNow", disabled: !there })]
-      : [there ? btn("Move…", () => window.pywebview.api.move_extra_folder(x.index)
+      : [...(there ? [scan] : []), there ? btn("Move…", () => window.pywebview.api.move_extra_folder(x.index)
           .then(st => { if (st) { dl = st; dlLogOpen = false; watchDownload(); go("activity"); } }, e => toast(`Couldn't move it (${errText(e)})`)))
           : btn("Locate…", () => locateFolder(x.index, redraw), { class: "btn primary", title: "Found it on another drive, or renamed it? Point at it: nothing is copied" }),
          btn("Remove…", remove, { class: "btn ghost" })];
@@ -4832,8 +4868,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       h("div", { class: "mf-folder-head" },
         h("div", { class: "mf-icon" + (main ? "" : " small") }, icon("folder")),
         h("div", { class: "mf-main" },
-          h("div", { class: "mf-title" }, h("code", { class: "mf-path", id: main ? "mfPath" : null }, path),
-            h("span", { class: "chip " + (main ? "acc" : "mute") }, main ? "Main folder" : "Added folder")),
+          folderTitle(x, root, path, main),
           h("div", { class: "mf-chips" }, stateChip(x), h("span", { class: "chip mute" }, plural(x.songs, "song")),
             main ? h("span", { class: "chip mute", id: "mfBackup" }, x.backup ? `Backed up ${ago(x.backup.when)}` : "Not backed up yet") : null),
           main ? h("div", { class: "mf-dl" }, icon("get"), h("span", {}, "Downloads go to ", h("code", { id: "downloadsFolder", title: x.downloads }, dlRel || "this folder itself")),
@@ -4847,6 +4882,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     return later(apiReady.then(() => window.pywebview.api.folder_info()), drawFolderPage, "Looking at your music folders…");
   }
   function drawFolderPage(f) {
+    if (f.first_run) return setupPage();
     const redraw = () => window.pywebview.api.folder_info().then(n => { if (location.hash === "#folder") view.replaceChildren(drawFolderPage(n)); }, () => {});
     const addExtra = () => window.pywebview.api.add_extra_folder().then(n => {
       if (!n) return;
@@ -4854,14 +4890,13 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       toast(n.has_music ? "Folder added" : "Folder added: put music in it, then Scan for New Songs", n.has_music ? { label: "Scan It Now", run: () => startDownload({ kind: "scan" }) } : null);
     }, e => toast(`Couldn't add it (${errText(e)})`));
     return h("div", { class: "mfolder" },
-      head("Music Folders", "phoenixmp3 plays and tags the music in these folders where it is: nothing gets moved or renamed.",
-        h("button", { class: "btn primary", type: "button", id: "prefScan", disabled: f.state !== "ok", onclick: () => startDownload({ kind: "scan" }) }, icon("refresh"), "Scan for New Songs")),
+      head("Music Folders", "phoenixmp3 plays and tags the music in these folders where it is: nothing gets moved or renamed."),
       h("div", { class: "mf-list", id: "mfExtras" },
         folderCard(f, true, redraw),
         ...(f.extras || []).map(x => folderCard(x, false, redraw))),
       h("button", { class: "mf-add", type: "button", id: "addExtra", onclick: addExtra }, icon("plus"),
         h("span", {}, h("b", {}, "Add a Music Folder…"), h("small", {}, "Keep some music apart, on another drive if you like. Downloads never go there."))),
-      h("p", { class: "note mf-foot" }, "Matching decides how much MusicBrainz may change music you put in a folder yourself. Downloads are always matched in full. A backup of your library is saved in the main folder after every change, so a new PC or a reinstall can pick up where you left off."));
+      h("p", { class: "note mf-foot" }, "Matching decides how much MusicBrainz may change the music in a folder. A backup of your library is saved in the main folder after every change, so a new PC or a reinstall can pick up where you left off."));
   }
   function folderMoved(f) {   // a "move" job finished: offer to put the old folder in the Recycle Bin
     folderState = null; checkFolder();

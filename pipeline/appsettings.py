@@ -191,9 +191,9 @@ def folder_info() -> dict:
     s = core.load_settings()
     st = music_status()
     root = core.out_dir(s)
-    extras = [{**x, "index": n, "songs": core.songs_in_root(s, n), "matching": s["extra_folders"][n - 1]["matching"][""]}
-              for n, x in enumerate(st["extras"], 1)]
-    return {**st, "downloads": str(core.downloads_path(s)), "songs": core.songs_in_root(s, 0), "extras": extras,
+    extras = [{**x, "index": n, "songs": core.songs_in_root(s, n), "matching": s["extra_folders"][n - 1]["matching"][""],
+               "label": s["extra_folders"][n - 1]["label"]} for n, x in enumerate(st["extras"], 1)]
+    return {**st, "downloads": str(core.downloads_path(s)), "songs": core.songs_in_root(s, 0), "extras": extras, "label": s["folder_label"],
             "matching": s["matching"][""], "backup": core.backup_info(root) if st["state"] == "ok" else None}
 
 
@@ -257,6 +257,22 @@ def set_matching(folder: str, mode: str, root: int = 0) -> dict:
 def _overlaps(a: Path, b: Path) -> bool:
     a, b = a.resolve(), b.resolve()
     return a == b or a in b.parents or b in a.parents
+
+
+@_locked
+def set_label(root: int, label: str) -> dict:
+    """A music folder's own name on the Music Folders page ("" = show its path). Optional."""
+    s = core.load_settings()
+    _root(s, root)
+    if not isinstance(label, str) or len(label) > core.LABEL_MAX * 2:
+        raise ValueError(f"a name of up to {core.LABEL_MAX} characters")
+    label = core.clean_label(label)
+    if root == 0:
+        s["folder_label"] = label
+    else:
+        s["extra_folders"] = [{**x, "label": label} if n == root else x for n, x in enumerate(s["extra_folders"], 1)]
+    core.save_settings(s)
+    return {"root": root, "label": label}   # not folder_info(): it takes this lock again (music_status)
 
 
 @_locked
