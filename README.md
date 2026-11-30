@@ -14,25 +14,39 @@ Before you unzip it, right-click the zip, go to Properties and tick "Unblock" at
 bottom. Otherwise Windows complains about every file. Then right-click it again,
 choose Extract All, and put the folder wherever you want to keep it.
 
-Open the folder and double-click phoenixmp3. That folder only shows phoenixmp3 and
-music_library, where your songs go. The app itself lives in a hidden pipeline folder.
+Open the folder and double-click phoenixmp3. The first time, it asks where your music should
+live: pick any folder (one that already has your music is fine, on any drive) or let it make a
+music_library folder next to the app. The app itself lives in a hidden pipeline folder.
 
 ## Using it
 
 Go to Get Music and search for an album, song or artist, or paste a YouTube link.
 Pick the album (and the edition, if there's more than one), tick the songs you want and
 hit Download. Click an artist's name to see their profile with all their albums. You can
-watch it work in Activity. Your songs go into the music_library folder: Music Folder at
-the bottom of the sidebar opens it, and Show in Folder on an album opens it at that album.
+watch it work in Activity. Downloads go into your music folder (or the downloads folder inside
+it). Show in Folder on an album opens it at that album.
+
+Music Folders, at the bottom of the sidebar, shows each music folder as a card:
+- **Scan for New Songs** brings in music you put in that folder yourself (a CD collection, an old
+  library). It shows what it found first, and the songs stay exactly where they are: nothing is
+  moved, renamed or converted. Songs more than 6 folders down are left out unless you tick them.
+- **Matching** decides how much MusicBrainz may change that music: Off (leaves your files alone),
+  Fill gaps (keeps your tags, fills in what's missing) or Full (sets every tag). Set folder by
+  folder gives any folder inside its own setting. A folder of a whole CD is matched as one album.
+- **Move…** copies your music somewhere else and keeps using the same library; **Use Another
+  Folder…** starts a new library somewhere else or opens one saved there.
+- **Add a Music Folder…** adds another folder, on another drive if you like. If its drive is
+  unplugged, its songs just wait; **Locate…** finds it again if it comes back under another letter.
+- A copy of your library is saved inside the main music folder after every change, so after a
+  reinstall or on another PC, picking that folder offers to restore it. You can name any folder.
 
 If there are playlists you keep adding songs to, add them in My Playlists. After that,
 Update checks those playlists for new songs that have been added and downloads them.
 
 Preferences has the format (AAC or MP3), where songs go and the rest of the settings.
 Songs MusicBrainz couldn't match keep YouTube's tags; Preferences > Songs without a match
-looks them up again (or checks every song again with the current rules). Songs you put
-straight into your music folder are added with Preferences > Scan Music Folder. Music you
-import or scan keeps the tags and cover it already has; MusicBrainz only fills in what's
+looks them up again (or checks every song again with the current rules). Music you import
+with Import a Folder keeps the tags and cover it already has; MusicBrainz only fills in what's
 missing (Preferences > Keep imported tags turns this off).
 
 To fix a song's tags yourself, click the pencil on its row (or Edit on an album page, or tick

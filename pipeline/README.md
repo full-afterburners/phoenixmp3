@@ -2,15 +2,29 @@
 
 This is the technical side. The README in the top folder covers normal use.
 
+## Music you put in a folder
+
+Scan Music Folder (a card's Scan for New Songs on the Music Folders page) works in place:
+`importfolder.strays()` finds audio files the library doesn't know (after `scan_preview` showed
+them; songs more than 6 folders down only when ticked), `inplace.py` adds them where they are
+(`phx_origin` "yours": never moved, renamed or converted), `cdmatch.py` matches each folder of 3+
+songs as one album by track count and lengths, then `identify.py --library ids:` matches them as
+their folder's setting allows: off (nothing written), fill (the file's real tags locked) or full.
+Names guessed from file or folder names stay in the library until MusicBrainz confirms the song.
+Other music folders work the same way; their songs are stored with full paths, so moving one, or
+finding it under another drive letter, rewrites the start of those paths in one go
+(`librarymove.rewrite_prefix`). `library.db` stays in the app; a copy (with settings, download
+history and playlists) is kept in `<music folder>\.phoenixmp3-backup\` after every job, and a
+hidden `.phoenixmp3` marker tells the library's folder apart from another one at the same path.
+
 ## How a download works
 
-Every way in (a pasted link, a search, Import a Folder, Scan Music Folder) puts files in
-`newdownloads\` and then runs the same steps:
+Every way in (a pasted link, a search, Import a Folder) puts files in `newdownloads\` and then
+runs the same steps (Scan Music Folder is different: see "Music you put in a folder" below):
 
 1. The files arrive. yt-dlp downloads the audio with the YouTube thumbnail and basic tags
    embedded (for AAC it keeps YouTube's own ~128 kbps stream; MP3 is converted at LAME V2).
-   Import a Folder copies your files (converting formats the app doesn't keep); Scan Music
-   Folder moves in songs you put straight into the music folder.
+   Import a Folder copies your files (converting formats the app doesn't keep).
 2. `squareart.py` crops the thumbnail to a square (500 px, or 300 with the smaller art setting).
 3. `cleantitles.py` tidies the tags, e.g. "Caamp - Moonsmoke (Official Audio)" becomes
    "Moonsmoke". It only removes repeated artist names and things like "(Official Video)",
@@ -36,7 +50,7 @@ Every way in (a pasted link, a search, Import a Folder, Scan Music Folder) puts 
    - credits: the first credited artist, everyone else as "(feat. X)" in the title.
    A MusicBrainz or AcoustID that doesn't answer is asked again (10, 30, 90 s); a song still
    without an answer is "pending" and is tried again after the next download.
-   **Music you already had** (Import a Folder, Scan Music Folder) keeps its own tags while the
+   **Music you already had** (Import a Folder) keeps its own tags while the
    "Keep imported tags" setting is on (the default): `identify.py --keep-tags` puts back every
    field the file already had (title, artist, album, album artist, track, disc, year, genre),
    leaving out placeholders like "Unknown Artist" or "Track 01", so MusicBrainz only fills the
@@ -46,9 +60,8 @@ Every way in (a pasted link, a search, Import a Folder, Scan Music Folder) puts 
    fields go into the song's `phx_locked`, so albums.py, fillgenres and later Preferences checks
    leave them alone.
 6. beets imports the files as they are now (`import -A`): it checks for duplicates and moves
-   them into the music folder. The extra copy of a song you already have is deleted, except
-   after Scan Music Folder: that file was moved out of your music folder, so it goes to the
-   Recycle Bin.
+   them into the music folder (or its downloads folder). The extra copy of a song you already
+   have is deleted.
 7. `albums.py` makes the album-wide decisions for the albums that got a song: the edition
    (the release holding the most of your songs of the album, so 13 standard songs plus 2 bonus
    tracks file all 15 under "Midnights (3am Edition)"), MusicBrainz's label for two albums of
