@@ -3,7 +3,8 @@
 # Only the database is changed, no files are touched.
 #
 # If the output folder is missing (unplugged drive, network share down) or most
-# of the library seems gone at once (the folder was moved), it does nothing:
+# of the library seems gone at once (the folder was moved), or the folder there isn't
+# this library's (core.folder_state: another drive got the same letter), it does nothing:
 # forgetting everything would lose the run-once flags and redo all the tagging.
 #
 #   python prunelib.py [run-config.yaml]
@@ -12,6 +13,8 @@ import sys
 
 from beets import config
 from beets.library import Library
+
+import core
 
 # More missing than this, and more than half the library, looks like the
 # files are unreachable rather than deleted by hand.
@@ -26,6 +29,9 @@ def main():
     lib = Library(config["library"].as_filename(), folder)
     if not os.path.isdir(folder):
         print(f"prune skipped (output folder not found: {folder}) - library left as is", flush=True)
+        return
+    if core.folder_state(core.load_settings()) == "other":   # a different folder at the same path
+        print(f"prune skipped ({folder} isn't this library's music folder) - library left as is", flush=True)
         return
     items = list(lib.items())
     gone = [i for i in items if not os.path.exists(os.fsdecode(i.path))]

@@ -18,6 +18,8 @@
 #    library song of the same album, else the Cover Art Archive. A file without any cover gets its album's.
 #  - Fields named in a song's phx_locked (set by hand, or kept from an imported file: identify.py
 #    --keep-tags, stored here first) are never changed here.
+#  - Music you put in the music folder yourself (core.is_yours) is never moved; when its folder's
+#    matching is off, changes go into the library only and its file isn't touched (core.may_write).
 # Each album needs one track-list lookup per edition looked at (EDITIONS_TRIED at most).
 import os
 import re
@@ -28,9 +30,11 @@ from pathlib import Path
 
 from beets import config
 
+import core
 import identify as idf
 
-EDITIONS_TRIED = 8            # releases of an album whose track lists are compared
+SETTINGS = core.load_settings()   # music you put in the folder: never moved, not written when matching is off
+EDITIONS_TRIED = 8           # releases of an album whose track lists are compared
 EDITION_NOTE = re.compile(r"\b(deluxe|expanded|anniversary|bonus|special|complete|tour|collector'?s|extended|"
                           r"edition|remaster(ed)?|reissue)\b", re.I)
 COVER_AGENT = "phoenixmp3 (https://github.com/full-afterburners/phoenixmp3)"   # generic, no personal details
@@ -228,12 +232,16 @@ def save(item, changes: dict, moves: dict, pretend: bool) -> bool:
         return bool(changes)
     for k, v in changes.items():
         item[k] = v
+    if not core.may_write(item, SETTINGS):   # matching is off for this folder: the library only
+        item.store()
+        return True
     if not item.try_write():
         print(f"  albums: couldn't write tags, will try again next time - {item.artist} - {item.title}", flush=True)
         return False
     old = os.fsdecode(item.path)
     try:
-        item.move()
+        if not core.is_yours(item):   # music you put in the folder stays where you put it
+            item.move()
     except Exception as e:   # noqa: BLE001 - the tags are right; the old file name stays
         print(f"  albums: couldn't move file ({e}) - {item.artist} - {item.title}", flush=True)
     item.store()
@@ -335,7 +343,7 @@ def main() -> int:
     store_status(new, run, pretend)
     for it in new if not pretend else []:
         moved = decided(run, it).get("moved")
-        if locked(it, "art") or (it.id not in changed and file_art(it) and not moved):
+        if not core.may_write(it, SETTINGS) or locked(it, "art") or (it.id not in changed and file_art(it) and not moved):
             continue
         try:
             said = give_cover(it, list(lib.items(f"mb_releasegroupid:{it.mb_releasegroupid}")) if it.mb_releasegroupid else [])

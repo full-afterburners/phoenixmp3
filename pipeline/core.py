@@ -7,9 +7,12 @@ import collections
 import json
 import os
 import re
+import shutil
+import sqlite3
 import subprocess
 import sys
 import urllib.parse
+from contextlib import closing
 from pathlib import Path
 
 import installdir
@@ -29,6 +32,15 @@ UNAVAILABLE = PIPELINE / "unavailable.txt"   # IDs YouTube won't serve
 REPLACED = PIPELINE / "replaced.txt"         # other uploads found for those
 PLAYLISTS = installdir.PLAYLISTS             # where it's made; installdir.playlists_file() is where it is
 SETTINGS_FILE = PIPELINE / "settings.json"
+LIBRARY_DB = PIPELINE / "library.db"         # beets' library (config.yaml's "library")
+MARKER_NAME = ".phoenixmp3"                  # hidden file in the music folder: which library it is
+SAMPLE_SONGS = 25                            # songs looked for when a folder has no marker yet
+BACKUP_NAME = ".phoenixmp3-backup"           # hidden folder in the music folder: a copy of the library
+BACKUP_FILES = ("settings.json", "downloaded.txt", "unavailable.txt", "replaced.txt", "playlists.txt",
+                "my-genres.txt", "my-genres.yaml", "app-prefs.json")
+ORIGIN_YOURS = "yours"                      # phx_origin of music matched where it is (Scan Music Folder)
+MATCHING_MODES = ("off", "fill", "full")
+DEFAULT_MATCHING = "fill"
 RUN_CONFIG = PIPELINE / "run-config.yaml"    # beets config overlay, rebuilt each run
 
 PLAYLISTS_TEMPLATE = """\
@@ -45,6 +57,10 @@ DEFAULTS = {
     "format": "aac",          # aac or mp3
     "layout": "flat",         # flat or folders
     "output_dir": "",         # "" means FINAL
+    "downloads_dir": "",      # where downloads go, inside the music folder ("" = the music folder itself)
+    "folder_set": False,      # the music folder was chosen (the first-start screen asks until it is)
+    "library_id": "",         # written into the music folder's marker file, so a different folder isn't taken for it
+    "matching": {"": "fill"},  # music you put in the folder: off / fill / full per folder (see matching_for)
     "square_art": True,
     "small_art": False,
     "playlist_files": False,
@@ -111,7 +127,207 @@ def load_settings():
         s["output_dir"] = ""
     elif p and p.is_absolute():
         s["output_dir"] = store_dir(p)
+    s["downloads_dir"] = clean_subdir(s["downloads_dir"])
+    s["matching"] = clean_matching(s["matching"])
+    if not s["folder_set"] and LIBRARY_DB.exists():   # an install from before the first-start screen: it has its folder
+        s["folder_set"] = True
     return s
+
+
+def clean_subdir(value) -> str:
+    """A folder inside the music folder as settings keep it ("Downloads", "Music/New"); "" for the music
+    folder itself or anything that would point outside it."""
+    if not isinstance(value, str):
+        return ""
+    p = Path(value.strip())
+    if not value.strip() or p.is_absolute() or p.drive or any(part in ("..", ".") for part in p.parts):
+        return ""
+    return p.as_posix()
+
+
+def downloads_path(s) -> Path:
+    return out_dir(s) / s["downloads_dir"] if s["downloads_dir"] else out_dir(s)
+
+
+# Music the user put in the music folder (Scan Music Folder) stays where it is: its library entry has
+# phx_origin "yours", and nothing moves, renames or converts it. How much MusicBrainz may change its tags
+# is set per folder (settings "matching": {"": default, "CDs": ..., longest prefix wins):
+#   off   matching never writes to the file (genres and the rest are kept in the library only)
+#   fill  the file's own tags stay, only missing ones are filled in (identify --keep-tags style locks)
+#   full  MusicBrainz decides everything and can overwrite its tags
+# Downloads and Import a Folder copies are the app's own: always full, laid out in the downloads folder.
+
+def is_yours(item) -> bool:
+    return item.get("phx_origin") == ORIGIN_YOURS
+
+
+def clean_matching(value) -> dict:
+    out = {"": DEFAULT_MATCHING}
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if v in MATCHING_MODES and isinstance(k, str) and (k == "" or clean_subdir(k)):
+                out[clean_subdir(k) if k else ""] = v
+    return out
+
+
+def matching_for(path, s) -> str:
+    """The matching mode of the folder a file is in (a file outside the music folder: the default)."""
+    p = Path(os.fsdecode(path) if isinstance(path, bytes) else path)
+    try:
+        rel = p.resolve().relative_to(out_dir(s).resolve()).as_posix()
+    except (ValueError, OSError):
+        return s["matching"][""]
+    best = ""
+    for k in s["matching"]:
+        if k and (rel == k or rel.startswith(k + "/")) and len(k) > len(best):
+            best = k
+    return s["matching"][best]
+
+
+def item_matching(item, s) -> str:
+    return matching_for(item.path, s) if is_yours(item) else "full"
+
+
+def yours_in(folder: str, s) -> list[int]:
+    """Library ids of the music you put in a folder of the music folder ("" = all of it), read-only."""
+    if not LIBRARY_DB.exists():
+        return []
+    root = out_dir(s)
+    with closing(sqlite3.connect(f"file:{LIBRARY_DB.as_posix()}?mode=ro", uri=True)) as db:
+        rows = db.execute("select i.id, i.path from items i join item_attributes a on a.entity_id = i.id "
+                          "where a.key = 'phx_origin' and a.value = ?", (ORIGIN_YOURS,)).fetchall()
+    out = []
+    for song_id, raw in rows:
+        p = Path(os.fsdecode(raw) if isinstance(raw, bytes) else raw)
+        try:
+            rel = (p if p.is_absolute() else root / p).relative_to(root).as_posix()
+        except ValueError:
+            continue
+        if not folder or rel == folder or rel.startswith(folder + "/"):
+            out.append(song_id)
+    return out
+
+
+def may_write(item, s) -> bool:
+    """Whether the automatic steps (identify, albums, fillgenres) may write this song's file."""
+    return item_matching(item, s) != "off"
+
+
+# The music folder can be anywhere (another drive, an SSD that gets unplugged). A small hidden marker
+# file in it holds the library's id, so an empty or different folder that turns up at the same path
+# (another drive given the same letter) isn't mistaken for the library and nothing gets pruned.
+
+def folder_state(s) -> str:
+    """"ok", "unclaimed" (the library's folder, no marker yet: appsettings.music_status() writes one),
+    "missing" (not there) or "other" (a folder that isn't this library's). Reads only."""
+    root = out_dir(s)
+    try:
+        if not root.is_dir():
+            return "missing"
+        marker = root / MARKER_NAME
+        if marker.is_file():
+            mid = marker_id(marker)
+            if not s["library_id"] or mid == s["library_id"] or library_size() == 0:
+                return "ok" if mid and mid == s["library_id"] else "unclaimed"
+            return "other"
+        return "unclaimed" if _songs_found(root) else "other"
+    except OSError:
+        return "missing"
+
+
+def marker_id(marker: Path) -> str:
+    try:
+        data = json.loads(marker.read_text(encoding="utf-8"))
+        return data.get("library", "") if isinstance(data, dict) else ""
+    except (OSError, ValueError):
+        return ""
+
+
+def write_marker(root: Path, library_id: str) -> None:
+    """Raises OSError if the folder can't be written to."""
+    marker = root / MARKER_NAME
+    if marker.exists():   # hidden files refuse to be overwritten on Windows: unhide first
+        _set_hidden(marker, False)
+    marker.write_text(json.dumps({"library": library_id, "app": "phoenixmp3"}) + "\n", encoding="utf-8")
+    _set_hidden(marker, True)
+
+
+def _set_hidden(path: Path, hidden: bool) -> None:
+    if os.name != "nt":
+        return
+    import ctypes
+    k32 = ctypes.windll.kernel32
+    attrs = k32.GetFileAttributesW(str(path))
+    if attrs != 0xFFFFFFFF:
+        k32.SetFileAttributesW(str(path), (attrs | 0x2) if hidden else (attrs & ~0x2))
+
+
+# A copy of the library kept in the music folder itself (BACKUP_DIR), refreshed after every job: the
+# working library.db stays in the app, but a reinstall or another PC pointed at the folder can restore
+# it (appsettings.restore_library), with the download history, My Playlists and settings that go with it.
+
+def backup_dir(root: Path) -> Path:
+    return root / BACKUP_NAME
+
+
+def backup_library(s) -> Path | None:
+    """Copy library.db (sqlite's backup API: consistent even while it's open) and the small personal
+    files into the music folder. Returns the folder, or None when there's nothing to back up. Raises OSError."""
+    if not LIBRARY_DB.exists():
+        return None
+    dest = backup_dir(out_dir(s))
+    dest.mkdir(exist_ok=True)
+    _set_hidden(dest, True)
+    tmp = dest / "library.db.tmp"
+    tmp.unlink(missing_ok=True)
+    with closing(sqlite3.connect(f"file:{LIBRARY_DB.as_posix()}?mode=ro", uri=True)) as src, closing(sqlite3.connect(tmp)) as out:
+        src.backup(out)
+    os.replace(tmp, dest / "library.db")
+    for f in BACKUP_FILES:
+        p = PIPELINE / f
+        if p.is_file():
+            shutil.copy2(p, dest / f)
+    return dest
+
+
+def backup_info(root: Path) -> dict | None:
+    """{"songs", "when"} of the library backed up in a music folder, or None."""
+    db = backup_dir(root) / "library.db"
+    try:
+        when = db.stat().st_mtime
+        with closing(sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)) as c:
+            songs = c.execute("select count(*) from items").fetchone()[0]
+    except (OSError, sqlite3.Error):
+        return None
+    return {"songs": songs, "when": when}
+
+
+def library_size() -> int:
+    if not LIBRARY_DB.exists():
+        return 0
+    with closing(sqlite3.connect(f"file:{LIBRARY_DB.as_posix()}?mode=ro", uri=True)) as db:
+        try:
+            return db.execute("select count(*) from items").fetchone()[0]
+        except sqlite3.Error:   # a library.db beets hasn't set up yet
+            return 0
+
+
+def _songs_found(root: Path) -> bool:
+    """True when the library is empty or some of its songs are in root (a sample, so it's quick)."""
+    if not LIBRARY_DB.exists():
+        return True
+    with closing(sqlite3.connect(f"file:{LIBRARY_DB.as_posix()}?mode=ro", uri=True)) as db:
+        try:
+            rows = db.execute("select path from items order by random() limit ?", (SAMPLE_SONGS,)).fetchall()
+        except sqlite3.Error:
+            return True
+    if not rows:
+        return True
+    for (raw,) in rows:
+        p = Path(os.fsdecode(raw) if isinstance(raw, bytes) else raw)
+        if (p if p.is_absolute() else root / p).exists():
+            return True
+    return False
 
 
 def save_settings(s):
@@ -128,7 +344,7 @@ def write_run_config(s):
         "# Generated from settings.json on every run.",
         f"directory: {json.dumps(out_dir(s).as_posix())}",
         "paths:",
-        f"  singleton: {json.dumps(LAYOUTS[s['layout']])}",
+        f"  singleton: {json.dumps((s['downloads_dir'] + '/' if s['downloads_dir'] else '') + LAYOUTS[s['layout']])}",
         f"plugins: {plugins}",
         f"pluginpath: [{json.dumps((PIPELINE / 'beetsplugins').as_posix())}]",
     ]

@@ -58,12 +58,14 @@ try:
 
     import appdata  # noqa: E402
     import appsettings  # noqa: E402
+    import core  # noqa: E402
     import downloadrun  # noqa: E402
     import genrerules  # noqa: E402
     import installdir  # noqa: E402
     import musicinfo  # noqa: E402
     import importfolder  # noqa: E402
     import librarydelete  # noqa: E402
+    import librarymove  # noqa: E402
     import localplaylists  # noqa: E402
     import myplaylists  # noqa: E402
     import playlistmap  # noqa: E402
@@ -85,6 +87,7 @@ class Api:
         self._refile = genrerules.Refile()   # underscore: not exposed to the page
         self._downloads = downloadrun.DownloadRun()
         self._busy = threading.Lock()   # a download and a re-file both change the library: one at a time
+        self._picked: Path | None = None   # the folder picked in Change…, until use_picked_folder
 
     def preview_genres(self, rules: dict) -> dict:
         """Exactly how many songs these (unsaved) genre settings would move."""
@@ -264,14 +267,121 @@ class Api:
             return None
         return _logged("scanning a folder to import", importfolder.scan, picked[0])
 
-    def choose_folder(self) -> dict | None:
-        """Ask for the music folder with Windows' folder picker; None if cancelled."""
-        self._not_downloading()
-        start = appsettings.get()["folder"]
-        picked = webview.windows[0].create_file_dialog(webview.FileDialog.FOLDER, directory=start)
-        if not picked:
+    # ---------- the music folder (where it is, whether it's there) ----------
+
+    def _pick(self, start: Path) -> str | None:
+        picked = webview.windows[0].create_file_dialog(webview.FileDialog.FOLDER, directory=str(start if start.is_dir() else Path.home()))
+        return picked[0] if picked else None
+
+    def music_status(self) -> dict:
+        """{"state": ok | missing | other, "folder", "first_run"}. Seeing the folder again wakes a job waiting for it."""
+        st = _logged("checking the music folder", appsettings.music_status)
+        if st["state"] == "ok":
+            self._downloads.folder_back()
+        return st
+
+    def first_folder(self, choose: bool) -> dict | None:
+        """The first-start screen: choose=True asks with Windows' folder picker (None if cancelled),
+        False uses music_library next to the app."""
+        path = self._pick(Path.home() / "Music") if choose is True else None
+        if choose is True and not path:
             return None
-        return _logged("changing the music folder", appsettings.set_folder, picked[0])
+        return _logged("setting the music folder", appsettings.first_folder, path)
+
+    def pick_folder(self) -> dict | None:
+        """Preferences > Music folder > Change…: the folder picker. The pick is kept here (the page never
+        sends paths back) for use_picked_folder; returns what the page needs to offer the right choices."""
+        self._not_downloading()
+        path = self._pick(Path(appsettings.get()["folder"]))
+        if not path:
+            return None
+        p = _logged("checking a music folder", appsettings.check_folder, path)
+        self._picked = p
+        same = p.resolve() == Path(appsettings.get()["folder"]).resolve()
+        try:   # what moving there means: size, room, files in the way (the reason when it can't)
+            move, why = librarymove.check(Path(appsettings.get()["folder"]), p), ""
+        except (OSError, ValueError) as e:
+            move, why = None, str(e)
+        return {"folder": str(p), "has_music": appsettings.has_music(p), "songs": core.library_size(),
+                "same": same, "backup": core.backup_info(p), "move": move, "move_problem": why}
+
+    def use_picked_folder(self, how: str) -> dict:
+        """how: "switch" (an empty library just points there), "fresh" (a new library there; the old
+        library.db kept as a backup), "restore" (a new library there from the backup in it) or "move"
+        (a queued job copies the music there, then uses it)."""
+        if not self._picked or how not in ("switch", "fresh", "restore", "move"):
+            raise ValueError("pick the folder again")
+        path, self._picked = str(self._picked), None
+        if how == "move":
+            return self.start_download({"kind": "move", "dest": path})
+        with self._busy:
+            if self._downloads.running() or self._refile.running():
+                raise ValueError("something is running; change the folder when it's finished")
+            if how == "switch":
+                return _logged("changing the music folder", appsettings.set_folder, path)
+            # the current library (if it has songs) is kept as a backup file, then the new folder is used
+            n = _logged("starting a new library", appsettings.start_fresh if core.library_size() else appsettings.set_folder, path)
+            if how == "fresh":
+                return n
+            return _logged("restoring a library", appsettings.restore_library, False)
+
+    def folder_info(self) -> dict:
+        """The Music Folder page: where the music is, whether it's there, downloads, the backup."""
+        return _logged("reading the music folder", appsettings.folder_info)
+
+    def restore_library(self) -> dict:
+        """The first-start screen's "Restore it": the library backed up in the folder just picked."""
+        with self._busy:
+            if self._downloads.running():
+                raise ValueError("a download is running")
+            return _logged("restoring a library", appsettings.restore_library, False)
+
+    def back_up_now(self) -> dict:
+        """The Music Folder page's Back Up Now."""
+        with self._busy:
+            if self._downloads.running():
+                raise ValueError("a download is running; it backs up when it's finished")
+            st = appsettings.music_status()
+            if st["state"] != "ok":
+                raise ValueError("your music folder isn't there")
+            _logged("backing up the library", core.backup_library, core.load_settings())
+            return appsettings.folder_info()
+
+    def choose_downloads(self) -> dict | None:
+        """Where downloads go: the music folder or a folder inside it (Windows' folder picker)."""
+        self._not_downloading()
+        path = self._pick(Path(appsettings.get()["downloads"]))
+        if not path:
+            return None
+        return _logged("changing the downloads folder", appsettings.set_downloads, path)
+
+    def music_subfolders(self, rel: str = "") -> list:
+        """The folders inside one folder of the music folder ("" = the top) and their matching mode."""
+        return _logged("listing the music folder", appsettings.subfolders, rel)
+
+    def set_matching(self, folder: str, mode: str) -> dict:
+        """How much matching may change music you put in the folder: folder "" = the default."""
+        self._not_downloading()
+        return _logged("saving a matching setting", appsettings.set_matching, folder, mode)
+
+    def recycle_old_folder(self) -> dict:
+        """After a move: the old music folder to the Recycle Bin (only that folder, only once)."""
+        old = self._downloads.moved_from
+        if not old or not old.is_dir():
+            raise ValueError("there's no old music folder to remove")
+        now = Path(appsettings.get()["folder"]).resolve()
+        if old.resolve() == now or old.resolve() in now.parents:
+            raise ValueError("that folder holds your music now")
+        _logged("putting the old music folder in the Recycle Bin", librarydelete.to_recycle_bin, old)
+        self._downloads.moved_from = None
+        return {"folder": str(old)}
+
+    def _missing_why(self, default: str) -> str:
+        """A song's file isn't there: say so, or say the whole music folder isn't."""
+        st = appsettings.music_status()
+        if st["state"] != "ok":
+            return f"your music folder ({st['folder']}) isn't there; plug the drive in, then try again"
+        return default
 
     # ---------- My Playlists ----------
 
@@ -307,14 +417,14 @@ class Api:
         """Open the music folder in File Explorer."""
         folder = appdata.output_dir(appdata.load_settings())
         if not folder.is_dir():
-            raise ValueError("the music folder isn't there (moved, or on a drive that's unplugged?)")
+            raise ValueError(f"your music folder ({folder}) isn't there; plug the drive in, then try again")
         os.startfile(folder)
 
     def show_song(self, song_id: int) -> None:
         """Open File Explorer at one song's file, selected."""
         path = _logged("finding a song's file", appdata.song_file, song_id)
         if not path.is_file():
-            raise ValueError("that song's file isn't there any more")
+            raise ValueError(self._missing_why("that song's file isn't there any more"))
         subprocess.Popen(["explorer", "/select,", str(path)])
 
     def play(self, song_ids: list) -> int:
@@ -334,7 +444,8 @@ class Api:
             if p.is_file():
                 paths.append(p)
         if not paths:
-            raise ValueError("that song's file isn't there any more" if len(song_ids) == 1 else "those songs' files aren't there any more")
+            raise ValueError(self._missing_why("that song's file isn't there any more" if len(song_ids) == 1
+                                               else "those songs' files aren't there any more"))
         if len(paths) == 1:
             os.startfile(paths[0])
             return 1

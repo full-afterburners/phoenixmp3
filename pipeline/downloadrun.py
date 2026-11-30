@@ -16,9 +16,14 @@
 #    the user picked, then the album, genre and sound steps.
 #  - "regenre": Re-file Genre on an album page: fillgenres.py --ids picks those songs' genre again with
 #    the genre settings in use (unlock: their hand-set genres too, unlocked first by tageditor.py).
-#  - "import" (Import a Folder) and "scan" (Scan Music Folder): files copied/moved into newdownloads,
-#    then tagged like downloads. With the keep_tags setting (on by default) their own tags and cover
-#    stay: no squareart, identify.py --keep-tags only fills in what's missing.
+#  - "move": Preferences > Music folder > Change… > Move my music there: librarymove.py copies the music
+#    folder to the new place, then the settings point at it. Nothing is tagged.
+# Every job first waits for the music folder (an unplugged drive): _wait_for_folder.
+#  - "import" (Import a Folder): files copied into newdownloads, then tagged like downloads. With the
+#    keep_tags setting (on by default) their own tags and cover stay: no squareart, identify.py
+#    --keep-tags only fills in what's missing.
+#  - "scan" (Scan Music Folder): songs put in the music folder by hand are added where they are
+#    (inplace.py; never moved), then matched as their folder's matching setting allows (off / fill / full).
 # After downloading, every route runs the same steps on newdownloads:
 #   prep:     squareart, cleantitles, (presettags)
 #   identify: prunelib, identify.py (decides each song and writes its tags), beets import -A (files into
@@ -38,9 +43,11 @@ import threading
 import time
 from pathlib import Path
 
+import appsettings
 import core
 import importfolder
 import librarydelete
+import librarymove
 import musicinfo
 import myplaylists
 import playlistrun
@@ -53,7 +60,9 @@ PRESET_FILE = PIPELINE / "search-run.json"
 IDENTIFY_RUN = PIPELINE / "cache" / "identify-run.json"   # identify.py's decisions this run, for albums.py
 EDIT_REQUEST = PIPELINE / "cache" / "edit-request.json"   # the running edit, for tageditor.py
 EDIT_IDS = PIPELINE / "cache" / "edit-ids.json"           # songs identify.py decides again after an unlock
-PINS = PIPELINE / "cache" / "identify-pins.json"          # "Wrong song?"/"Wrong album?" picks, for identify.py --pin
+PINS = PIPELINE / "cache" / "identify-pins.json"
+SCAN_FILES = PIPELINE / "cache" / "scan-files.json"       # Scan Music Folder: the new files, for inplace.py
+SCAN_IDS = PIPELINE / "cache" / "scan-ids.json"           # ... and the songs it added that get matched          # "Wrong song?"/"Wrong album?" picks, for identify.py --pin
 EDIT_KINDS = ("edit", "auto", "fix", "regenre")                      # jobs that change the library by hand, not download
 MAX_URLS = 20
 MAX_TRACKS = 200
@@ -61,6 +70,7 @@ REFUSED_LIMIT = 3        # YouTube refusing this many songs in a row: stop downl
 LOG_KEEP = 300
 MAX_QUEUE = 20           # downloads waiting behind the running one
 FINISHED_KEEP = 10       # finished downloads listed in Activity
+FOLDER_RECHECK = 30      # seconds between looks for a music folder that isn't there
 VIDEO_ID = re.compile(r"^[0-9A-Za-z_-]{11}$")
 ID_IN_NAME = re.compile(r"\[([0-9A-Za-z_-]{11})\]")
 AGE_NOTE, REUPLOAD_NOTE = core.AGE_NOTE, core.REUPLOAD_NOTE
@@ -137,8 +147,12 @@ def parse_job(job) -> dict:
     if job.get("kind") == "rematch":
         if not isinstance(job.get("every"), bool) or not isinstance(job.get("redo_edited"), bool):
             raise ValueError("bad check request")
-        return {"kind": "rematch", "every": job["every"], "redo_edited": job["redo_edited"],
-                "label": "Check All Songs" if job["every"] else "Check Unmatched Songs"}
+        folder = job.get("folder")
+        if folder is not None and not (isinstance(folder, str) and (folder == "" or core.clean_subdir(folder) == folder)):
+            raise ValueError("bad folder")
+        return {"kind": "rematch", "every": job["every"], "redo_edited": job["redo_edited"], "folder": folder,
+                "label": (f"Check the songs in {folder or 'your music folder'}" if folder is not None
+                          else "Check All Songs" if job["every"] else "Check Unmatched Songs")}
     if job.get("kind") == "scan":
         return {"kind": "scan", "label": "Scan Music Folder"}
     if job.get("kind") == "edit":
@@ -152,6 +166,10 @@ def parse_job(job) -> dict:
     if job.get("kind") == "fix":
         req = tageditor.check_fix(job.get("request"))
         return {"kind": "fix", "request": req, "label": tageditor.label(req)}
+    if job.get("kind") == "move":
+        dest = appsettings.check_folder(job.get("dest") if isinstance(job.get("dest"), str) else "")
+        plan = librarymove.check(core.out_dir(core.load_settings()), dest)
+        return {"kind": "move", "dest": str(dest), "plan": plan, "label": f"Move music to {dest}"}
     if job.get("kind") == "regenre":
         raw = job.get("request") or {}
         if not isinstance(raw, dict) or not isinstance(raw.get("unlock"), bool):
@@ -165,7 +183,8 @@ def parse_job(job) -> dict:
 
 def _job_key(job: dict) -> str:
     """What makes two checked jobs the same download, to refuse queueing one twice."""
-    return json.dumps({"kind": job["kind"], "urls": job.get("urls"), "picks": job.get("picks"), "token": job.get("token"),
+    return json.dumps({"kind": job["kind"], "urls": job.get("urls"), "picks": job.get("picks"), "token": job.get("token"), "dest": job.get("dest"),
+                       "folder": job.get("folder"), "every": job.get("every"),
                        "release": (job.get("release") or {}).get("id"), "request": job.get("request")}, sort_keys=True)
 
 
@@ -184,6 +203,8 @@ class DownloadRun:
         self._queue: list[dict] = []      # [{"qid", "key", "job"}], next first
         self._finished: list[dict] = []   # [{"seq", "label", "result", "summary"}], newest first
         self._qid = 0
+        self._wake = threading.Event()    # Stop or "Try Again" while a job waits for the music folder
+        self.moved_from: Path | None = None   # the old folder after a "move" job, for "put it in the Recycle Bin"
 
     # ---------- for the window ----------
 
@@ -222,9 +243,14 @@ class DownloadRun:
             self._stopping = True
             proc = self._proc
             self._state["now"] = "Stopping…"
+        self._wake.set()
         if proc:
             core.kill_tree(proc.pid)
         return True
+
+    def folder_back(self) -> None:
+        """The window saw the music folder again (or the user pressed Try Again): a waiting job checks now."""
+        self._wake.set()
 
     def unqueue(self, qid) -> bool:
         """Take a waiting download out of the queue. False if it already started (or never was)."""
@@ -324,6 +350,43 @@ class DownloadRun:
     def _check(self) -> None:
         if self._stopping:
             raise Stopped
+
+    def _wait_for_folder(self) -> None:
+        """Every job needs the music folder. When it isn't there (a drive unplugged), the job waits for
+        it, checking every FOLDER_RECHECK seconds, instead of failing; the queue waits behind it."""
+        waited = False
+        while True:
+            st = appsettings.music_status()
+            if st["state"] == "ok":
+                if waited:
+                    self._set(waiting_folder=None, now="Starting")
+                    self._log("  The music folder is back")
+                return
+            if not waited:
+                why = "isn't there" if st["state"] == "missing" else "isn't this library's folder"
+                self._log(f"  Waiting: the music folder {st['folder']} {why} (plugged in?)")
+                waited = True
+            self._set(waiting_folder=st["folder"], now="Waiting for your music folder")
+            self._wake.wait(FOLDER_RECHECK)
+            self._wake.clear()
+            self._check()
+
+    def _move(self, job: dict) -> str:
+        """A "move" job: copy the music folder's tree to job["dest"], then use it (librarymove.py)."""
+        src, dest = core.out_dir(core.load_settings()), Path(job["dest"])
+        plan = librarymove.check(src, dest)   # again: things may have changed while it was queued
+        self._step("find", "active", 0, plan["files"])
+        self._set(now=f"Copying {core.plural(plan['files'], 'file')} ({plan['copy_bytes'] / 1e9:.1f} GB) to {dest}")
+        self._log(f"  Copying {src} to {dest}")
+        done = librarymove.copy(src, dest, progress=lambda n, total: self._step("find", done=n, total=total),
+                                check_stop=self._check)
+        self._step("find", "done", done["files"], done["files"])
+        appsettings.moved_to(dest)
+        core.write_run_config(core.load_settings())
+        self.moved_from = src
+        self._log(f"  Copied {core.plural(done['copied'], 'file')}"
+                  + (f" ({done['skipped']} were there already)" if done["skipped"] else "") + f"; the music folder is now {dest}")
+        return f"Your music is now in {dest}. The old folder is still there."
 
     def _stream(self, cmd: list[str], on_line=None, ytdlp: bool = False) -> int:
         """Run one step; every line goes to last-run.log. on_line(line) handles it for the window."""
@@ -600,11 +663,10 @@ class DownloadRun:
         yt["dead"] += again["dead"]
         yt["blocked"] = yt["blocked"] or again["blocked"]
 
-    def _tag(self, s: dict, run_cfg: str, preset: dict | None, keep: bool = False, moved_in: bool = False) -> dict:
+    def _tag(self, s: dict, run_cfg: str, preset: dict | None, keep: bool = False) -> dict:
         """Everything after downloading: prep, identify, import, then the album-wide and extra steps.
-        keep: music the user already had (Import a Folder, Scan Music Folder) with the keep_tags setting
-        on: the files' own tags and cover stay, identify only fills in what's missing.
-        moved_in: the files were moved out of the music folder (Scan): never deleted, see _drop_extra."""
+        keep: music the user already had (Import a Folder) with the keep_tags setting on: the files'
+        own tags and cover stay, identify only fills in what's missing."""
         n_files = len(core.raw_songs())
         IDENTIFY_RUN.unlink(missing_ok=True)   # albums.py's list of this run's decisions starts empty
         self._step("clean", "active", 0, n_files)
@@ -641,7 +703,7 @@ class DownloadRun:
             self._log(f"  Skipped, already in your library: {core.strip_id(p.stem)}")
             vid = (ID_IN_NAME.search(p.name) or [None, None])[1]
             self._song(lambda x: x["video"] == vid and vid, state="have", note="Already in your library")
-            self._drop_extra(p, moved_in)
+            self._drop_extra(p)
         # songs MusicBrainz/AcoustID didn't answer for on an earlier run: asked again now
         retried = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", "pending"], progress=False)
         self._step("tag", "done", n_files)
@@ -652,34 +714,59 @@ class DownloadRun:
                 "pending": decided["pending"] + retried["pending"],
                 "albums": sum(1 for ln in album_log if 'album "' in ln or '" -> "' in ln)}
 
-    def _drop_extra(self, p: Path, moved_in: bool) -> None:
-        """The extra copy of a song the library already has. A download or an Import a Folder copy is
-        deleted (the original is still on YouTube or in the folder). A Scan Music Folder song was moved
-        out of the music folder: it's the only copy, so it goes to the Recycle Bin, or stays in
-        newdownloads if Windows won't take it."""
+    def _drop_extra(self, p: Path) -> None:
+        """The extra copy of a song the library already has (a download or an Import a Folder copy): deleted,
+        since the original is still on YouTube or in the folder."""
         try:
-            if moved_in:
-                librarydelete.to_recycle_bin(p)
-                self._log(f"    (moved to the Recycle Bin: {p.name})")
-            else:
-                p.unlink()
+            p.unlink()
         except OSError as e:
             self._log(f"  couldn't remove the extra copy {p.name} ({e}), left in newdownloads")
 
-    def _scan(self) -> dict:
-        """Preferences > Scan Music Folder: songs put straight into the music folder are moved into
-        newdownloads (then tagged like downloads). Returns import-style counts for the summary."""
+    def _scan(self, s: dict, run_cfg: str) -> str:
+        """Preferences > Scan Music Folder: songs put straight into the music folder are added where they
+        are (inplace.py: never moved, renamed or converted), then matched as their folder's matching mode
+        allows (identify.py --library ids:), then the album, genre and sound steps. Returns the summary."""
+        IDENTIFY_RUN.unlink(missing_ok=True)
         self._step("find", "active")
         self._set(now="Looking for new songs in your music folder")
+        self._stream([core.PY, str(PIPELINE / "prunelib.py"), run_cfg])   # forget songs deleted from the folder
         found = importfolder.strays()
-        staged = importfolder.stage_strays(found, RAW, self._log)
-        self._step("find", "done", staged["moved"], len(found))
-        self._log(f"  Found {core.plural(len(found), 'new song')} in your music folder"
-                  + (f", {staged['converted']} converted" if staged["converted"] else "")
-                  + (f"; {staged['failed']} couldn't be moved" if staged["failed"] else ""))
+        self._step("find", total=len(found))
+        started = time.time() - 1
+        to_match: list[int] = []
+        if found:
+            SCAN_FILES.parent.mkdir(exist_ok=True)
+            SCAN_FILES.write_text(json.dumps([str(p) for p in found], ensure_ascii=False), encoding="utf-8")
+            SCAN_IDS.unlink(missing_ok=True)
+            self._set(now=f"Adding {core.plural(len(found), 'song')} where they are")
+            self._stream([core.PY, str(PIPELINE / "inplace.py"), run_cfg, str(SCAN_FILES), str(SCAN_IDS)],
+                         self._counted("find", ("scan: added",)))
+            to_match = json.loads(SCAN_IDS.read_text(encoding="utf-8")) if SCAN_IDS.exists() else []
+        added = next((x["done"] for x in self.status()["steps"] if x["key"] == "find"), 0)
+        self._step("find", "done", added, len(found))
+        self._log(f"  Found {core.plural(len(found), 'new song')} in your music folder; {added} added where they are")
         self._check()
-        return {"copied": staged["moved"], "converted": staged["converted"], "replaced": 0,
-                "failed": staged["failed"], "links": {}}
+        count: collections.Counter = collections.Counter()
+        if to_match:
+            self._step("tag", "active", 0, len(to_match))
+            self._set(now=f"Matching {core.plural(len(to_match), 'song')} on MusicBrainz")
+            count = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", f"ids:{SCAN_IDS}"])
+            self._step("tag", "done")
+        else:
+            self._step("tag", "skipped")
+        if not added:
+            for k in ("albums", "genres", "sound"):
+                self._step(k, "skipped")
+            return "No new songs in your music folder" if not found else "The new songs couldn't be read (see the log)"
+        self._after_matching(s, run_cfg, count["identified"], added, since=started)
+        parts = [f"{core.plural(added, 'song')} added where they are"]
+        if count["identified"]:
+            parts.append(f"{count['identified']} matched on MusicBrainz")
+        if added - len(to_match):
+            parts.append(f"{added - len(to_match)} left as they are (matching off)")
+        if count["pending"]:
+            parts.append(f"{count['pending']} to check again (MusicBrainz didn't answer)")
+        return ", ".join(parts)
 
     def _identify(self, args: list[str], progress: bool = True) -> collections.Counter:
         """identify.py (inbox or --library); counts its songs by status ("identified", "unmatched",
@@ -733,7 +820,8 @@ class DownloadRun:
             # only: a library-wide write rewrote every MP3 each time, since ID3v2.3 (for iPods) has no
             # artist-sort frame and the sort name never "matched" the file
             added = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(since))
-            self._stream([core.PY, "-m", "beets", "-c", run_cfg, "write", f"added:{added}.."])
+            # never music you put in the folder (its tags are only written by matching, as its folder allows)
+            self._stream([core.PY, "-m", "beets", "-c", run_cfg, "write", f"added:{added}..", f"^phx_origin:{core.ORIGIN_YOURS}"])
         self._step("genres", "done")
 
         # how each song sounds, for the Playlist Builder (library only; older songs catch up a batch a run)
@@ -749,7 +837,12 @@ class DownloadRun:
         IDENTIFY_RUN.unlink(missing_ok=True)
         self._step("tag", "active")
         self._set(now="Checking songs on MusicBrainz")
-        args = [core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", "all" if job["every"] else "unmatched"]
+        which = "all" if job["every"] else "unmatched"
+        if job.get("folder") is not None:   # a folder's matching setting changed: the music you put there
+            EDIT_IDS.parent.mkdir(exist_ok=True)
+            EDIT_IDS.write_text(json.dumps(core.yours_in(job["folder"], s)), encoding="utf-8")
+            which = f"ids:{EDIT_IDS}"
+        args = [core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", which]
         count = self._identify(args + (["--redo-edited"] if job["redo_edited"] else []))
         self._step("tag", "done")
         checked = sum(count.values())
@@ -857,12 +950,17 @@ class DownloadRun:
     def _worker(self, job: dict, queued: bool) -> None:
         result = "failed"
         try:
-            s = core.load_settings()
-            run_cfg = str(core.write_run_config(s))
-            if queued or job["kind"] in EDIT_KINDS:   # one log for the whole queue; an edit doesn't wipe the last download's
+            if queued or job["kind"] in EDIT_KINDS + ("move",):   # one log for the whole queue; an edit doesn't wipe the last download's
                 core.runlog(f"\n{datetime.datetime.now():%Y-%m-%d %H:%M}  {'Next in the queue: ' if queued else ''}{job['label']}")
             else:
                 core.start_runlog(f"New window: {job['label']}")
+            self._wait_for_folder()
+            if job["kind"] == "move":
+                self._set(summary=self._move(job))
+                result = "done"
+                return
+            s = core.load_settings()
+            run_cfg = str(core.write_run_config(s))
             preset, plists, targets, listed = None, None, list(job.get("urls") or []), {}
             if job["kind"] == "links":   # a pasted playlist gets its .m3u8 too, and other uploads of songs YouTube won't serve
                 plists, listed = playlistrun.pasted_playlists(self, targets)
@@ -879,6 +977,10 @@ class DownloadRun:
                     return
             if job["kind"] in EDIT_KINDS:   # by hand: nothing downloaded or imported
                 self._set(summary=self._edit(job, s, run_cfg))
+                result = "done"
+                return
+            if job["kind"] == "scan":   # music put in the folder by hand: added where it is, then matched
+                self._set(summary=self._scan(s, run_cfg))
                 result = "done"
                 return
             if job["kind"] == "rematch":   # no downloading: match the library again, then the steps after matching
@@ -923,12 +1025,9 @@ class DownloadRun:
                     "disc": t[i].get("disc"), "n": t[i].get("n")} for i, v in get if t[i].get("recording_id")]}
             core.clean_raw()
             self._check()
-            if job["kind"] == "scan":   # after clean_raw, which must never see the moved-in songs
-                imported = self._scan()
             # Always, like the classic window, even with nothing new: prunelib forgets deleted songs
             # and fillgenres backfills Last.fm tags for older songs on every run.
-            tagged = self._tag(s, run_cfg, preset, keep=s["keep_tags"] and job["kind"] in ("import", "scan"),
-                               moved_in=job["kind"] == "scan")
+            tagged = self._tag(s, run_cfg, preset, keep=s["keep_tags"] and job["kind"] == "import")
             if imported:
                 importfolder.relink(imported["links"])   # playlist files follow songs replaced by better copies
             if plists and s["playlist_files"]:
@@ -960,7 +1059,17 @@ class DownloadRun:
             self._set(summary="The download stopped with a problem.")
         finally:
             self._settle_retries()
+            if result == "done":
+                self._backup()
             self._end(result)
+
+    def _backup(self) -> None:
+        """The library's copy in the music folder (core.backup_library), after every job that finished:
+        a reinstall or another PC can restore it. A failed backup is logged, never fails the job."""
+        try:
+            core.backup_library(core.load_settings())
+        except (OSError, Exception) as e:   # noqa: BLE001 - sqlite errors too
+            core.runlog(f"  couldn't back up the library into the music folder ({type(e).__name__}: {e})")
 
 
 def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
@@ -971,10 +1080,12 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
     skipped = ((key == "find" and job["kind"] == "links")
                or (key == "lists" and not (has_lists and s.get("playlist_files")))
                or (key == "download" and job["kind"] in ("import", "scan"))
+               or (key in ("clean", "lists") and job["kind"] == "scan")
                or (job["kind"] in ("rematch", "auto", "fix") and key in ("find", "download", "clean", "lists"))
                or (job["kind"] == "edit" and key != "tag")
-               or (job["kind"] == "regenre" and key != "genres"))
-    name = ("Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] == "import"
+               or (job["kind"] == "regenre" and key != "genres")
+               or (job["kind"] == "move" and key != "find"))
+    name = ("Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] in ("import", "move")
             else "Scan" if key == "find" and job["kind"] == "scan" else name)
     name = "Match" if key == "tag" and job["kind"] in ("rematch", "auto", "fix") else name
     name = "Save" if key == "tag" and job["kind"] == "edit" else name

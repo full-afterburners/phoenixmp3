@@ -21,6 +21,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import core
+
 PIPELINE = Path(__file__).resolve().parent
 CACHE = PIPELINE / "cache"
 UNDO_FILE = CACHE / "edit-undo.json"
@@ -272,7 +274,8 @@ def save(item, moves: dict) -> bool:
         return False
     old = os.fsdecode(item.path)
     try:
-        item.move()
+        if not core.is_yours(item):   # music you put in the folder stays where you put it (edits still save)
+            item.move()
     except Exception as e:   # noqa: BLE001 - the tags are right; the old file name stays
         print(f"  edit: couldn't move file ({e}) - {name(item)}", flush=True)
     item.store()

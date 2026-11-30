@@ -58,13 +58,10 @@ def _hide(folder: Path) -> str | None:
 
 
 def tidy() -> list[str]:
-    """Move old-style files into place, make sure music_library exists, hide pipeline.
+    """Move old-style files into place, hide pipeline.
     Returns what couldn't be done (for the log); never raises, the app opens either way."""
+    # music_library itself is made when it's picked on the first-start screen (appsettings.first_folder):
+    # the music folder can be anywhere now, so an empty one isn't made next to the app by default.
     problems = [_move(OLD_FINAL, FINAL), _move(OLD_PLAYLISTS, PLAYLISTS)]
-    if default_dir() == FINAL:
-        try:
-            FINAL.mkdir(exist_ok=True)   # there from the first start, so it's obvious where songs go
-        except OSError as e:
-            problems.append(f"couldn't make the music_library folder ({e.strerror or e})")
     problems.append(_hide(PIPELINE))
     return [p for p in problems if p]

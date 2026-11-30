@@ -117,7 +117,8 @@ def main() -> int:
         config.set_file(sys.argv[1])
     out_root = Path(config["directory"].as_filename())
     lib = Library(config["library"].as_filename(), str(out_root))
-    items = {it.id: it for it in lib.items()}
+    # music you put in the folder yourself is never removed: two copies of a song stay two songs
+    items = {it.id: it for it in lib.items() if not core.is_yours(it)}
     path = {i: Path(os.fsdecode(it.path)) for i, it in items.items()}
     distinct, size = load_cache(), {}
     for i, p in path.items():

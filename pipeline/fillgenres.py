@@ -60,7 +60,10 @@ import pylast
 from beets import config
 from beets.library import Item, Library
 
+import core
+
 HERE = Path(__file__).resolve().parent
+SETTINGS = core.load_settings()   # music in a folder whose matching is off: its genre goes in the library only
 JOINERS = re.compile(r"\s*(?:,|&|\+|/|\bx\b|\bvs\.?|\bwith\b|\bf\./|\bfeat\.?|\bft\.?)\s*", re.IGNORECASE)
 
 
@@ -474,7 +477,7 @@ def file_genre(plugin, lookup: GenreLookup, item, tags: dict, current: list[str]
     item.genres = genres
     if genres:
         item[FILED_FIELD] = genres[0]
-    if item.try_write():
+    if not core.may_write(item, SETTINGS) or item.try_write():   # matching off for its folder: the library only
         item.store()
     else:
         print(f"  genre: couldn't write tags, will try again next time - {name}", flush=True)

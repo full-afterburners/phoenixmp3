@@ -1,10 +1,17 @@
 # Preferences for the app window (app.pyw). Download settings live in settings.json
 # and go through core.py's load_settings()/save_settings() (which keep only the keys
 # they know, with their defaults). The theme and the start page go in app-prefs.json. Both are personal files: gitignored and kept out of the release.
+# The music folder: chosen on the first start (first_folder), checked whenever the window asks
+# (music_status: is it there, and is it this library's, by the marker file core.py describes), and
+# changed only in ways that can't lose songs: set_folder while the library is empty, start_fresh (the
+# old library.db kept as a backup) or a "move" job (librarymove.py) that ends in moved_to().
 import functools
 import json
 import os
+import secrets
+import shutil
 import threading
+import time
 from pathlib import Path
 
 import core
@@ -17,6 +24,9 @@ DEFAULT_START = "albums"
 CHOICES = {"format": ("aac", "mp3"), "layout": ("flat", "folders")}
 SWITCHES = ("square_art", "small_art", "playlist_files", "replaygain", "keep_tags")
 MAX_PAUSE = 30
+NEW_DOWNLOADS = "Downloads"   # a new library's downloads folder, inside the music folder
+MAX_SUBFOLDERS = 200          # top-level folders listed in Preferences with their own matching mode
+AUDIO = {".m4a", ".mp3", ".flac", ".wav", ".ogg", ".oga", ".opus", ".wma", ".aif", ".aiff", ".ape", ".wv", ".m4p"}
 _lock = threading.Lock()   # the window calls in from several threads: one read-change-save at a time
 
 
@@ -39,6 +49,7 @@ def _app_prefs() -> dict:
 def get() -> dict:
     s = core.load_settings()
     return {"settings": s, "folder": str(core.out_dir(s)), "default_folder": not s["output_dir"],
+            "downloads": str(core.downloads_path(s)), "first_run": not s["folder_set"],
             # None until the window saves one (it then sends the theme it remembered itself)
             "theme": _app_prefs().get("theme") if _app_prefs().get("theme") in THEMES else None,
             "start": _app_prefs().get("start") if _app_prefs().get("start") in START_PAGES else DEFAULT_START}
@@ -57,22 +68,242 @@ def save(changes) -> dict:
             s[key] = value
         elif key == "pause" and isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= MAX_PAUSE:
             s[key] = value
-        elif key == "output_dir" and value == "":   # back to the default folder
-            s[key] = ""
-        else:
+        else:   # the music folder changes through set_folder / start_fresh / a "move" job, never here
             raise ValueError(f"can't set {key} to {value!r}")
     core.save_settings(s)
     return get()
 
 
+def _new_id() -> str:
+    return secrets.token_hex(8)
+
+
+def _claim(s: dict) -> dict:
+    """Write the music folder's marker (adopting the id of one that's there) and keep its id in settings."""
+    root = core.out_dir(s)
+    marker = root / core.MARKER_NAME
+    lib_id = core.marker_id(marker) if marker.is_file() else ""
+    lib_id = lib_id or s["library_id"] or _new_id()
+    try:
+        core.write_marker(root, lib_id)
+    except OSError:   # a read-only folder still works; it's just recognised by its songs
+        pass
+    if s["library_id"] != lib_id:
+        s["library_id"] = lib_id
+        core.save_settings(s)
+    return s
+
+
 @_locked
-def set_folder(path: str) -> dict:
-    """The music folder picked in the folder dialog. Songs already downloaded stay where they are."""
+def music_status() -> dict:
+    """{"state": ok | missing | other, "folder", "first_run"}: whether the music folder is there (and
+    is this library's). Marks a folder that has no marker yet."""
+    s = core.load_settings()
+    state = core.folder_state(s) if s["folder_set"] else "ok"
+    if state == "missing" and not s["output_dir"] and not core.library_size():   # the default folder, nothing in it yet
+        core.FINAL.mkdir(exist_ok=True)
+        state = core.folder_state(s)
+    if state == "unclaimed":
+        _claim(s)
+        state = "ok"
+    return {"state": state, "folder": str(core.out_dir(s)), "first_run": not s["folder_set"]}
+
+
+def check_folder(path: str) -> Path:
     p = Path(path)
     if not p.is_absolute() or not p.is_dir():
         raise ValueError("that folder doesn't exist")
+    r = p.resolve()
+    if r == core.PIPELINE or core.PIPELINE in r.parents or r in core.PIPELINE.parents:
+        raise ValueError("that folder holds phoenixmp3 itself; pick another (or make a new one inside it)")
+    return p
+
+
+def _inherited(rel: str, matching: dict) -> str:
+    """The mode a folder gets from the folders above it (its own setting left out)."""
+    parts = rel.split("/")
+    for n in range(len(parts) - 1, 0, -1):
+        key = "/".join(parts[:n])
+        if key in matching:
+            return matching[key]
+    return matching[""]
+
+
+def _real_subdir(s: dict, rel: str) -> str:
+    """rel checked: a folder inside the music folder ("" = the music folder itself)."""
+    if rel and (core.clean_subdir(rel) != rel or not (core.out_dir(s) / rel).is_dir()):
+        raise ValueError("that folder isn't in your music folder")
+    return rel
+
+
+def subfolders(rel: str = "") -> list[dict]:
+    """The folders inside one folder of the music folder (rel "" = the top), each with its own matching
+    mode ("" = same as the folder above), the mode it would get from above, and whether it has folders
+    inside. The downloads folder, Playlists and hidden folders are left out (Music Folder page)."""
     s = core.load_settings()
-    s["output_dir"] = core.store_dir(p)
+    rel = _real_subdir(s, rel if isinstance(rel, str) else "")
+    base = core.out_dir(s) / rel if rel else core.out_dir(s)
+    skip = {s["downloads_dir"], "Playlists"}
+    out = []
+    try:
+        dirs = sorted((d for d in base.iterdir() if d.is_dir() and not d.name.startswith(".")), key=lambda d: d.name.lower())
+    except OSError:
+        return []
+    for d in dirs:
+        key = f"{rel}/{d.name}" if rel else d.name
+        if key in skip:
+            continue
+        try:
+            inside = any(x.is_dir() and not x.name.startswith(".") for x in d.iterdir())
+        except OSError:
+            inside = False
+        out.append({"name": d.name, "path": key, "matching": s["matching"].get(key, ""),
+                    "inherited": _inherited(key, s["matching"]), "children": inside})
+        if len(out) >= MAX_SUBFOLDERS:
+            break
+    return out
+
+
+def folder_info() -> dict:
+    """Everything the Music Folder page shows: the folder and whether it's there, songs, downloads
+    folder, the matching default, and the library backup kept in the folder."""
+    s = core.load_settings()
+    st = music_status()
+    root = core.out_dir(s)
+    return {**st, "downloads": str(core.downloads_path(s)), "songs": core.library_size(),
+            "matching": s["matching"][""], "backup": core.backup_info(root) if st["state"] == "ok" else None}
+
+
+@_locked
+def restore_library(replace: bool = False) -> dict:
+    """Use the library backed up in the music folder (a reinstall, another PC): its library.db and the
+    files that go with it come into the app; settings keep this music folder. replace=False refuses when
+    the library already has songs; with replace the files they'd overwrite are kept as "-before-<date>"."""
+    s = core.load_settings()
+    root = core.out_dir(s)
+    src = core.backup_dir(root)
+    if not (src / "library.db").is_file():
+        raise ValueError("there's no library backed up in that folder")
+    if core.library_size() and not replace:
+        raise ValueError("your library has songs; start a new library there first")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    for name in ("library.db",) + core.BACKUP_FILES:
+        here = core.PIPELINE / name
+        if (src / name).is_file() and here.exists() and name not in ("settings.json", "app-prefs.json"):
+            os.replace(here, here.with_name(f"{here.stem}-before-{stamp}{here.suffix}"))
+    shutil.copy2(src / "library.db", core.LIBRARY_DB)
+    for name in core.BACKUP_FILES:
+        if name in ("settings.json", "app-prefs.json") or not (src / name).is_file():
+            continue
+        shutil.copy2(src / name, core.PIPELINE / name)
+    if not APP_PREFS.exists() and (src / "app-prefs.json").is_file():
+        shutil.copy2(src / "app-prefs.json", APP_PREFS)
+    try:   # the backed-up settings (format, layout, matching...), but this music folder
+        saved = json.loads((src / "settings.json").read_text(encoding="utf-8"))
+        s.update({k: v for k, v in saved.items() if k in core.DEFAULTS and k not in ("output_dir", "folder_set", "library_id")})
+    except (OSError, ValueError):
+        pass
+    s.update(folder_set=True, library_id="")
+    core.save_settings(s)
+    _claim(core.load_settings())
+    return {**get(), "songs": core.library_size()}
+
+
+@_locked
+def set_matching(folder: str, mode: str) -> dict:
+    """folder "" = the default for music you put in the music folder; any folder inside it ("CDs",
+    "CDs/Dad") sets its own (mode "" = the same as the folder above)."""
+    s = core.load_settings()
+    folder = _real_subdir(s, folder if isinstance(folder, str) else "")
+    if mode not in core.MATCHING_MODES and not (folder and mode == ""):
+        raise ValueError("unknown matching mode")
+    matching = dict(s["matching"])
+    if mode:
+        matching[folder] = mode
+    else:
+        matching.pop(folder, None)
+    s["matching"] = matching
+    core.save_settings(s)
+    return get()
+
+
+def has_music(p: Path) -> bool:
+    """Any song file in the folder or its subfolders (stops at the first)."""
+    for _root, _dirs, files in os.walk(p):
+        if any(Path(f).suffix.lower() in AUDIO for f in files):
+            return True
+    return False
+
+
+@_locked
+def first_folder(path: str | None) -> dict:
+    """The first-start screen: the folder picked (None = music_library next to the app). New libraries
+    get a Downloads folder inside, so downloads don't mix with music that's already there."""
+    s = core.load_settings()
+    if s["folder_set"]:
+        raise ValueError("the music folder is already set; change it in Preferences")
+    if path is None:
+        core.FINAL.mkdir(exist_ok=True)
+        p = core.FINAL
+    else:
+        p = check_folder(path)
+    s.update(output_dir=core.store_dir(p), downloads_dir=NEW_DOWNLOADS, folder_set=True, library_id="")
+    core.save_settings(s)
+    _claim(s)
+    return {**get(), "has_music": has_music(p), "backup": core.backup_info(p)}
+
+
+@_locked
+def set_folder(path: str) -> dict:
+    """Switch to another music folder while the library is empty (nothing to move or lose)."""
+    p = check_folder(path)
+    if core.library_size():
+        raise ValueError("your library has songs: move them there, or start a new library there")
+    s = core.load_settings()
+    s.update(output_dir=core.store_dir(p), library_id="")
+    core.save_settings(s)
+    _claim(s)
+    return {**get(), "has_music": has_music(p), "backup": core.backup_info(p)}
+
+
+@_locked
+def start_fresh(path: str) -> dict:
+    """Preferences > Change… > Start a new library there: the old library.db is kept as a backup
+    (library-before-<date>.db, next to it) and the new folder starts empty; its songs come in with
+    Scan Music Folder. downloaded.txt stays, so My Playlists don't download old songs again."""
+    p = check_folder(path)
+    s = core.load_settings()
+    if p == core.out_dir(s):
+        raise ValueError("that's the music folder already")
+    if core.LIBRARY_DB.exists():
+        backup = core.LIBRARY_DB.with_name(f"library-before-{time.strftime('%Y%m%d-%H%M%S')}.db")
+        os.replace(core.LIBRARY_DB, backup)
+    s.update(output_dir=core.store_dir(p), downloads_dir=NEW_DOWNLOADS, library_id="")
+    core.save_settings(s)
+    _claim(s)
+    return {**get(), "has_music": has_music(p), "backup": core.backup_info(p)}
+
+
+@_locked
+def moved_to(path: Path) -> dict:
+    """After a "move" job copied the library: use the new folder (same library, same id)."""
+    s = core.load_settings()
+    s["output_dir"] = core.store_dir(path)
+    core.save_settings(s)
+    _claim(s)
+    return get()
+
+
+@_locked
+def set_downloads(path: str) -> dict:
+    """Where downloads go: the music folder or a folder inside it. Songs already downloaded stay put."""
+    s = core.load_settings()
+    root = core.out_dir(s).resolve()
+    p = Path(path).resolve()
+    if p != root and root not in p.parents:
+        raise ValueError("pick a folder inside your music folder")
+    p.mkdir(parents=True, exist_ok=True)
+    s["downloads_dir"] = core.clean_subdir(p.relative_to(root).as_posix()) if p != root else ""
     core.save_settings(s)
     return get()
 

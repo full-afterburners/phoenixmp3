@@ -74,6 +74,7 @@ from beets.library import Item
 sys.path.insert(0, str(Path(__file__).resolve().parent / "beetsplugins"))
 from versionguard import versions  # noqa: E402  (the one list of version words)
 from tagnames import ID_IN_NAME, from_name, real  # noqa: E402  (what counts as a real tag)
+import core  # noqa: E402  (music you put in the folder: matching mode, never moved)
 
 AUDIO = {".m4a", ".mp3"}
 # {song key: {"status", "moved", "locked"}} for albums.py, which stores the status (and kept fields) on
@@ -897,8 +898,9 @@ def library(run: Run, lib, which: str, redo_edited: bool, pins: dict | None = No
     the current rules: a song keeps its recording, its album, edition, track and credits are redone) or
     "ids:12,40" (those songs: the Edit sheet's "back to automatic"; asked for by hand, so a song changed
     in another program is checked too). Fields set by hand or kept from an imported file (phx_locked) are
-    kept; songs changed in another program are skipped unless redo_edited. Returns {old path: new path}
-    of moved files."""
+    kept; songs changed in another program are skipped unless redo_edited. Music you put in the folder
+    (core.is_yours) is never moved, and skipped when its folder's matching is off. Returns {old path: new
+    path} of moved files."""
     if which.startswith("ids:"):
         spec = which[4:]   # "12,40", or a JSON file with the list (too many for a command line)
         raw = spec.split(",") if re.fullmatch(r"[\d,]+", spec) else json.loads(Path(spec).read_text(encoding="utf-8"))
@@ -912,6 +914,11 @@ def library(run: Run, lib, which: str, redo_edited: bool, pins: dict | None = No
     # an imported file that got no answer a moment ago: its kept fields are only in this run's file,
     # since albums.py stores them on the song after this pass
     run_locks = {k: set(v["locked"]) for k, v in kept_run().items() if isinstance(v, dict) and v.get("locked")}
+    settings = core.load_settings()
+    off = [i for i in todo if core.item_matching(i, settings) == "off"]
+    todo = [i for i in todo if core.item_matching(i, settings) != "off"]
+    if off:
+        print(f"  identify: {len(off)} song{'' if len(off) == 1 else 's'} left as they are (matching is off for their folder)", flush=True)
     print(f"  identify: checking {len(todo)} song{'' if len(todo) == 1 else 's'}", flush=True)
     moves = {}
     for item in todo:
@@ -922,6 +929,8 @@ def library(run: Run, lib, which: str, redo_edited: bool, pins: dict | None = No
             continue
         pin = (pins or {}).get(str(item.id))
         locks = locked_fields(item) | run_locks.get(tag_key(item), set())
+        if core.item_matching(item, settings) == "fill":   # music you put in the folder: its file's real tags stay
+            locks |= file_locks(snapshot(Item.from_path(item.path), KEEPABLE), has_cover(os.fsdecode(item.path)))
         if pin:   # the user picked the right song or album: what they set by hand is MusicBrainz's to decide now
             locks -= set(IDENTITY + ALBUM_BLOCK)
         if locks != locked_fields(item):
@@ -956,7 +965,8 @@ def library(run: Run, lib, which: str, redo_edited: bool, pins: dict | None = No
             print(f"  identify: couldn't write tags, will try again next time - {item.artist} - {item.title}", flush=True)
             continue
         try:
-            item.move()
+            if not core.is_yours(item):   # music you put in the folder stays where you put it
+                item.move()
         except Exception as e:   # noqa: BLE001 - the tags are right; the old file name stays
             print(f"  identify: couldn't move file ({e}) - {item.artist} - {item.title}", flush=True)
         item.store()

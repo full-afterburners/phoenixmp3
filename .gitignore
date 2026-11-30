@@ -11,6 +11,8 @@ music_library/
 pipeline/newdownloads/
 pipeline/library.db
 pipeline/library.db*
+pipeline/library-before-*.db
+pipeline/*-before-*
 pipeline/downloaded.txt
 pipeline/unavailable.txt
 pipeline/replaced.txt
