@@ -253,7 +253,22 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .ed-tracks input:focus { border-color: var(--accent); background: var(--raised); outline: none; }
 .ed-tracks .ed-num { width: 54px; text-align: right; }
 .ed-lockcell { width: 28px; }
-.ed-cover { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.ed-cover { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--sunk); }
+.ed-art { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; flex: none; font-size: 18px; }
+.ed-art-many { display: grid; place-items: center; background: var(--raised); color: var(--ink-3); }
+.ed-art-many svg { width: 20px; height: 20px; }
+.ed-cover-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ed-cover-txt b { font-weight: 600; font-size: 13px; }
+.ed-cover-txt small { color: var(--ink-2); }
+.cv-body { margin-top: 12px; min-height: 40px; }
+.cv-body .note { margin-bottom: 8px; }
+.cv-preview { margin-top: 12px; display: flex; align-items: center; gap: 14px; min-height: 40px; }
+.cv-preview img { width: 140px; height: 140px; border-radius: 10px; object-fit: cover; box-shadow: var(--shadow-pop); }
+.cv-albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin-top: 8px; max-height: 230px; overflow: auto; padding: 2px; }
+.cv-tile { padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; aspect-ratio: 1; overflow: hidden; }
+.cv-tile img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 6px; }
+.cv-tile:hover { border-color: var(--line); }
+.cv-tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .ed-help { display: flex; gap: 6px; align-items: flex-start; margin-top: 14px; }
 .ed-help svg { width: 13px; height: 13px; flex: none; margin-top: 2px; color: var(--accent); }
 .ed-actions .grow { flex: 1; }
@@ -1258,7 +1273,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   function songDetails(songs) {   // the sheet's fields for these songs: from Python, or the library data in the mockup
     if (IN_APP) return apiReady.then(() => window.pywebview.api.song_details(songs.map(s => s.id)));
     return Promise.resolve(songs.map(s => ({ id: s.id, title: s.t, artist: s.a, albumartist: L.albums[s.alb]?.artist || s.a, album: s.al,
-      year: s.y || 0, track: s.n || 0, tracktotal: L.albums[s.alb]?.total || 0, disc: 1, genre: s.g || "", file: s.f, locked: s.lk || [], status: "" })));
+      year: s.y || 0, track: s.n || 0, tracktotal: L.albums[s.alb]?.total || 0, disc: 1, genre: s.g || "", file: s.f, locked: s.lk || [], status: "", mb_releasegroupid: s.rg || "" })));
   }
   function startEdit(job, what) {   // an edit or back-to-automatic job; downloadEnded() reports it and offers Undo
     if (!IN_APP) { toast(`Would save ${what} (mockup)`); return Promise.resolve(); }
@@ -1331,8 +1346,13 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           h("td", { class: "ed-lockcell" }, (r.locked || []).length ? h("span", { class: "lockbadge", title: `Set by hand: ${lockList(r.locked)}` }, icon("lock")) : null));
       })))) : null;
     const coverLocked = lockedOn("cover");
-    const coverRow = coverLocked ? h("div", { class: "ed-cover" }, h("span", { class: "note" }, one ? "The cover was set by hand." : `The cover was set by hand on ${coverLocked} of ${rows.length}.`),
-      lockBtn("cover", null)) : null;
+    const albs = [...new Set(rows.map(r => L.songs.find(s => s.id === r.id)?.alb).filter(a => a !== undefined))];
+    const coverRow = h("div", { class: "ed-cover" },
+      albs.length === 1 ? cover(L.albums[albs[0]], "ed-art") : h("span", { class: "ed-art ed-art-many" }, icon("album")),
+      h("div", { class: "ed-cover-txt" }, h("b", {}, "Cover"),
+        h("small", {}, coverLocked ? (one ? "Set by hand" : `Set by hand on ${coverLocked} of ${rows.length}`) : albs.length > 1 ? "Each song keeps its album's cover" : "From the album")),
+      h("button", { class: "btn small", type: "button", id: "edCover", onclick: () => coverSheet(rows) }, icon("album"), "Change Cover…"),
+      coverLocked ? lockBtn("cover", null) : null);
     let allArmed = false;
     const allBtn = anyLocked ? h("button", { class: "btn ghost small", type: "button", id: "edUnlockAll",
       onclick: e => {
@@ -1344,7 +1364,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const close = sheet("Edit", h("div", { class: "tagedit" },
       h("h3", {}, one ? "Edit song" : album ? "Edit album" : `Edit ${plural(rows.length, "song")}`),
       h("p", { class: "note ed-sub" }, title, one && rows[0].file ? h("span", { class: "dim" }, ` · ${rows[0].file}`) : null),
-      genreList, grid, tracks, coverRow,
+      genreList, grid, coverRow, tracks,
       h("p", { class: "note ed-help" }, icon("lock"), "Fields you change stay as you set them: no download or re-check changes them again. Click a lock to undo that."),
       err,
       h("div", { class: "row ed-actions" },
@@ -1374,6 +1394,68 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       const done = n ? startEdit({ kind: "edit", request: { action: "fields", edits } }, `changes to ${plural(n, "song")}`) : Promise.resolve();
       if (unlock.size) done.then(() => unlockSongs(rows, [...unlock], `${lockList([...unlock])} back to automatic`));
     }
+  }
+  // Change Cover: a picture file, the album's front from the Cover Art Archive, or another album's cover.
+  // Each shows a preview first; Apply puts it into every song's file and locks "cover".
+  function coverSheet(rows) {
+    const ids = rows.map(r => r.id), groups = [...new Set(rows.map(r => r.mb_releasegroupid).filter(Boolean))];
+    let choice = null;   // the "cover" edit's source, once a preview is showing
+    const preview = h("div", { class: "cv-preview" }, h("span", { class: "note" }, "Pick where the cover comes from."));
+    const apply = h("button", { class: "btn primary", type: "button", id: "cvApply", disabled: true, onclick: () => {
+      close(); startEdit({ kind: "edit", request: { action: "cover", ids, source: choice } }, `the new cover for ${plural(ids.length, "song")}`);
+    } }, "Use This Cover");
+    const show = (src, uri, note) => {
+      choice = uri || (src && src.kind === "caa" && groups.length > 1) ? src : null;
+      apply.disabled = !choice;
+      preview.replaceChildren(uri ? h("img", { src: uri, alt: "The chosen cover" }) : null, note ? h("span", { class: "note" }, note) : null);
+    };
+    const busy = text => preview.replaceChildren(h("span", { class: "note" }, text));
+    const failed = e => show(null, null, `Couldn't get it (${errText(e)})`);
+    const panes = {
+      file: () => h("div", {}, h("p", { class: "note" }, "A JPEG, PNG or WebP picture from your PC. It's cropped to a square and sized like your other covers."),
+        h("button", { class: "btn", type: "button", id: "cvFile", onclick: () => {
+          if (!IN_APP) { toast("Would open Windows' file picker (mockup)"); return; }
+          busy("Reading the picture…");
+          window.pywebview.api.choose_cover().then(r => r ? show({ kind: "file", token: r.token }, r.preview) : show(null, null, "No picture chosen."), failed);
+        } }, icon("folder"), "Choose a Picture…")),
+      caa: () => {
+        if (!groups.length) return h("p", { class: "note" }, "MusicBrainz doesn't know which album these songs are on, so there's no cover to fetch. Use a picture file or another album's cover.");
+        if (groups.length > 1) { queueMicrotask(() => show({ kind: "caa" }, null, "These songs are on different albums: each gets its own album's front cover.")); return h("p", { class: "note" }, "From the Cover Art Archive, MusicBrainz's library of covers."); }
+        queueMicrotask(() => {
+          if (!IN_APP) { show(null, null, "Would fetch the album's cover (mockup)"); return; }
+          busy("Fetching the album's cover…");
+          window.pywebview.api.cover_preview("caa", groups[0]).then(r => r.preview ? show({ kind: "caa" }, r.preview) : show(null, null, "The Cover Art Archive has no cover for this album."), failed);
+        });
+        return h("p", { class: "note" }, "The album's front cover from the Cover Art Archive, MusicBrainz's library of covers.");
+      },
+      album: () => {
+        const grid = h("div", { class: "cv-albums" }), q = h("input", { class: "select", type: "search", placeholder: "Find an album", "aria-label": "Find an album", style: "width:100%" });
+        const fill = () => {
+          const f = norm(q.value), list = L.albums.filter(a => a.cover && (!f || norm(`${a.name} ${a.artist}`).includes(f))).slice(0, 48);
+          grid.replaceChildren(...list.map(a => h("button", { type: "button", class: "cv-tile", title: `${a.name} — ${a.artist}`, onclick: () => {
+            const songs = a.songs.map(i => L.songs[i]), from = songs.find(s => s.rg && s.n) || songs[0];   // the song the album's picture is read from
+            grid.querySelectorAll(".cv-tile").forEach(t => t.removeAttribute("aria-pressed"));
+            grid.querySelectorAll(".cv-tile")[list.indexOf(a)].setAttribute("aria-pressed", "true");
+            show({ kind: "song", id: from.id }, a.cover, `${a.name} — ${a.artist}`);
+          } }, h("img", { src: a.cover, alt: "", loading: "lazy" }))));
+          if (!list.length) grid.append(h("span", { class: "note" }, "No album with a cover matches."));
+        };
+        q.addEventListener("input", fill); fill();
+        setTimeout(() => q.focus(), 0);
+        return h("div", {}, q, grid);
+      },
+    };
+    const body = h("div", { class: "cv-body" });
+    const tabs = h("div", { class: "seg", role: "group", "aria-label": "Where the cover comes from" }, [["file", "From a File"], ["caa", "From MusicBrainz"], ["album", "From Another Album"]].map(([k, t]) =>
+      h("button", { type: "button", "aria-pressed": "false", id: "cvTab-" + k, onclick: e => {
+        tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
+        show(null, null, null); body.replaceChildren(panes[k]());
+      } }, t)));
+    const close = sheet("Change cover", h("div", { class: "tagedit" },
+      h("h3", {}, "Change cover"), h("p", { class: "note ed-sub" }, plural(ids.length, "song"), " get", ids.length === 1 ? "s" : "", " it. It stays as you set it: no download or re-check changes it."),
+      h("div", { class: "row" }, tabs), body, preview,
+      h("div", { class: "row ed-actions" }, apply, h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel"))));
+    tabs.querySelector(groups.length ? "#cvTab-caa" : "#cvTab-file").click();
   }
   // Selection in song tables: ticks (shift-click a tick for a range) and a bar to edit, play or delete them
   const SEL = new Set();
@@ -2785,7 +2867,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // ---------- a small dialog ----------
   function sheet(label, ...content) {
     const back = h("div", { class: "sheet-back", onclick: e => { if (e.target === back) close(); } });
-    const onKey = e => { if (e.key === "Escape") close(); };
+    const onKey = e => { if (e.key === "Escape" && [...document.querySelectorAll(".sheet-back")].at(-1) === back) close(); };   // the top one only
     function close() { back.remove(); document.removeEventListener("keydown", onKey); }
     back.append(h("div", { class: "sheet wide", role: "dialog", "aria-modal": "true", "aria-label": label }, h("div", {}, ...content)));
     document.body.append(back);

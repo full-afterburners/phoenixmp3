@@ -208,12 +208,30 @@ try {
     check("Undo asks Python to put the last edit back", await waitFor(`window.__edJobs.length === 2 && window.__edJobs[1].request.action === 'undo'`, 3000));
     await waitFor(`!!document.querySelector('.album-hero') && document.querySelectorAll('.tbl tbody .editbtn').length > 0`, 15000);
     await new Promise(r => setTimeout(r, 1500));   // the library reload after the faked edit redraws the page
+    // Change Cover: the Cover Art Archive preview is real (read-only); applying another album's cover is faked
+    await js(`document.getElementById('editAlbum').click()`);
+    await waitFor(`!!document.getElementById('edCover')`, 10000);
+    await js(`document.getElementById('edCover').click()`);
+    check("Change Cover opens on MusicBrainz's cover for the album", await waitFor(`!!document.querySelector('.cv-preview img[src^="data:image/jpeg"]') || /has no cover|Couldn't get it/.test(document.querySelector('.cv-preview')?.innerText || '')`, 30000),
+      await js(`document.querySelector('.cv-preview')?.innerText || 'a preview'`));
+    await js(`document.getElementById('cvTab-album').click()`);
+    await waitFor(`document.querySelectorAll('.cv-tile').length > 1`, 5000);
+    await js(`document.querySelectorAll('.cv-tile')[1].click()`);
+    check("picking another album shows its cover and enables Use This Cover", await waitFor(`!!document.querySelector('.cv-preview img') && !document.getElementById('cvApply').disabled`, 3000));
+    const nj = await js(`window.__edJobs.length`);
+    await js(`document.getElementById('cvApply').click()`);
+    check("Use This Cover sends a cover edit for every song of the album", await waitFor(`window.__edJobs.length === ${nj + 1}`, 3000) &&
+      await js(`(() => { const r = window.__edJobs.at(-1).request; return r.action === 'cover' && r.source.kind === 'song' && Number.isInteger(r.source.id) && r.ids.length === ${nRows}; })()`),
+      await js(`JSON.stringify(window.__edJobs.at(-1))`));
+    await js(`document.querySelectorAll('.sheet-back').forEach(b => b.remove())`);   // the edit sheet underneath
+    await new Promise(r => setTimeout(r, 2500));
+    const nt = await js(`window.__edJobs.length`);
     const t0 = await js(`document.querySelector('.tbl tbody tr td:nth-child(3)').firstChild.textContent`);
     await js(`document.querySelector('.tbl tbody .editbtn').click()`);
     check("a song's edit button opens it alone, with its title", await waitFor(`document.getElementById('ed-title')?.value === ${JSON.stringify(t0)}`, 10000), t0);
     await js(`(() => { const t = document.getElementById('ed-title'); t.value = t.value + ' (test)'; t.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('edSave').click(); })()`);
-    check("Save sends just that song's new title", await waitFor(`window.__edJobs.length === 3`, 3000) &&
-      await js(`(() => { const e = window.__edJobs[2].request.edits; const ids = Object.keys(e); return ids.length === 1 && Object.keys(e[ids[0]]).join() === 'title' && e[ids[0]].title === ${JSON.stringify(t0 + " (test)")}; })()`));
+    check("Save sends just that song's new title", await waitFor(`window.__edJobs.length === ${nt + 1}`, 3000) &&
+      await js(`(() => { const e = window.__edJobs.at(-1).request.edits; const ids = Object.keys(e); return ids.length === 1 && Object.keys(e[ids[0]]).join() === 'title' && e[ids[0]].title === ${JSON.stringify(t0 + " (test)")}; })()`));
     await waitFor(`!document.querySelector('.sheet')`, 3000);
     await new Promise(r => setTimeout(r, 1500));
     // ticks: two songs from different albums on the Songs page -> one sheet, mixed album
