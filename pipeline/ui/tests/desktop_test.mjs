@@ -335,9 +335,8 @@ try {
   // they're tested in a sandbox copy of the app)
   await js(`location.hash = 'prefs'`);
   const real = await js(`window.pywebview.api.get_settings()`);
-  check("Preferences show the real settings", await waitFor(`!!document.getElementById('musicFolder')`, 10000) &&
-    await js(`document.getElementById('musicFolder').textContent === ${JSON.stringify(real.folder)} &&
-      [...document.querySelectorAll('[aria-label=format] button')].find(b => b.getAttribute('aria-pressed') === 'true')?.textContent.toLowerCase() === ${JSON.stringify(real.settings.format)}`),
+  check("Preferences show the real settings", await waitFor(`!!document.getElementById('manageFolder')`, 10000) &&
+    await js(`[...document.querySelectorAll('[aria-label=format] button')].find(b => b.getAttribute('aria-pressed') === 'true')?.textContent.toLowerCase() === ${JSON.stringify(real.settings.format)}`),
     real.folder);
   check("bad settings are refused", (await js(`window.pywebview.api.save_settings({format: 'wav'}).then(() => 'saved', e => e.message)`)).includes("can't set"));
   // Start page (Appearance): shows the saved one (Albums unless picked), and a page without a hash opens it

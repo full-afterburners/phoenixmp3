@@ -475,6 +475,8 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
   background: none; color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
 .mf-add:hover, .mf-add:focus-visible { border-color: var(--accent); background: var(--accent-soft); outline: none; }
 .mf-add > .i { width: 22px; height: 22px; color: var(--accent); }
+.mf-add + .mf-add { margin-top: 10px; }
+.mf-layout .seg { margin-left: 4px; }
 .mf-add b { display: block; font-weight: 700; }
 .mf-add small { color: var(--ink-2); }
 .mf-foot { max-width: 75ch; }
@@ -684,7 +686,6 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 .sheet .err { color: var(--bad); font-size: 12px; margin-top: 8px; }
 .switch input:disabled + span { opacity: .4; }
 .switch input:disabled { cursor: default; }
-.folder-path { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
 
 /* the music folder isn't there (a drive unplugged): a strip above the page, the library still browsable */
 .folder-banner { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 0 28px 4px;
@@ -1111,7 +1112,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
   const cover = (al, cls = "art") => al && al.cover ? h("img", { class: cls, src: al.cover, alt: "", loading: "lazy" }) : placeholder(al ? al.name : "?", cls + " art-ph");
   let toastTimer;
-  function openMusicFolder() {   // sidebar "Music Folder" and Preferences > Music folder > Open
+  function openMusicFolder() {   // sidebar "Music Folder" and the Music Folders page's Open
     if (!IN_APP) { toast(`Would open the ${L ? L.folder : "music"} folder`); return; }
     apiReady.then(() => window.pywebview.api.open_music_folder()).catch(e => toast(`Couldn't open it (${errText(e)})`));
   }
@@ -1964,7 +1965,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const total = r.new + r.have;
     if (!total && !r.covers) { toast(r.protected || r.unreadable ? "No songs there that can be imported" : "No music found in that folder"); return; }
     const opt = { better: true, covers: false };
-    // the keep_tags setting (Preferences > Keep imported tags), shown and changed here too
+    // the keep_tags setting: changed only here (it was a Preferences switch until 2026-11-30)
     const keep = h("input", { type: "checkbox", class: "chk", id: "impKeepTags", checked: true,
       onchange: e => { const v = e.target.checked; window.pywebview.api.save_settings({ keep_tags: v })
         .catch(err => { e.target.checked = !v; toast(`Couldn't save (${errText(err)})`); }); } });
@@ -4536,15 +4537,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         onchange: e => { const v = e.target.checked; save({ [key]: v }).then(() => after && after(), () => { e.target.checked = !v; }); } });
       return h("label", { class: "switch" }, input, h("span", {}));
     };
-    const example = h("code", {});
-    const showEx = () => example.textContent = s.layout === "flat" ? "Artist - Title.m4a" : "Artist\\Album\\Title.m4a";
-    showEx();
     const pauseText = v => v ? `about ${Math.round(v * 1.5)} s` : "no wait";
     const pauseOut = h("span", { class: "note", style: "width:70px" }, pauseText(s.pause));
     const small = sw("small_art", "smArt");
     const syncSmall = () => { small.querySelector("input").disabled = !s.square_art; };
     syncSmall();
-    const folder = h("code", { class: "folder-path", id: "musicFolder", title: r.folder }, r.folder);
     const confirmRow = h("div", { class: "pref", hidden: true },
       h("div", {}, h("b", {}, "Re-file every song?"), h("small", {}, "Songs whose genre you set by hand keep it. Nothing downloads; it uses saved Last.fm tags, and looks up songs that have none yet.")),
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = true }, "Cancel"),
@@ -4558,16 +4555,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
             h("div", { class: "range" }, h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs",
               oninput: e => { pauseOut.textContent = pauseText(+e.target.value); }, onchange: e => save({ pause: +e.target.value }).catch(() => {}) }), pauseOut)))),
         h("div", { class: "group" }, h("h3", {}, "Library"), h("div", { class: "card" },
-          pref("Music folder", "Where your library lives, where downloads go, how much matching may change music you put there yourself, and its backup.",
-            h("div", { class: "row" }, folder, h("button", { class: "btn", type: "button", id: "manageFolder", onclick: () => go("folder") }, icon("folder"), "Music Folder…"))),
-          h("div", { class: "pref" }, h("div", {}, h("b", {}, "Folder layout"), h("small", {}, "Example: ", example)), seg("layout", { flat: "One folder", folders: "Artist / Album" }, showEx)),
+          pref("Music folders", "Where your music lives, where downloads go and how they're named, matching, importing a folder and backups have their own page.",
+            h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "manageFolder", onclick: () => go("folder") }, icon("folder"), "Open Music Folders"))),
           pref("Square cover art", "Crops YouTube's widescreen thumbnails to square.", sw("square_art", "sqArt", syncSmall)),
           pref("Small cover art", "300 px instead of 500, for players that struggle with big images.", small),
           pref("Even out loudness", "ReplayGain tags (and iTunes Sound Check), so songs play at the same volume. Tagging gets a bit slower.", sw("replaygain", "rg")),
           pref("Playlist files", "Writes an .m3u8 for each of My Playlists when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf")),
-          pref("Import a folder", "Brings in music you already have: copies it into your library and tags it like a download. Songs you have are skipped, unless the folder's copy is better quality.",
-            h("button", { class: "btn", type: "button", id: "prefImport", onclick: () => importFolder() }, icon("folder"), "Import a Folder…")),
-          pref("Keep imported tags", "Music you bring in with Import a Folder keeps the title, artist, album, genre and cover it already has; MusicBrainz only fills in what's missing. Off: it's tagged like a download.", sw("keep_tags", "keepTags")),
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
           pref("Deleting songs", "Delete (on a song's row or an album page) sends the files to the Recycle Bin, so you can put them back from there.", h("span", {})),
           pref("Set by hand", "Fields you change in Edit (the pencil on a song's row, or Edit on an album) stay as you set them, and so do the tags of music you imported. Unlock them and phoenixmp3 works them out again.", handEdits()),
@@ -4595,10 +4588,6 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       onclick: e => { s[key] = v; [...e.target.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === e.target))); saved(); } }, t)));
     const sw = (key, id) => h("label", { class: "switch" }, h("input", { type: "checkbox", id, checked: s[key], role: "switch", onchange: e => { s[key] = e.target.checked; saved(); } }), h("span", {}));
     const pref = (title, desc, control) => h("div", { class: "pref" }, h("div", {}, h("b", {}, title), h("small", {}, desc)), control);
-    const example = h("code", {}, "");
-    const showEx = () => example.textContent = s.layout === "flat" ? "mgk - drunk face.m4a" : "mgk\\Tickets To My Downfall\\drunk face.m4a";
-    const layoutSeg = seg("layout", { flat: "One folder", folders: "Artist / Album" });
-    layoutSeg.addEventListener("click", showEx); showEx();
     const pauseOut = h("span", { class: "note", style: "width:40px" }, s.pause + " s");
     const confirmRow = h("div", { class: "pref", hidden: true },
       h("div", {}, h("b", {}, "Re-file every song?"), h("small", {}, "Songs whose genre you set by hand keep it. Nothing downloads; it uses saved Last.fm tags.")),
@@ -4612,8 +4601,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Pause between songs", "A wait after each song avoids blocking.", h("div", { class: "range" },
             h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs", oninput: e => { s.pause = +e.target.value; pauseOut.textContent = s.pause + " s"; }, onchange: saved }), pauseOut)))),
         h("div", { class: "group" }, h("h3", {}, "Library"), h("div", { class: "card" },
-          pref("Music folder", "Where finished songs go.", h("div", { class: "row" }, h("code", {}, L.folder), h("button", { class: "btn", type: "button", onclick: () => toast("Would open a folder picker") }, "Change…"))),
-          h("div", { class: "pref" }, h("div", {}, h("b", {}, "Folder layout"), h("small", {}, "Example: ", example)), layoutSeg),
+          pref("Music folders", "Where your music lives, where downloads go and how they're named, and backups have their own page.",
+            h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => go("folder") }, icon("folder"), "Open Music Folders"))),
           pref("Square cover art", "Crops YouTube's wide thumbnails to square.", sw("square_art", "sqArt")),
           pref("Small cover art", "Smaller files for old iPods.", sw("small_art", "smArt")),
           pref("Even out loudness", "ReplayGain, so songs play at the same volume.", sw("replaygain", "rg")),
@@ -4855,6 +4844,27 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     show(x.label);
     return box;
   }
+  // the main card's "Named like": how downloads are laid out in the downloads folder (settings.layout;
+  // was Preferences > Folder layout)
+  function layoutRow() {
+    const example = h("code", { id: "layoutExample" });
+    const opts = { flat: "One folder", folders: "Artist / Album" };
+    let current = null;
+    const show = () => { example.textContent = current === "flat" ? "Artist - Title.m4a" : "Artist\\Album\\Title.m4a"; };
+    const seg = h("div", { class: "seg", role: "group", "aria-label": "Folder layout for downloads" },
+      Object.entries(opts).map(([v, t]) => h("button", { type: "button", "aria-pressed": "false", "data-v": v, onclick: e => {
+        const btn = e.currentTarget;
+        window.pywebview.api.save_settings({ layout: v }).then(() => {
+          current = v; show(); toast("Saved: applies to your next download");
+          [...seg.children].forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        }, err => toast(`Couldn't save (${errText(err)})`));
+      } }, t)));
+    window.pywebview.api.get_settings().then(r => {
+      current = r.settings.layout; show();
+      [...seg.children].forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === current)));
+    }, () => {});
+    return h("div", { class: "mf-dl mf-layout" }, icon("list"), h("span", {}, "Named like ", example), seg);
+  }
   // one card per music folder: the main one (downloads, backup, move or switch) and each other one
   function folderCard(x, main, redraw) {
     const there = x.state === "ok";
@@ -4893,6 +4903,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           main ? h("div", { class: "mf-dl" }, icon("get"), h("span", {}, "Downloads go to ", h("code", { id: "downloadsFolder", title: x.downloads }, dlRel || "this folder itself")),
             h("button", { class: "btn ghost small", type: "button", id: "chooseDownloads", disabled: !there, onclick: () => window.pywebview.api.choose_downloads()
               .then(n => { if (n) { toast("Downloads folder changed"); redraw(); } }, e => toast(`Couldn't change it (${errText(e)})`)) }, "Change…")) : null,
+          main ? layoutRow() : null,
           h("div", { class: "row mf-actions" }, ...actions))),
       matchingBlock(main ? 0 : x.index, x.matching, there));
   }
@@ -4915,6 +4926,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         ...(f.extras || []).map(x => folderCard(x, false, redraw))),
       h("button", { class: "mf-add", type: "button", id: "addExtra", onclick: addExtra }, icon("plus"),
         h("span", {}, h("b", {}, "Add a Music Folder…"), h("small", {}, "Keep some music apart, on another drive if you like. Downloads never go there."))),
+      h("button", { class: "mf-add", type: "button", id: "prefImport", onclick: () => importFolder() }, icon("get"),
+        h("span", {}, h("b", {}, "Import a Folder…"), h("small", {}, "Copies music from somewhere else (a USB stick, an old drive) into your library and tags it like a download. Songs you have are skipped, unless the folder's copy is better quality."))),
       h("p", { class: "note mf-foot" }, "Matching decides how much MusicBrainz may change the music in a folder. A backup of your library is saved in the main folder after every change, so a new PC or a reinstall can pick up where you left off."));
   }
   // Scan for New Songs, always through a preview: how many new songs, where, and songs deeper than the

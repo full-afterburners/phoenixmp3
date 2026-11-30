@@ -43,11 +43,12 @@ Music Folders, at the bottom of the sidebar, shows each music folder as a card:
 If there are playlists you keep adding songs to, add them in My Playlists. After that,
 Update checks those playlists for new songs that have been added and downloads them.
 
-Preferences has the format (AAC or MP3), where songs go and the rest of the settings.
-Songs MusicBrainz couldn't match keep YouTube's tags; Preferences > Songs without a match
-looks them up again (or checks every song again with the current rules). Music you import
-with Import a Folder keeps the tags and cover it already has; MusicBrainz only fills in what's
-missing (Preferences > Keep imported tags turns this off).
+Preferences has the format (AAC or MP3) and the rest of the settings; where songs go and how
+they're named is on the Music Folders page. Songs MusicBrainz couldn't match keep YouTube's
+tags; Preferences > Songs without a match looks them up again (or checks every song again with
+the current rules). Music you import with Import a Folder (Get Music or the Music Folders page)
+keeps the tags and cover it already has; MusicBrainz only fills in what's missing (untick "Keep the
+tags these files already have" on the import sheet to turn this off).
 
 To fix a song's tags yourself, click the pencil on its row (or Edit on an album page, or tick
 several songs and click Edit). You can change the title, artist, album, year, track number,
