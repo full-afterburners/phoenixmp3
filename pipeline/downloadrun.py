@@ -32,6 +32,7 @@ from pathlib import Path
 
 import core
 import importfolder
+import librarydelete
 import musicinfo
 import myplaylists
 import playlistrun
@@ -567,10 +568,11 @@ class DownloadRun:
         yt["dead"] += again["dead"]
         yt["blocked"] = yt["blocked"] or again["blocked"]
 
-    def _tag(self, s: dict, run_cfg: str, preset: dict | None, keep: bool = False) -> dict:
+    def _tag(self, s: dict, run_cfg: str, preset: dict | None, keep: bool = False, moved_in: bool = False) -> dict:
         """Everything after downloading: prep, identify, import, then the album-wide and extra steps.
         keep: music the user already had (Import a Folder, Scan Music Folder) with the keep_tags setting
-        on: the files' own tags and cover stay, identify only fills in what's missing."""
+        on: the files' own tags and cover stay, identify only fills in what's missing.
+        moved_in: the files were moved out of the music folder (Scan): never deleted, see _drop_extra."""
         n_files = len(core.raw_songs())
         IDENTIFY_RUN.unlink(missing_ok=True)   # albums.py's list of this run's decisions starts empty
         self._step("clean", "active", 0, n_files)
@@ -607,10 +609,7 @@ class DownloadRun:
             self._log(f"  Skipped, already in your library: {core.strip_id(p.stem)}")
             vid = (ID_IN_NAME.search(p.name) or [None, None])[1]
             self._song(lambda x: x["video"] == vid and vid, state="have", note="Already in your library")
-            try:
-                p.unlink()
-            except OSError:
-                pass
+            self._drop_extra(p, moved_in)
         # songs MusicBrainz/AcoustID didn't answer for on an earlier run: asked again now
         retried = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", "pending"], progress=False)
         self._step("tag", "done", n_files)
@@ -620,6 +619,20 @@ class DownloadRun:
         return {"files": n_files, "dupes": len(dupes), "asis": decided["unmatched"], "matched": n_matched,
                 "pending": decided["pending"] + retried["pending"],
                 "albums": sum(1 for ln in album_log if 'album "' in ln or '" -> "' in ln)}
+
+    def _drop_extra(self, p: Path, moved_in: bool) -> None:
+        """The extra copy of a song the library already has. A download or an Import a Folder copy is
+        deleted (the original is still on YouTube or in the folder). A Scan Music Folder song was moved
+        out of the music folder: it's the only copy, so it goes to the Recycle Bin, or stays in
+        newdownloads if Windows won't take it."""
+        try:
+            if moved_in:
+                librarydelete.to_recycle_bin(p)
+                self._log(f"    (moved to the Recycle Bin: {p.name})")
+            else:
+                p.unlink()
+        except OSError as e:
+            self._log(f"  couldn't remove the extra copy {p.name} ({e}), left in newdownloads")
 
     def _scan(self) -> dict:
         """Preferences > Scan Music Folder: songs put straight into the music folder are moved into
@@ -790,7 +803,8 @@ class DownloadRun:
                 imported = self._scan()
             # Always, like the classic window, even with nothing new: prunelib forgets deleted songs
             # and fillgenres backfills Last.fm tags for older songs on every run.
-            tagged = self._tag(s, run_cfg, preset, keep=s["keep_tags"] and job["kind"] in ("import", "scan"))
+            tagged = self._tag(s, run_cfg, preset, keep=s["keep_tags"] and job["kind"] in ("import", "scan"),
+                               moved_in=job["kind"] == "scan")
             if imported:
                 importfolder.relink(imported["links"])   # playlist files follow songs replaced by better copies
             if plists and s["playlist_files"]:

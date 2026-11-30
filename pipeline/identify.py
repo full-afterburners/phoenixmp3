@@ -20,6 +20,10 @@
 #       ("Aiju Remix" vs "Vaski remix") is never taken.
 #     - Renamed artists ("Kanye West" -> "Ye"): a recording the fingerprint names, with the same title,
 #       version and length, is taken even though the artist doesn't match.
+#     - A file without a real title ("Track 01", none) gets artist/title from its file name first
+#       ("07 - Basket Case"; tagnames.from_name), and that name is written even when nothing matches.
+#       When it (or the file) has no usable name, the fingerprint alone may name it: AcoustID near-certain
+#       (FP_ONLY_SCORE) and its fitting recordings clearly one song (fingerprint_only).
 #     - Live recordings only for titles that say "live", unless MusicBrainz has no other recording of
 #       the song by that artist (jazz albums recorded live, "Like A Version").
 #     - A service that doesn't answer (MusicBrainz or AcoustID busy, rate limited, offline) is asked
@@ -50,6 +54,7 @@
 # user already had keeps the tags it came with; only empty or placeholder fields ("Unknown Artist",
 # "Track 01") are filled, and its album stays whole (see restore_locked). The kept fields go into
 # phx_locked (stored by albums.py), so nothing changes them later.
+import collections
 import json
 import logging
 import os
@@ -66,6 +71,7 @@ from beets.library import Item
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "beetsplugins"))
 from versionguard import versions  # noqa: E402  (the one list of version words)
+from tagnames import ID_IN_NAME, from_name, real  # noqa: E402  (what counts as a real tag)
 
 AUDIO = {".m4a", ".mp3"}
 # {song key: {"status", "moved", "locked"}} for albums.py, which stores the status (and kept fields) on
@@ -76,6 +82,8 @@ WAITS = (10, 30, 90)          # seconds before asking a service that didn't answ
 GIVE_UP_AFTER = 2             # songs in a row without an answer: the service is down, stop for now
 LENGTH_GAP = 15               # seconds between a song and an album track of the same title
 FP_LENGTH_GAP = 10            # seconds, for a fingerprint recording taken despite another artist name
+FP_ONLY_SCORE = 0.9           # AcoustID score needed to name a file that has no usable name at all
+FP_ONLY_MAJORITY = 2 / 3      # share of AcoustID's fitting recordings that must be that one song
 HOME_YEARS = 3                # an album more than this many years after the song came out isn't its home (an early
                               # single or EP's songs do belong on the debut album 2 years later: "Ocean Eyes")
 RELEASES_TRIED = 3            # releases of a group whose track lists are checked
@@ -224,10 +232,11 @@ class Services:
         self.match, self.Source, self.chroma, self.sources = match, Source, chroma, metadata_plugins
         self.api, self.log, self._kept = MusicBrainzAPI(), logging.getLogger("identify"), {}
         self.fingerprint: list[dict] = []
+        self.fp_score = 0.0
         original = acoustid.lookup
 
         def lookup(*args, **kwargs):   # beets' chroma swallows AcoustID errors: that looked like "no match"
-            self.fingerprint = []
+            self.fingerprint, self.fp_score = [], 0.0
             try:
                 res = original(*args, **kwargs)
             except acoustid.WebServiceError as e:
@@ -235,8 +244,11 @@ class Services:
             if res.get("status") != "ok":
                 raise NoAnswer(f"AcoustID: {(res.get('error') or {}).get('message') or res.get('status')}")
             best = (res.get("results") or [{}])[0]
-            if best.get("score", 0) >= 0.5:
-                self.fingerprint = [{"id": r.get("id"), "length": r.get("duration")} for r in best.get("recordings") or []]
+            self.fp_score = best.get("score", 0)
+            if self.fp_score >= 0.5:
+                self.fingerprint = [{"id": r.get("id"), "length": r.get("duration"), "title": r.get("title") or "",
+                                     "artists": [a.get("name") or "" for a in r.get("artists") or []]}
+                                    for r in best.get("recordings") or []]
             return res
 
         acoustid.lookup = lookup
@@ -382,6 +394,35 @@ def live_only(svc, item, candidates):
     return min(ok, key=lambda c: abs(c.info.length - item.length)) if ok else None
 
 
+def fingerprint_only(svc, item):
+    """A file without a usable name (no tags, "Unknown Artist", a title guessed from "track a.m4a"):
+    AcoustID's recording on its own, only when the fingerprint is near-certain (FP_ONLY_SCORE), the
+    recordings it names (length within FP_LENGTH_GAP; by the file's artist, when it has a real one) are
+    clearly one song (FP_ONLY_MAJORITY of them, at least two, or the only one: AcoustID's lists carry
+    some noise, a cover band's take or a mislabelled upload of the same length), and MusicBrainz has
+    them. Of duplicate recordings, the one on the artist's own releases, not only on live albums."""
+    if svc.fp_score < FP_ONLY_SCORE:
+        return None
+    fits = [r for r in svc.fingerprint if r["title"] and r["artists"] and close(r["length"], item.length, FP_LENGTH_GAP)]
+    if real("artist", item.artist):
+        want = plain(first_artist(item.artist))
+        fits = [r for r in fits if any(plain(a) == want for a in r["artists"])]
+    songs = collections.Counter((title_key(r["title"]), plain(r["artists"][0])) for r in fits)
+    if not songs:
+        return None
+    (song, n), = songs.most_common(1)
+    if not (len(fits) == 1 or (n >= 2 and n >= FP_ONLY_MAJORITY * len(fits))):
+        return None   # AcoustID names more than one song about equally: no guess
+    recs = [r for r in fits if (title_key(r["title"]), plain(r["artists"][0])) == song]
+    from beets.autotag.match import TrackMatch
+    infos = svc.ask(lambda: list(svc.sources.tracks_for_ids([r["id"] for r in recs])))
+    cands = [TrackMatch(svc.match.track_distance(item, i, incl_artist=False), i, item) for i in infos if i]
+    if not cands:
+        return None
+    cands = [c for c in cands if not only_on_live_albums(svc, c.info)] or cands
+    return min(cands, key=lambda c: (-own_releases(svc, c.info), c.info.track_id))
+
+
 def find_recording(svc, item):
     """(TrackMatch or None, how). item.artist/title are set to the search terms that were used."""
     known = None
@@ -413,6 +454,10 @@ def find_recording(svc, item):
     if fallback or known:
         return fallback or known
     item.artist, item.title = terms[0]   # unmatched: keep the cleaned artist and title
+    if not (real("artist", item.artist) and real("title", item.title)) or item.get("phx_name_guess"):
+        pick = fingerprint_only(svc, item)
+        if pick:
+            return pick, "fingerprint only"
     return None, "no match"
 
 
@@ -642,33 +687,6 @@ IDENTITY = ("title", "artist", "artists", "artist_sort")
 ALBUM_BLOCK = ("album", "albumartist", "albumartist_sort", "track", "tracktotal", "disc", "disctotal",
                "year", "month", "day")
 KEEPABLE = IDENTITY + ALBUM_BLOCK + ("genres",)
-JUNK_TEXT = {"unknown", "unknown artist", "unknown album", "unknown title", "untitled", "no artist", "no album",
-             "no title", "artist", "album", "title", "track"}
-JUNK_TITLE = re.compile(r"^(?:track|audio\s*track|piste|titel|pista)\s*\d+$", re.I)
-JUNK_GENRE = {"music", "other", "others", "unknown", "none", "misc", "genre"}
-ID_IN_NAME = re.compile(r"\[[0-9A-Za-z_-]{11}\]$")   # yt-dlp's file name: a download, not music you had
-
-
-def real(field: str, value) -> bool:
-    """A tag worth keeping: not empty and not a ripper's or tagger's placeholder ("Unknown Artist",
-    "Track 01", YouTube's "Music" genre)."""
-    if value in (None, "", 0) or value == []:
-        return False
-    if field == "genres":
-        return real("genre", value[0]) and value[0].strip().lower() not in JUNK_GENRE
-    if field == "artists":
-        return any(real("artist", v) for v in value)
-    if field == "year":
-        return 1000 <= int(value) <= time.localtime().tm_year + 1
-    if isinstance(value, str):
-        text = value.strip().strip("<>[]()").strip().lower()
-        if not text or text in JUNK_TEXT:
-            return False
-        if field == "title" and JUNK_TITLE.match(value.strip()):
-            return False
-        if field == "artist" and text == "various artists":   # fine as an album artist, not a song's
-            return False
-    return True
 
 
 def snapshot(item, fields) -> dict:
@@ -714,6 +732,20 @@ def tag_key(x) -> str:
     (the file name changes on import). albums.py finds the song by it."""
     return "tags:" + "|".join([plain(x.get("artist") or ""), plain(x.get("title") or ""),
                                plain(x.get("album") or ""), str(int(x.get("track") or 0))])
+
+
+def name_guess(item, stem: str) -> bool:
+    """A file without a real title tag ("Track 01", none): artist and title from its file name
+    (tagnames.from_name), so it can be searched for, isn't nameless in the library, and beets' duplicate
+    check (artist + title) doesn't take every nameless file for the same song. A guess is never kept as
+    the file's own tag. Returns whether it guessed."""
+    if real("title", item.title):
+        return False
+    item.artist, item.title = from_name(stem, item.artist)
+    for f in ("album", "albumartist"):
+        if not real(f, item.get(f)):
+            item[f] = ""   # "Unknown Album" would stay on a song that isn't matched
+    return True
 
 
 def has_cover(path) -> bool:
@@ -789,13 +821,26 @@ def inbox(run: Run, folder: Path, decide: str | None, keep: bool = False) -> Non
             or re.search(r"\[([0-9A-Za-z_-]{11})\]$", path.stem)
         before = snapshot(item, KEEPABLE)
         locks = file_locks(before, has_cover(path)) if keep and not ID_IN_NAME.search(path.stem) else set()
+        guessed = not vid and name_guess(item, path.stem)
+        guess = snapshot(item, ("artist", "title"))
+        if guessed:
+            item["phx_name_guess"] = 1   # lets find_recording try the fingerprint alone (memory only, never stored)
         key = vid.group(1) if vid else path.stem
         result = run.one(item, key, before, locks)
+        if guessed:
+            del item["phx_name_guess"]
         if decide:
-            out[path.name] = {**{k: item.get(k) for k in DECIDED}, **result, "locked": sorted(locks)}
+            out[path.name] = {**{k: item.get(k) for k in DECIDED}, **result, "locked": sorted(locks), "guessed": guessed}
             continue
-        written = result["status"] != "pending" and item.try_write()
-        if result["status"] != "pending" and not written:
+        if guessed and result["status"] == "pending":
+            # no answer, but the name from the file name still goes in (only that: the file is read again,
+            # without identify's half-made changes): a nameless file would be imported as "_" and look
+            # like every other nameless file to beets' duplicate check
+            item = Item.from_path(str(path))
+            item.update(guess)
+        write = result["status"] != "pending" or guessed
+        written = write and item.try_write()
+        if write and not written:
             print(f"  identify: couldn't write tags - {path.name}", flush=True)
         if not vid:
             run.rekey(key, tag_key(item if written else before))   # the tags the file now carries

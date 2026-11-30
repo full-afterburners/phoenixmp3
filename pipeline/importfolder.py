@@ -30,6 +30,7 @@ from mutagen.id3 import COMM, ID3
 import appdata
 import core
 import librarydelete
+import tagnames
 import writeplaylists
 
 sys.path.insert(0, str(core.PIPELINE / "beetsplugins"))
@@ -57,15 +58,17 @@ def _key(artist: str, title: str) -> tuple:
 
 def _tags(path: Path) -> dict:
     """artist, title, album, bitrate (kbps) and length of one file; artist/title from the file name
-    ("Artist - Title") when the tags have none."""
+    ("Artist - Title", "07 - Title") when the title tag is missing or a placeholder ("Track 01"), the
+    same way identify.py reads it (tagnames)."""
     m = mutagen.File(path, easy=True)
     if m is None:
         raise ValueError("not an audio file mutagen knows")
     g = lambda k: ((m.tags or {}).get(k) or [""])[0] if m.tags else ""
     artist, title = g("artist"), g("title")
-    if not title:
-        stem = re.sub(r"^\d+[\s.\-_]+", "", path.stem)   # "03 - Song" -> "Song"
-        artist, title = (stem.split(" - ", 1) if " - " in stem and not artist else (artist, stem))
+    if not tagnames.real("title", title):
+        artist, title = tagnames.from_name(path.stem, artist)
+    elif not tagnames.real("artist", artist):
+        artist = ""   # "Unknown Artist" isn't an artist for the duplicate check or the copy's name
     return {"artist": artist.strip(), "title": title.strip(), "album": g("album"),
             "bitrate": int(getattr(m.info, "bitrate", 0) or 0) // 1000, "length": round(getattr(m.info, "length", 0) or 0)}
 

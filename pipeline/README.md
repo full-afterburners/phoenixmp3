@@ -27,7 +27,9 @@ Every way in (a pasted link, a search, Import a Folder, Scan Music Folder) puts 
      live, remix, demo...); MusicBrainz's disambiguation note counts as part of its title
      ("Everlong", note "live, 2003..."), and a recording only live albums have counts as live.
      A live recording is used only when the title says "live", or when MusicBrainz has no
-     other recording of the song;
+     other recording of the song. A file with no title (or "Track 01") is named from its file
+     name ("07 - Basket Case"), and a file with no usable name at all can be named by the
+     fingerprint alone, when AcoustID is near-certain and its recordings agree on one song;
    - the home album: the artist's own album, else EP, else single that has the song (never a
      compilation; no later than a year after the song came out), its track number and the
      year the album first came out. Remixes keep their own single;
@@ -44,7 +46,9 @@ Every way in (a pasted link, a search, Import a Folder, Scan Music Folder) puts 
    fields go into the song's `phx_locked`, so albums.py, fillgenres and later Preferences checks
    leave them alone.
 6. beets imports the files as they are now (`import -A`): it checks for duplicates and moves
-   them into the music folder.
+   them into the music folder. The extra copy of a song you already have is deleted, except
+   after Scan Music Folder: that file was moved out of your music folder, so it goes to the
+   Recycle Bin.
 7. `albums.py` makes the album-wide decisions for the albums that got a song: the edition
    (the release holding the most of your songs of the album, so 13 standard songs plus 2 bonus
    tracks file all 15 under "Midnights (3am Edition)"), MusicBrainz's label for two albums of
