@@ -1025,8 +1025,10 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   let albumComplete = prefGet("phx-albums-complete", "") === "1";
   let albumSideId = null;   // the album open in the side panel
   const albumState = al => !al.total ? "unknown" : al.songs.length >= al.total ? "complete" : "incomplete";
-  // Complete Albums leaves singles out. The library doesn't store a release's type, so a release of up to
-  // SINGLE_MAX tracks counts as a single (singles with a B-side are still checked)
+  // Complete Albums greys everything but complete albums: incomplete ones, ones without a track count
+  // (mostly unmatched YouTube songs) and singles. The
+  // library doesn't store a release's type, so a release of up to SINGLE_MAX tracks counts as a single
+  // (singles with a B-side are still checked)
   const SINGLE_MAX = 1, isSingle = al => al.total > 0 && al.total <= SINGLE_MAX;
   const WALL_STEP = 1500;   // covers drawn at a time (big libraries)
   function viewAlbums() {
@@ -1041,14 +1043,14 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     let wallLimit = WALL_STEP, run = 0;
     const open = al => { albumSideId = al.id; albumSide(al, side); main.querySelectorAll("[data-al]").forEach(el => el.classList.toggle("cur", +el.dataset.al === al.id)); };
     const shownAlbums = () => L.albums.filter(a => !albumFilter.trim() || matchesAll(`${a.name} ${a.artist} ${a.genre || ""} ${a.year || ""}`, albumFilter));
-    const mark = (el, al) => { el.dataset.al = al.id; if (albumComplete && !isSingle(al) && albumState(al) === "incomplete") el.classList.add("al-incomplete"); if (al.id === albumSideId) el.classList.add("cur"); return el; };
+    const mark = (el, al) => { el.dataset.al = al.id; if (albumComplete && (isSingle(al) || albumState(al) !== "complete")) el.classList.add("al-incomplete"); if (al.id === albumSideId) el.classList.add("cur"); return el; };
     const counts = () => { const c = { complete: 0, incomplete: 0, unknown: 0, single: 0 }; L.albums.forEach(a => c[isSingle(a) ? "single" : albumState(a)]++); return c; };
     const sel = h("select", { class: "select", id: "albumSort", "aria-label": "Sort albums", onchange: e => { albumSort = e.target.value; fill(); } },
       ...Object.entries({ recent: "Recently Added", artist: "Artist", title: "Title", year: "Year" }).map(([v, t]) => h("option", { value: v, selected: v === albumSort }, t)));
     const fill = () => {
       const shown = shownAlbums(), my = ++run;
       let text = albumFilter.trim() ? `${shown.length} of ${plural(L.albums.length, "album")}` : `${plural(L.albums.length, "album")}, singles included`;
-      if (albumComplete) { const c = counts(); text += ` · ${c.complete} complete, ${c.incomplete} missing songs` + (c.unknown ? `, ${c.unknown} couldn't be checked (track count unknown)` : "") + (c.single ? `, ${plural(c.single, "single")} not checked` : ""); }
+      if (albumComplete) { const c = counts(); text += ` · ${c.complete} complete, ${c.incomplete} missing songs` + (c.unknown ? `, ${c.unknown} couldn't be checked (track count unknown)` : "") + (c.single ? `, ${plural(c.single, "single")}` : ""); }
       sub.textContent = text;
       sel.hidden = albumView !== "grid";
       if (!shown.length) { main.replaceChildren(h("div", { class: "empty" }, albumFilter.trim() ? `No albums match “${albumFilter.trim()}”.` : "No albums yet.")); return; }
@@ -1075,7 +1077,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         albumView = k; prefSet("phx-albums-view", k);
         e.currentTarget.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === k))); fill(); } }, t)));
     const complete = h("button", { type: "button", class: "btn small al-complete", id: "albumComplete", "aria-pressed": String(albumComplete),
-      title: "Grey out albums you don't have every song of (when MusicBrainz knows how many songs the album has; singles aren't checked)",
+      title: "Light up only the albums you have every song of; singles and albums whose track count MusicBrainz doesn't know are greyed too",
       onclick: e => { albumComplete = !albumComplete; prefSet("phx-albums-complete", albumComplete ? "1" : ""); e.currentTarget.setAttribute("aria-pressed", String(albumComplete)); fill(); } },
       h("span", { class: "al-tick", "aria-hidden": "true" }, icon("check")), "Complete Albums");
     fill();
