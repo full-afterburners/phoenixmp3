@@ -9,7 +9,8 @@
 #  - "rematch": Preferences > Songs without a match: identify.py --library on the unmatched songs (or
 #    every song, with the current rules), then the album, genre and sound steps. Nothing is downloaded.
 #  - "import" (Import a Folder) and "scan" (Scan Music Folder): files copied/moved into newdownloads,
-#    then tagged like downloads.
+#    then tagged like downloads. With the keep_tags setting (on by default) their own tags and cover
+#    stay: no squareart, identify.py --keep-tags only fills in what's missing.
 # After downloading, every route runs the same steps on newdownloads:
 #   prep:     squareart, cleantitles, (presettags)
 #   identify: prunelib, identify.py (decides each song and writes its tags), beets import -A (files into
@@ -566,13 +567,15 @@ class DownloadRun:
         yt["dead"] += again["dead"]
         yt["blocked"] = yt["blocked"] or again["blocked"]
 
-    def _tag(self, s: dict, run_cfg: str, preset: dict | None) -> dict:
-        """Everything after downloading: prep, identify, import, then the album-wide and extra steps."""
+    def _tag(self, s: dict, run_cfg: str, preset: dict | None, keep: bool = False) -> dict:
+        """Everything after downloading: prep, identify, import, then the album-wide and extra steps.
+        keep: music the user already had (Import a Folder, Scan Music Folder) with the keep_tags setting
+        on: the files' own tags and cover stay, identify only fills in what's missing."""
         n_files = len(core.raw_songs())
         IDENTIFY_RUN.unlink(missing_ok=True)   # albums.py's list of this run's decisions starts empty
         self._step("clean", "active", 0, n_files)
         self._set(now="Fixing cover art and titles")
-        if s["square_art"]:
+        if s["square_art"] and not keep:   # a file you already had keeps its own cover as it is
             self._stream([core.PY, str(PIPELINE / "squareart.py"), str(RAW), "300" if s["small_art"] else "500"],
                          self._counted("clean", ("art:",)))
         self._stream([core.PY, str(PIPELINE / "cleantitles.py"), str(RAW)])
@@ -585,7 +588,7 @@ class DownloadRun:
         self._set(now=f"Identifying {core.plural(n_files, 'song')} on MusicBrainz")
         self._stream([core.PY, str(PIPELINE / "prunelib.py"), run_cfg])   # forget songs deleted from the folder
         started = time.time() - 1
-        decided = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, str(RAW)])
+        decided = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, str(RAW)] + (["--keep-tags"] if keep else []))
         beets_log: list[str] = []
 
         def on_beets(line: str):
@@ -787,7 +790,7 @@ class DownloadRun:
                 imported = self._scan()
             # Always, like the classic window, even with nothing new: prunelib forgets deleted songs
             # and fillgenres backfills Last.fm tags for older songs on every run.
-            tagged = self._tag(s, run_cfg, preset)
+            tagged = self._tag(s, run_cfg, preset, keep=s["keep_tags"] and job["kind"] in ("import", "scan"))
             if imported:
                 importfolder.relink(imported["links"])   # playlist files follow songs replaced by better copies
             if plists and s["playlist_files"]:

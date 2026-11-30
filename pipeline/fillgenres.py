@@ -1,7 +1,8 @@
 # Gives each song one broad genre (rock, jazz, folk...) from Last.fm, using
 # beets' lastgenre plugin and the list in genres.txt. Runs after identify.py and albums.py.
 #  - Songs whose genre isn't on the list (YouTube's "Music", or none) get
-#    looked up. Songs that already have a listed genre are left alone.
+#    looked up. Songs that already have a listed genre are left alone, and so
+#    are songs whose genre is in phx_locked (kept from an imported file).
 #  - Last.fm doesn't know combined names like "Ian Asher & Olly Alexander", so
 #    if nothing is found it tries again with just the first artist.
 #  - If Last.fm finds nothing, a genre set some other way (by hand, say
@@ -498,9 +499,14 @@ def main():
             continue
         current = list(item.get("genres", with_album=False) or [])
         listed = bool(current) and current[0].lower() in ok
-        if listed and not args.refile:
+        # a genre the song's file came with (Import a Folder with keep_tags) or set by hand: kept exactly,
+        # even off the list; its Last.fm tags are still kept for the Playlist Builder
+        pinned = bool(current) and "genres" in str(item.get("phx_locked") or "").replace(" ", "").split(",")
+        if (listed or pinned) and not args.refile:
             if stored_tags(item) is None:
                 backfill.append(item)   # done after the new songs, so they're tagged first
+            continue
+        if pinned:   # --refile / --preview leave it alone too
             continue
         if listed and hand_set(item, current):
             print(f"  genre: {item.artist} - {item.title}: kept hand-set {', '.join(current)}", flush=True)

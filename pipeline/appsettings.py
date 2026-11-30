@@ -12,7 +12,7 @@ import core
 APP_PREFS = core.PIPELINE / "app-prefs.json"
 THEMES = ("dark", "light", "system")
 CHOICES = {"format": ("aac", "mp3"), "layout": ("flat", "folders")}
-SWITCHES = ("square_art", "small_art", "playlist_files", "replaygain")
+SWITCHES = ("square_art", "small_art", "playlist_files", "replaygain", "keep_tags")
 MAX_PAUSE = 30
 _lock = threading.Lock()   # the window calls in from several threads: one read-change-save at a time
 

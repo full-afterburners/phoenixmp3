@@ -49,6 +49,7 @@ DEFAULTS = {
     "small_art": False,
     "playlist_files": False,
     "replaygain": False,
+    "keep_tags": True,        # Import a Folder / Scan Music Folder: the files' own tags stay, gaps get filled
     "pause": 10,              # seconds between songs, so YouTube doesn't block us
 }
 LAYOUTS = {

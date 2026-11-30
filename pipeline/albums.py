@@ -16,7 +16,8 @@
 #    label goes in the name, "Weezer (Green Album)", else the year.
 #  - Cover. A song filed under another album than the one YouTube named gets that album's cover: from a
 #    library song of the same album, else the Cover Art Archive. A file without any cover gets its album's.
-#  - Fields named in a song's phx_locked (set by hand) are never changed here.
+#  - Fields named in a song's phx_locked (set by hand, or kept from an imported file: identify.py
+#    --keep-tags, stored here first) are never changed here.
 # Each album needs one track-list lookup per edition looked at (EDITIONS_TRIED at most).
 import os
 import re
@@ -181,12 +182,12 @@ def song_key(item) -> str:
 
 def decided(run: dict, item) -> dict:
     """What identify.py decided about this song this run ({} if nothing): a new file is keyed by its
-    YouTube id or name, a library song by its id."""
-    return run.get(f"id:{item.id}") or run.get(song_key(item)) or {}
+    YouTube id or its tags (identify.tag_key: beets renamed the file), a library song by its id."""
+    return run.get(f"id:{item.id}") or run.get(song_key(item)) or run.get(idf.tag_key(item)) or {}
 
 
 def identify_run() -> dict:
-    """What identify.py decided this run: {song key: {"status", "moved"}}."""
+    """What identify.py decided this run: {song key: {"status", "moved", "locked"}}."""
     import json
     try:
         return json.loads(idf.RUN_FILE.read_text(encoding="utf-8"))
@@ -200,6 +201,17 @@ def store_status(new: list, run: dict, pretend: bool) -> None:
         status = decided(run, it).get("status") or ("identified" if it.mb_trackid else "unmatched")
         if it.get("phx_status") != status and not pretend:
             it["phx_status"] = status
+            it.store()
+
+
+def store_locks(new: list, run: dict, pretend: bool) -> None:
+    """Fields an imported file kept (identify.py --keep-tags) go into phx_locked, before anything here
+    looks at the song, so its album, track numbers and cover stay as they came."""
+    for it in new:
+        kept = set(decided(run, it).get("locked") or [])
+        have = {f.strip() for f in str(it.get("phx_locked") or "").split(",") if f.strip()}
+        if kept - have and not pretend:
+            it["phx_locked"] = ",".join(sorted(have | kept))
             it.store()
 
 
@@ -305,6 +317,7 @@ def main() -> int:
     lib = Library(config["library"].as_filename(), str(out_root))
     run = identify_run()
     new = this_runs_songs(lib, run, since)
+    store_locks(new, run, pretend)
     touched = {it.mb_releasegroupid for it in new if it.mb_releasegroupid}
     svc, moves = idf.Services(), {}
     try:

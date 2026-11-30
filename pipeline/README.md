@@ -34,6 +34,15 @@ Every way in (a pasted link, a search, Import a Folder, Scan Music Folder) puts 
    - credits: the first credited artist, everyone else as "(feat. X)" in the title.
    A MusicBrainz or AcoustID that doesn't answer is asked again (10, 30, 90 s); a song still
    without an answer is "pending" and is tried again after the next download.
+   **Music you already had** (Import a Folder, Scan Music Folder) keeps its own tags while the
+   "Keep imported tags" setting is on (the default): `identify.py --keep-tags` puts back every
+   field the file already had (title, artist, album, album artist, track, disc, year, genre),
+   leaving out placeholders like "Unknown Artist" or "Track 01", so MusicBrainz only fills the
+   gaps and adds its ids. The album fields stay together: MusicBrainz's track number, year and
+   album ids are used only when its album has the same name as the file's (a compilation track
+   stays on its compilation). squareart is skipped, so the file's own cover stays too. The kept
+   fields go into the song's `phx_locked`, so albums.py, fillgenres and later Preferences checks
+   leave them alone.
 6. beets imports the files as they are now (`import -A`): it checks for duplicates and moves
    them into the music folder.
 7. `albums.py` makes the album-wide decisions for the albums that got a song: the edition
@@ -41,7 +50,8 @@ Every way in (a pasted link, a search, Import a Folder, Scan Music Folder) puts 
    tracks file all 15 under "Midnights (3am Edition)"), MusicBrainz's label for two albums of
    one artist with the same name ("Weezer (Green Album)"), and the album's cover for songs
    that moved to another album. It also stores each song's status (identified, unmatched,
-   pending). Fields named in a song's `phx_locked` are never changed.
+   pending) and the fields an imported file kept. Fields named in a song's `phx_locked` are
+   never changed.
 8. `dedupe.py` keeps one copy of a song that ended up in the library twice: the same
    MusicBrainz recording, or the same artist and title (ignoring "feat." and brackets,
    same version words), checked by comparing the audio all the way through, so a duet

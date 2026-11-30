@@ -1399,6 +1399,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const total = r.new + r.have;
     if (!total && !r.covers) { toast(r.protected || r.unreadable ? "No songs there that can be imported" : "No music found in that folder"); return; }
     const opt = { better: true, covers: false };
+    // the keep_tags setting (Preferences > Keep imported tags), shown and changed here too
+    const keep = h("input", { type: "checkbox", class: "chk", id: "impKeepTags", checked: true,
+      onchange: e => { const v = e.target.checked; window.pywebview.api.save_settings({ keep_tags: v })
+        .catch(err => { e.target.checked = !v; toast(`Couldn't save (${errText(err)})`); }); } });
+    window.pywebview.api.get_settings().then(st => { keep.checked = st.settings.keep_tags !== false; }, () => {});
     const line = (n, text) => n ? h("li", {}, text) : null;
     const eta = m => m < 60 ? `about ${plural(m, "minute")}` : `about ${Math.round(m / 6) / 10} hours`;
     const close = sheet("Import a folder", h("h3", {}, `Import from “${r.folder.split(/[\/]/).pop() || r.folder}”`),
@@ -1414,7 +1419,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         "Replace songs I have when this folder's copy is better quality") : null,
       r.covers ? h("label", { class: "row note imp-opt" }, h("input", { type: "checkbox", class: "chk", onchange: e => { opt.covers = e.target.checked; } }),
         "Bring in the tribute / karaoke tracks too") : null,
-      h("p", { class: "note" }, `Your folder isn't changed: songs are copied in and tagged like downloads (album, year, genre, sound). Tagging takes ${eta(r.minutes)}; it shows in Activity.`),
+      h("label", { class: "row note imp-opt" }, keep, "Keep the tags these files already have (only fill in what's missing)"),
+      h("p", { class: "note" }, `Your folder isn't changed: songs are copied in and matched on MusicBrainz (album, year, genre, sound). Tagging takes ${eta(r.minutes)}; it shows in Activity.`),
       h("div", { class: "row", style: "margin-top:10px" },
         h("button", { class: "btn primary", type: "button", id: "startImport", onclick: () => {
           close(); startDownload({ kind: "import", token: r.token, better: opt.better, covers: opt.covers }); } }, "Import"),
@@ -3935,6 +3941,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
             h("button", { class: "btn", type: "button", id: "prefImport", onclick: () => importFolder() }, icon("folder"), "Import a Folder…")),
           pref("Scan music folder", "Songs you put straight into your music folder are added to the library and tagged like a download.",
             h("button", { class: "btn", type: "button", id: "prefScan", onclick: () => startDownload({ kind: "scan" }) }, icon("refresh"), "Scan for New Songs")),
+          pref("Keep imported tags", "Music you import or scan keeps the title, artist, album, genre and cover it already has; MusicBrainz only fills in what's missing. Off: it's tagged like a download.", sw("keep_tags", "keepTags")),
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
           pref("Deleting songs", "Delete (on a song's row or an album page) sends the files to the Recycle Bin, so you can put them back from there.", h("span", {})),
           pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after downloads, up to 1,000 songs a run.", soundStatus()))),

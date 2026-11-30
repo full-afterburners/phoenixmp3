@@ -1,7 +1,7 @@
 # Decides what each new song is and which album it belongs to, in one place, before it enters the
 # library. Runs on the inbox (newdownloads) after squareart/cleantitles/presettags.
 #
-#   python identify.py <run-config.yaml> <folder> [--decide <out.json>]          new files (the inbox)
+#   python identify.py <run-config.yaml> <folder> [--keep-tags] [--decide <out.json>]   new files (the inbox)
 #   python identify.py <run-config.yaml> --library pending|unmatched|all [--redo-edited]
 #                                                    songs in the library (see library() below)
 #
@@ -45,6 +45,11 @@
 # the retries; tried again next run). GIVE_UP_AFTER songs in a row without an answer stop the run
 # (exit 1). With --decide nothing is written, the decisions go to a JSON file (the test sandbox);
 # without it the decided tags are written into the files (each file once).
+#
+# --keep-tags (Import a Folder / Scan Music Folder with the keep_tags setting, on by default): music the
+# user already had keeps the tags it came with; only empty or placeholder fields ("Unknown Artist",
+# "Track 01") are filled, and its album stays whole (see restore_locked). The kept fields go into
+# phx_locked (stored by albums.py), so nothing changes them later.
 import json
 import logging
 import os
@@ -63,9 +68,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "beetsplugins"))
 from versionguard import versions  # noqa: E402  (the one list of version words)
 
 AUDIO = {".m4a", ".mp3"}
-# {song key: {"status", "moved"}} for albums.py, which stores the status on the library entry once the
-# song is imported (files can't carry it) and gives moved songs their new album's cover. The key is the
-# YouTube id from the file name, else the file name without extension.
+# {song key: {"status", "moved", "locked"}} for albums.py, which stores the status (and kept fields) on
+# the library entry once the song is imported (files can't carry them) and gives moved songs their new
+# album's cover. The key is the YouTube id, else the file's tags (tag_key; beets renames the file).
 RUN_FILE = Path(__file__).resolve().parent / "cache" / "identify-run.json"
 WAITS = (10, 30, 90)          # seconds before asking a service that didn't answer again
 GIVE_UP_AFTER = 2             # songs in a row without an answer: the service is down, stop for now
@@ -626,6 +631,105 @@ DECIDED = ("artist", "title", "album", "albumartist", "year", "track", "tracktot
 
 EDIT_FIELDS = ("title", "artist", "album", "albumartist")   # what a hand edit in another program changes
 
+# --- keeping a file's own tags (Import a Folder / Scan Music Folder with keep_tags on) -------------
+# A field the file already has (and that isn't junk) is kept and named in the song's phx_locked, so
+# nothing later (albums.py, fillgenres, a Preferences re-check) changes it either. MusicBrainz still
+# fills the empty fields and the invisible ids (mb_trackid: duplicates, the sound map and genres need it).
+# The album fields go together: the file's album keeps its own track/year, and MusicBrainz's numbers
+# and album ids are used only when MusicBrainz's album has the same name (a compilation track stays on
+# "Now 52" without Rumours' track number). A file's own cover is kept ("art").
+IDENTITY = ("title", "artist", "artists", "artist_sort")
+ALBUM_BLOCK = ("album", "albumartist", "albumartist_sort", "track", "tracktotal", "disc", "disctotal",
+               "year", "month", "day")
+KEEPABLE = IDENTITY + ALBUM_BLOCK + ("genres",)
+JUNK_TEXT = {"unknown", "unknown artist", "unknown album", "unknown title", "untitled", "no artist", "no album",
+             "no title", "artist", "album", "title", "track"}
+JUNK_TITLE = re.compile(r"^(?:track|audio\s*track|piste|titel|pista)\s*\d+$", re.I)
+JUNK_GENRE = {"music", "other", "others", "unknown", "none", "misc", "genre"}
+ID_IN_NAME = re.compile(r"\[[0-9A-Za-z_-]{11}\]$")   # yt-dlp's file name: a download, not music you had
+
+
+def real(field: str, value) -> bool:
+    """A tag worth keeping: not empty and not a ripper's or tagger's placeholder ("Unknown Artist",
+    "Track 01", YouTube's "Music" genre)."""
+    if value in (None, "", 0) or value == []:
+        return False
+    if field == "genres":
+        return real("genre", value[0]) and value[0].strip().lower() not in JUNK_GENRE
+    if field == "artists":
+        return any(real("artist", v) for v in value)
+    if field == "year":
+        return 1000 <= int(value) <= time.localtime().tm_year + 1
+    if isinstance(value, str):
+        text = value.strip().strip("<>[]()").strip().lower()
+        if not text or text in JUNK_TEXT:
+            return False
+        if field == "title" and JUNK_TITLE.match(value.strip()):
+            return False
+        if field == "artist" and text == "various artists":   # fine as an album artist, not a song's
+            return False
+    return True
+
+
+def snapshot(item, fields) -> dict:
+    return {f: item.get(f) for f in fields}
+
+
+def file_locks(before: dict, has_art: bool) -> set:
+    """The fields of a new file that stay as they are."""
+    locks = {f for f in IDENTITY + ("genres",) if real(f, before.get(f))}
+    if "artist" not in locks:
+        locks -= {"artists", "artist_sort"}   # the credit list and sort name follow the shown name
+    if real("album", before.get("album")):   # no album of its own: MusicBrainz's whole album block
+        locks |= {f for f in ALBUM_BLOCK if real(f, before.get(f))}
+        if "albumartist" not in locks:
+            locks.discard("albumartist_sort")
+    if has_art:
+        locks.add("art")
+    return locks
+
+
+def same_name(a: str, b: str) -> bool:
+    a, b = EDITION.sub("", a or "").strip(), EDITION.sub("", b or "").strip()
+    return (plain(a) or a.lower()) == (plain(b) or b.lower())   # names plain() can't spell (non-Latin) as they are
+
+
+def restore_locked(item, before: dict, locks: set) -> None:
+    """Locked fields back to what they were, after identify decided the song."""
+    if "album" in locks and not same_name(item.album, before.get("album")):
+        # MusicBrainz put the song on another album: the file's album stays whole, without that album's
+        # numbers or ids (albums.py would otherwise file it under MusicBrainz's album)
+        for f in ALBUM_BLOCK:
+            if before.get(f) is not None:
+                item[f] = before[f]
+        item.mb_albumid = item.mb_releasegroupid = ""
+        item["releasegroupdisambig"] = ""
+    for f in locks:
+        if before.get(f) is not None:   # "art" and other non-tag names have no value here
+            item[f] = before[f]
+
+
+def tag_key(x) -> str:
+    """A new file's key when it has no YouTube id: its tags as written, which beets imports as they are
+    (the file name changes on import). albums.py finds the song by it."""
+    return "tags:" + "|".join([plain(x.get("artist") or ""), plain(x.get("title") or ""),
+                               plain(x.get("album") or ""), str(int(x.get("track") or 0))])
+
+
+def has_cover(path) -> bool:
+    from mediafile import MediaFile
+    try:
+        return bool(MediaFile(str(path)).art)
+    except Exception:   # noqa: BLE001 - unreadable art: nothing to keep
+        return False
+
+
+def kept_run() -> dict:
+    try:
+        return json.loads(RUN_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
 
 class Run:
     """One identify pass: asks for each song, stops after GIVE_UP_AFTER songs in a row without an answer,
@@ -639,7 +743,8 @@ class Run:
     def gave_up(self) -> bool:
         return self.silent >= GIVE_UP_AFTER
 
-    def one(self, item, key: str) -> dict:
+    def one(self, item, key: str, before: dict | None = None, locks: set = frozenset()) -> dict:
+        """locks: fields put back to their value in before once the song is decided."""
         name = f"{item.artist} - {item.title}"
         try:
             result = identify(self.svc, item)
@@ -649,36 +754,51 @@ class Run:
             result = {"status": "pending", "how": str(e), "notes": []}
             if self.gave_up:
                 print(f"  identify: couldn't reach MusicBrainz/AcoustID ({e}), stopping for now", flush=True)
+        if locks and result["status"] != "pending":
+            restore_locked(item, before, locks)
+            if "album" in locks:
+                result["moved"] = False   # still on the album it came with
+            result["notes"] = result["notes"] + ["kept its own tags"]
         print(f"  identify: {name} -> {item.artist} - {item.title}: {result['status']}, "
               f"{', '.join(result['notes']) or result['how']}", flush=True)
         self.decided[key] = {"status": result["status"], "moved": bool(result.get("moved"))}
+        if locks:
+            self.decided[key]["locked"] = sorted(locks)
         return result
+
+    def rekey(self, old: str, new: str) -> None:
+        if old != new and old in self.decided:
+            self.decided[new] = self.decided.pop(old)
 
     def save(self) -> None:
         RUN_FILE.parent.mkdir(exist_ok=True)
-        try:
-            kept = json.loads(RUN_FILE.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            kept = {}
-        RUN_FILE.write_text(json.dumps({**kept, **self.decided}, ensure_ascii=False), encoding="utf-8")
+        RUN_FILE.write_text(json.dumps({**kept_run(), **self.decided}, ensure_ascii=False), encoding="utf-8")
 
 
-def inbox(run: Run, folder: Path, decide: str | None) -> None:
-    """New files: decided and written before beets imports them (each file written once)."""
+def inbox(run: Run, folder: Path, decide: str | None, keep: bool = False) -> None:
+    """New files: decided and written before beets imports them (each file written once).
+    keep: music the user already had; its own tags stay (see restore_locked)."""
     out = {}
     for path in sorted(p for p in folder.iterdir() if p.suffix.lower() in AUDIO):
         if run.gave_up:
             break
         item = Item.from_path(str(path))
         # the YouTube link yt-dlp put in the comment tag (albums.py finds the song by it after import),
-        # else the id in the file name, else the name
+        # else the id in the file name, else the tags (tag_key: beets renames the file on import)
         vid = re.search(r"(?:v=|youtu\.be/)([0-9A-Za-z_-]{11})", item.comments or "") \
             or re.search(r"\[([0-9A-Za-z_-]{11})\]$", path.stem)
-        result = run.one(item, vid.group(1) if vid else path.stem)
+        before = snapshot(item, KEEPABLE)
+        locks = file_locks(before, has_cover(path)) if keep and not ID_IN_NAME.search(path.stem) else set()
+        key = vid.group(1) if vid else path.stem
+        result = run.one(item, key, before, locks)
         if decide:
-            out[path.name] = {**{k: item.get(k) for k in DECIDED}, **result}
-        elif result["status"] != "pending" and not item.try_write():
+            out[path.name] = {**{k: item.get(k) for k in DECIDED}, **result, "locked": sorted(locks)}
+            continue
+        written = result["status"] != "pending" and item.try_write()
+        if result["status"] != "pending" and not written:
             print(f"  identify: couldn't write tags - {path.name}", flush=True)
+        if not vid:
+            run.rekey(key, tag_key(item if written else before))   # the tags the file now carries
     if decide:
         Path(decide).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -701,12 +821,15 @@ def library(run: Run, lib, which: str, redo_edited: bool) -> dict:
     """Songs already in the library, decided again in place: "pending" (no answer last time; after
     every download), "unmatched" (Preferences > Songs without a match) or "all" (check every song with
     the current rules: a song keeps its recording, its album, edition, track and credits are redone).
-    Fields set by hand (phx_locked) are kept; songs changed in another program are skipped unless
-    redo_edited. Returns {old path: new path} of moved files."""
+    Fields set by hand or kept from an imported file (phx_locked) are kept; songs changed in another
+    program are skipped unless redo_edited. Returns {old path: new path} of moved files."""
     pick = {"pending": lambda i: i.get("phx_status") == "pending",
             "unmatched": lambda i: not i.mb_trackid or i.get("phx_status") in ("unmatched", "pending"),
             "all": lambda i: True}[which]
     todo = [i for i in lib.items() if pick(i)]
+    # an imported file that got no answer a moment ago: its kept fields are only in this run's file,
+    # since albums.py stores them on the song after this pass
+    run_locks = {k: set(v["locked"]) for k, v in kept_run().items() if isinstance(v, dict) and v.get("locked")}
     print(f"  identify: checking {len(todo)} song{'' if len(todo) == 1 else 's'}", flush=True)
     moves = {}
     for item in todo:
@@ -715,15 +838,22 @@ def library(run: Run, lib, which: str, redo_edited: bool) -> dict:
         if not redo_edited and edited_elsewhere(item):
             print(f"  identify: {item.artist} - {item.title}: left as it is (changed in another program)", flush=True)
             continue
-        keep = {f: item.get(f) for f in locked_fields(item)}
+        locks = locked_fields(item) | run_locks.get(tag_key(item), set())
+        if locks != locked_fields(item):
+            item["phx_locked"] = ",".join(sorted(locks))
+        before = snapshot(item, set(ALBUM_BLOCK) | locks)
         old_path, old_artist = item.path, plain(first_artist(item.artist))
-        result = run.one(item, f"id:{item.id}")
-        for f, v in keep.items():
-            item[f] = v
-        item["phx_status"] = result["status"]
+        result = run.one(item, f"id:{item.id}", before, locks)
         if result["status"] == "pending":
-            item.store()   # tags untouched: tried again next time
+            # tags untouched, tried again next time: identify's half-made changes (it tries search terms
+            # on the artist/title) are dropped, else the library would no longer match the file
+            item.load()
+            item["phx_status"] = "pending"
+            if locks != locked_fields(item):
+                item["phx_locked"] = ",".join(sorted(locks))
+            item.store()
             continue
+        item["phx_status"] = result["status"]
         if plain(first_artist(item.artist)) != old_artist and item.genres and item.genres[0] == item.get("genre_filed"):
             item.genres = []   # the pipeline's own genre pick for the old artist: fillgenres picks again
         if not item.try_write():
@@ -755,7 +885,7 @@ def main() -> int:
         if moves:
             writeplaylists.relink(moves, out_root)
     else:
-        inbox(run, Path(args[1]), decide)
+        inbox(run, Path(args[1]), decide, keep="--keep-tags" in args)
     if not decide:
         run.save()
     return 1 if run.gave_up else 0
