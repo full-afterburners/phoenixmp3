@@ -67,6 +67,7 @@ try:
     import localplaylists  # noqa: E402
     import myplaylists  # noqa: E402
     import playlistmap  # noqa: E402
+    import tageditor  # noqa: E402
     import updates  # noqa: E402
 except Exception:
     # pythonw has no console: without this a broken install would just show nothing at all
@@ -116,6 +117,30 @@ class Api:
             if self._refile.running():
                 raise ValueError("genres are being re-filed; delete when that's finished")
             return _logged("deleting songs", librarydelete.delete, song_ids)
+
+    # ---------- Edit Metadata (the edit sheet; the changes themselves run as "edit"/"auto" jobs) ----------
+
+    def song_details(self, song_ids: list) -> list:
+        """Every field the edit sheet shows for these songs, with which are set by hand (read-only)."""
+        return _logged("reading songs to edit", appdata.song_details, song_ids)
+
+    def choose_cover(self) -> dict | None:
+        """Pick a picture with Windows' file dialog; it's squared and kept under a token for a "cover"
+        edit. None if the dialog was cancelled."""
+        picked = webview.windows[0].create_file_dialog(
+            webview.FileDialog.OPEN, directory=str(Path.home() / "Pictures"),
+            file_types=("Pictures (*.jpg;*.jpeg;*.png;*.webp;*.gif;*.bmp)", "All files (*.*)"))
+        if not picked:
+            return None
+        return _logged("reading a picture for a cover", tageditor.prepare_cover, picked[0])
+
+    def cover_preview(self, kind: str, ref) -> dict:
+        """A cover from the Cover Art Archive ("caa", release group id) or a library song ("song", id)."""
+        return _logged("getting a cover to show", tageditor.preview, kind, ref)
+
+    def undo_info(self) -> dict | None:
+        """The edit that Undo would put back, or None."""
+        return tageditor.undo_info()
 
     def download_status(self) -> dict:
         return self._downloads.status()

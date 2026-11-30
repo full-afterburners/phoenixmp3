@@ -90,6 +90,50 @@ def match_counts() -> dict:
     return {"total": total or 0, "unmatched": unmatched or 0}
 
 
+def lock_names(value) -> list[str]:
+    """phx_locked ("album,art,title") as the Edit sheet's field names (tageditor.LOCKS)."""
+    import tageditor
+    have = {f.strip() for f in as_text(value).split(",") if f.strip()}
+    return [k for k, raw in tageditor.LOCKS.items() if have & set(raw)]
+
+
+DETAIL_FIELDS = ("title", "artist", "album", "albumartist", "year", "track", "tracktotal", "disc", "disctotal",
+                 "genres", "length", "bitrate", "format", "path", "mb_trackid", "mb_releasegroupid", "mb_albumid")
+MAX_DETAILS = 20000
+
+
+def song_details(ids) -> list[dict]:
+    """What the Edit sheet shows for these songs: every field it edits, which of them are locked, how the
+    song was matched. Read-only, like everything here."""
+    if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_DETAILS \
+            or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+        raise ValueError("bad song ids")
+    if not has_library():
+        return []
+    out = {}
+    with closing(open_db()) as db:
+        for start in range(0, len(ids), 900):   # sqlite's limit on ? per query
+            chunk = ids[start:start + 900]
+            marks = ",".join("?" * len(chunk))
+            for row in db.execute(f"select id, {', '.join(DETAIL_FIELDS)} from items where id in ({marks})", chunk):
+                d = dict(zip(("id",) + DETAIL_FIELDS, row))
+                d["genre"] = as_text(d.pop("genres")).split("\x00")[0]
+                d["file"] = Path(as_text(d.pop("path"))).name
+                d["format"] = as_text(d["format"])
+                for k in ("title", "artist", "album", "albumartist", "mb_trackid", "mb_releasegroupid", "mb_albumid"):
+                    d[k] = as_text(d[k])
+                d["length"] = round(d["length"] or 0)
+                out[d["id"]] = {**d, "locked": [], "status": ""}
+            for rid, key, value in db.execute(f"select entity_id, key, value from item_attributes where key in "
+                                              f"('phx_locked', 'phx_status') and entity_id in ({marks})", chunk):
+                if rid in out:
+                    if key == "phx_locked":
+                        out[rid]["locked"] = lock_names(value)
+                    else:
+                        out[rid]["status"] = as_text(value)
+    return [out[i] for i in ids if i in out]
+
+
 def as_text(value) -> str:
     return value.decode("utf-8", "replace") if isinstance(value, bytes) else (value or "")
 
@@ -157,6 +201,9 @@ def _library() -> dict:
         with open_db() as db:
             rows = db.execute("select id, title, artist, albumartist, album, year, genres, length, added, track, path, "
                               "mb_artistid, disc, disctotal, tracktotal, mb_releasegroupid from items order by added, id").fetchall()
+            locks = dict(db.execute("select entity_id, value from item_attributes where key = 'phx_locked'").fetchall())
+    else:
+        locks = {}
     songs, paths, groups = [], [], defaultdict(list)
     discs = defaultdict(dict)        # album key -> {disc: its track count}, where MusicBrainz gave one
     disc_count = defaultdict(int)    # album key -> how many discs the album has
@@ -173,6 +220,9 @@ def _library() -> dict:
                       "n": track or 0, "ext": full.suffix.lstrip("."), "f": full.name,
                       "aid": as_text(aid),   # MusicBrainz artist id: opens the artist's profile
                       "rg": as_text(rg)})    # MusicBrainz release group: "Get the Rest" opens the album's page
+        lk = lock_names(locks.get(rid))
+        if lk:
+            songs[-1]["lk"] = lk   # fields set by hand (or kept from an imported file): the lock badge
         paths.append(full)
     keys = list(groups)
 

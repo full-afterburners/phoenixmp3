@@ -2,7 +2,7 @@
 # library. Runs on the inbox (newdownloads) after squareart/cleantitles/presettags.
 #
 #   python identify.py <run-config.yaml> <folder> [--keep-tags] [--decide <out.json>]   new files (the inbox)
-#   python identify.py <run-config.yaml> --library pending|unmatched|all [--redo-edited]
+#   python identify.py <run-config.yaml> --library pending|unmatched|all|ids:<12,40 or ids.json> [--redo-edited]
 #                                                    songs in the library (see library() below)
 #
 # For each audio file, in this order:
@@ -864,14 +864,22 @@ def locked_fields(item) -> set:
 
 def library(run: Run, lib, which: str, redo_edited: bool) -> dict:
     """Songs already in the library, decided again in place: "pending" (no answer last time; after
-    every download), "unmatched" (Preferences > Songs without a match) or "all" (check every song with
-    the current rules: a song keeps its recording, its album, edition, track and credits are redone).
-    Fields set by hand or kept from an imported file (phx_locked) are kept; songs changed in another
-    program are skipped unless redo_edited. Returns {old path: new path} of moved files."""
-    pick = {"pending": lambda i: i.get("phx_status") == "pending",
-            "unmatched": lambda i: not i.mb_trackid or i.get("phx_status") in ("unmatched", "pending"),
-            "all": lambda i: True}[which]
-    todo = [i for i in lib.items() if pick(i)]
+    every download), "unmatched" (Preferences > Songs without a match), "all" (check every song with
+    the current rules: a song keeps its recording, its album, edition, track and credits are redone) or
+    "ids:12,40" (those songs: the Edit sheet's "back to automatic"; asked for by hand, so a song changed
+    in another program is checked too). Fields set by hand or kept from an imported file (phx_locked) are
+    kept; songs changed in another program are skipped unless redo_edited. Returns {old path: new path}
+    of moved files."""
+    if which.startswith("ids:"):
+        spec = which[4:]   # "12,40", or a JSON file with the list (too many for a command line)
+        raw = spec.split(",") if re.fullmatch(r"[\d,]+", spec) else json.loads(Path(spec).read_text(encoding="utf-8"))
+        wanted = [int(x) for x in raw if str(x).strip().isdigit()]
+        todo, redo_edited = [i for i in (lib.get_item(n) for n in wanted) if i], True
+    else:
+        pick = {"pending": lambda i: i.get("phx_status") == "pending",
+                "unmatched": lambda i: not i.mb_trackid or i.get("phx_status") in ("unmatched", "pending"),
+                "all": lambda i: True}[which]
+        todo = [i for i in lib.items() if pick(i)]
     # an imported file that got no answer a moment ago: its kept fields are only in this run's file,
     # since albums.py stores them on the song after this pass
     run_locks = {k: set(v["locked"]) for k, v in kept_run().items() if isinstance(v, dict) and v.get("locked")}

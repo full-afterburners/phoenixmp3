@@ -118,7 +118,6 @@ def fetch_cover(group_id: str) -> bytes | None:
 
     import requests
 
-    import core
     for wait in (COVER_RETRY, None):   # the Cover Art Archive answers 429 when asked too fast
         time.sleep(max(0.0, _last_cover[0] + COVER_GAP - time.time()))
         _last_cover[0] = time.time()
@@ -130,11 +129,18 @@ def fetch_cover(group_id: str) -> bytes | None:
     if r.status_code == 404:
         return None
     r.raise_for_status()
+    return square_jpeg(r.content)
+
+
+def square_jpeg(data: bytes) -> bytes:
+    """Any picture ffmpeg can read, cropped to a centred square and shrunk (never enlarged) to the app's
+    cover size (500 px, or 300 with "smaller cover art"), as JPEG. RuntimeError if it isn't a picture."""
+    import core
     size = 300 if core.load_settings().get("small_art") else 500
     p = subprocess.run([str(core.BIN / "ffmpeg.exe"), "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
                         "-vf", f"crop='min(iw,ih)':'min(iw,ih)',scale='min({size},iw)':'min({size},ih)'",
                         "-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3", "-f", "image2pipe", "pipe:1"],
-                       input=r.content, capture_output=True, creationflags=core.NO_WINDOW)
+                       input=data, capture_output=True, creationflags=core.NO_WINDOW, timeout=60)
     if p.returncode or not p.stdout:
         raise RuntimeError(p.stderr.decode(errors="replace").strip() or "ffmpeg couldn't read the cover")
     return p.stdout

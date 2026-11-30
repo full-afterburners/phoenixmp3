@@ -8,6 +8,10 @@
 #    picked album and recording into the files before beets sees them.
 #  - "rematch": Preferences > Songs without a match: identify.py --library on the unmatched songs (or
 #    every song, with the current rules), then the album, genre and sound steps. Nothing is downloaded.
+#  - "edit": the Edit sheet (Edit Metadata): tageditor.py changes fields or covers by hand (or undoes the
+#    last edit). Queued behind a running download like any other job, so Save always works.
+#  - "auto": "back to automatic": tageditor.py unlocks fields, identify.py --library ids:... decides the
+#    songs again, then the album, genre and sound steps.
 #  - "import" (Import a Folder) and "scan" (Scan Music Folder): files copied/moved into newdownloads,
 #    then tagged like downloads. With the keep_tags setting (on by default) their own tags and cover
 #    stay: no squareart, identify.py --keep-tags only fills in what's missing.
@@ -36,12 +40,16 @@ import librarydelete
 import musicinfo
 import myplaylists
 import playlistrun
+import tageditor
 
 PIPELINE = core.PIPELINE
 RAW = core.RAW
 FIND_FILE = PIPELINE / "findtracks-run.json"
 PRESET_FILE = PIPELINE / "search-run.json"
 IDENTIFY_RUN = PIPELINE / "cache" / "identify-run.json"   # identify.py's decisions this run, for albums.py
+EDIT_REQUEST = PIPELINE / "cache" / "edit-request.json"   # the running edit, for tageditor.py
+EDIT_IDS = PIPELINE / "cache" / "edit-ids.json"           # songs identify.py decides again after an unlock
+EDIT_KINDS = ("edit", "auto")                             # jobs that change the library by hand, not download
 MAX_URLS = 20
 MAX_TRACKS = 200
 REFUSED_LIMIT = 3        # YouTube refusing this many songs in a row: stop downloading, tag what came
@@ -128,13 +136,21 @@ def parse_job(job) -> dict:
                 "label": "Check All Songs" if job["every"] else "Check Unmatched Songs"}
     if job.get("kind") == "scan":
         return {"kind": "scan", "label": "Scan Music Folder"}
+    if job.get("kind") == "edit":
+        req = tageditor.check(job.get("request"))
+        if req["action"] == "unlock":
+            raise ValueError("bad edit request")   # unlocking is an "auto" job: the songs are decided again
+        return {"kind": "edit", "request": req, "label": tageditor.label(req)}
+    if job.get("kind") == "auto":
+        req = tageditor.check({**(job.get("request") or {}), "action": "unlock"})
+        return {"kind": "auto", "request": req, "label": tageditor.label(req)}
     raise ValueError("unknown kind of download")
 
 
 def _job_key(job: dict) -> str:
     """What makes two checked jobs the same download, to refuse queueing one twice."""
     return json.dumps({"kind": job["kind"], "urls": job.get("urls"), "picks": job.get("picks"), "token": job.get("token"),
-                       "release": (job.get("release") or {}).get("id")}, sort_keys=True)
+                       "release": (job.get("release") or {}).get("id"), "request": job.get("request")}, sort_keys=True)
 
 
 class DownloadRun:
@@ -734,13 +750,48 @@ class DownloadRun:
             parts.append(f"{count['pending']} couldn't be checked (MusicBrainz didn't answer; tried again next time)")
         return ", ".join(parts)
 
+    def _edit(self, job: dict, s: dict, run_cfg: str) -> str:
+        """The Edit sheet's changes (tageditor.py); for "auto" (back to automatic) the unlocked songs are
+        then decided again and go through the steps after matching. Returns the summary."""
+        req = job["request"]
+        EDIT_REQUEST.write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
+        changed = []
+
+        def on_line(line: str):
+            m = re.match(r"\s*edit: (\d+) changed", line)
+            if m:
+                changed.append(int(m.group(1)))
+            return core.only_problems(line)
+
+        self._step("tag", "active")
+        self._set(now="Saving your changes" if job["kind"] == "edit" else "Unlocking")
+        if job["kind"] == "auto":
+            IDENTIFY_RUN.unlink(missing_ok=True)   # albums.py: only the songs decided again below
+        self._stream([core.PY, str(PIPELINE / "tageditor.py"), run_cfg, str(EDIT_REQUEST)], on_line)
+        n = changed[-1] if changed else 0
+        if job["kind"] == "edit":
+            self._step("tag", "done", n, n)
+            what = {"fields": "changed", "cover": "got the new cover", "undo": "put back"}[req["action"]]
+            return f"{core.plural(n, 'song')} {what}"
+        count: collections.Counter = collections.Counter()
+        if tageditor.unlocked_identity(req):
+            self._set(now="Matching the songs again on MusicBrainz")
+            EDIT_IDS.write_text(json.dumps(req["ids"]), encoding="utf-8")
+            count = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", f"ids:{EDIT_IDS}"])
+        self._step("tag", "done")
+        self._after_matching(s, run_cfg, count["identified"], len(req["ids"]))
+        parts = [f"{core.plural(n, 'song')} back to automatic"]
+        if count["pending"]:
+            parts.append(f"{count['pending']} couldn't be checked (MusicBrainz didn't answer; tried again next time)")
+        return ", ".join(parts)
+
     def _worker(self, job: dict, queued: bool) -> None:
         result = "failed"
         try:
             s = core.load_settings()
             run_cfg = str(core.write_run_config(s))
-            if queued:   # one log for the whole queue: don't wipe the download before this one
-                core.runlog(f"\n{datetime.datetime.now():%Y-%m-%d %H:%M}  Next in the queue: {job['label']}")
+            if queued or job["kind"] in EDIT_KINDS:   # one log for the whole queue; an edit doesn't wipe the last download's
+                core.runlog(f"\n{datetime.datetime.now():%Y-%m-%d %H:%M}  {'Next in the queue: ' if queued else ''}{job['label']}")
             else:
                 core.start_runlog(f"New window: {job['label']}")
             preset, plists, targets, listed = None, None, list(job.get("urls") or []), {}
@@ -757,6 +808,10 @@ class DownloadRun:
                     result = "done"
                     self._set(summary="Up to date: no new songs")
                     return
+            if job["kind"] in EDIT_KINDS:   # by hand: nothing downloaded or imported
+                self._set(summary=self._edit(job, s, run_cfg))
+                result = "done"
+                return
             if job["kind"] == "rematch":   # no downloading: match the library again, then the steps after matching
                 self._set(summary=self._rematch(job, s, run_cfg))
                 result = "done"
@@ -847,10 +902,12 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
     skipped = ((key == "find" and job["kind"] == "links")
                or (key == "lists" and not (has_lists and s.get("playlist_files")))
                or (key == "download" and job["kind"] in ("import", "scan"))
-               or (job["kind"] == "rematch" and key in ("find", "download", "clean", "lists")))
+               or (job["kind"] in ("rematch", "auto") and key in ("find", "download", "clean", "lists"))
+               or (job["kind"] == "edit" and key != "tag"))
     name = ("Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] == "import"
             else "Scan" if key == "find" and job["kind"] == "scan" else name)
-    name = "Match" if key == "tag" and job["kind"] == "rematch" else name
+    name = "Match" if key == "tag" and job["kind"] in ("rematch", "auto") else name
+    name = "Save" if key == "tag" and job["kind"] == "edit" else name
     return {"key": key, "name": name,
             "state": "skipped" if skipped else "waiting", "done": 0, "total": 0}
 
