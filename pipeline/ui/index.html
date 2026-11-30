@@ -2070,8 +2070,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         onChange: render,
         onMove: (g, parent) => {
           const own = parentMap()[g] || null;
-          if ((parent || null) === own) delete gEdit.moves[g]; else gEdit.moves[g] = parent || null;
-          if (parent) pickedSet().delete(g);   // off, so its songs go to the new parent
+          if ((parent || null) === own) putBack(g);   // back home: on or off as it was
+          else {
+            gEdit.moves[g] = parent || null;
+            if (parent) pickedSet().delete(g);   // off, so its songs go to the new parent
+          }
           toast(parent ? `${tc(g)} is now under ${tc(parent)}` : `${tc(g)} is now a top-level genre`);
           st.sel = g;   // show where it went, with a way to put it back,
           if (!chartView.open.has(g)) chartView.hidden.add(g);   // without opening its children
@@ -2113,7 +2116,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         onchange: () => { on ? pickedSet().delete(sel) : pickedSet().add(sel); render(); } }), h("span", {}))) : null;
     const movedNote = ctx === "library" && moved ? h("div", { class: "row note" },
       `Moved here from ${homeParent ? tc(homeParent) : "the top level"}.`,
-      h("button", { class: "btn small", type: "button", onclick: () => { delete gEdit.moves[sel]; toast(`${tc(sel)} is back under ${homeParent ? tc(homeParent) : "the top level"}`); render(); } }, "Put Back")) : null;
+      h("button", { class: "btn small", type: "button", onclick: () => { putBack(sel); toast(`${tc(sel)} is back under ${homeParent ? tc(homeParent) : "the top level"}`); render(); } }, "Put Back")) : null;
     p.append(h("div", {},
       h("p", { class: "note" }, parents.length ? parents.join(" › ") : "Top-level genre"),
       h("h3", {}, tc(sel)),
@@ -2393,6 +2396,14 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
   function baseline() {   // the saved state that changes are counted against
     if (!gEdit.before) gEdit.before = { picked: new Set(pickedSet()), moves: { ...gEdit.moves }, family: prefsState.family, source: prefsState.source };
+  }
+  // A genre moved back where it belongs is also switched on or off as it was when saved
+  // (moving it switched it off), so moving it back and forth changes nothing.
+  function putBack(g) {
+    delete gEdit.moves[g];
+    const b = gEdit.before;
+    if (b && b.picked.has(g)) pickedSet().add(g);
+    else if (b) pickedSet().delete(g);
   }
   function editChanges() {
     const b = gEdit.before, out = [];
