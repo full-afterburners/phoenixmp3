@@ -202,7 +202,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .tbl th.sortable:hover { color: var(--ink); }
 .tbl td { padding: 0 10px; height: 38px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
 .tbl tr.r:hover td { background: var(--hover); }
-.tbl .num { color: var(--ink-3); width: 38px; text-align: right; }
+.tbl .num { color: var(--ink-3); width: 44px; text-align: right; }
 .tbl .dim { color: var(--ink-2); }
 .tbl .time { width: 64px; text-align: right; color: var(--ink-2); }
 .tbl .ttl { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -218,6 +218,46 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .delbtn svg { width: 13px; height: 13px; }
 .tbl tr.r:hover .delbtn, .delbtn:focus-visible { opacity: 1; }
 .delbtn:hover { color: var(--bad); background: var(--bad-soft); }
+/* Edit Metadata: row buttons, ticks, locks, the selection bar and the edit sheet */
+.tbl .delcol:has(.rowbtns) { width: 58px; }
+.rowbtns { display: inline-flex; gap: 2px; }
+.editbtn:hover { color: var(--accent); background: var(--accent-soft); }
+.tbl .selcol { width: 26px; padding: 0 0 0 6px; }
+.selbox, .selall { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; cursor: pointer; opacity: .35; }
+.tbl tr.r:hover .selbox, .selbox:checked, .selbox:focus-visible, .selall:hover, .selall:checked, .selall:focus-visible { opacity: 1; }
+.lockbadge { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 6px; vertical-align: -4px; border: 0; border-radius: 5px;
+  background: var(--accent-soft); color: var(--accent); padding: 0; cursor: pointer; flex: none; }
+.lockbadge svg { width: 12px; height: 12px; }
+.lockbadge:hover { filter: brightness(1.15); }
+.lockchip { border: 0; cursor: pointer; margin-left: 8px; vertical-align: 1px; }
+.selbar { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px 8px 16px; border-radius: 12px; background: var(--raised); border: 1px solid var(--accent); box-shadow: var(--shadow-pop); max-width: calc(100vw - 32px); flex-wrap: wrap; }
+.selbar b { margin-right: 6px; }
+.toast-act { margin-left: 12px; border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 0; }
+.sheet:has(.tagedit) { width: min(640px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.ed-sub { margin-top: 2px; overflow-wrap: anywhere; }
+.ed-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 12px; }
+.ed-f input { width: 100%; min-width: 0; }
+.ed-f input:disabled { opacity: .55; }
+.ed-f input::placeholder { color: var(--ink-3); font-style: italic; }
+.ed-lbl { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 22px; }
+.ed-lock { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px; border: 0; border-radius: 99px; background: var(--accent-soft); color: var(--accent);
+  font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.ed-lock svg { width: 11px; height: 11px; }
+.ed-lock[aria-pressed="true"] { background: var(--ok-soft); color: var(--ok); }
+.ed-lock:hover { filter: brightness(1.12); }
+.ed-tracks { margin-top: 14px; max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.ed-tracks .tbl td { padding: 3px 6px; }
+.ed-tracks input { height: 28px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--ink); padding: 0 6px; font: inherit; font-size: 13px; width: 100%; }
+.ed-tracks input:hover { border-color: var(--line); }
+.ed-tracks input:focus { border-color: var(--accent); background: var(--raised); outline: none; }
+.ed-tracks .ed-num { width: 54px; text-align: right; }
+.ed-lockcell { width: 28px; }
+.ed-cover { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.ed-help { display: flex; gap: 6px; align-items: flex-start; margin-top: 14px; }
+.ed-help svg { width: 13px; height: 13px; flex: none; margin-top: 2px; color: var(--accent); }
+.ed-actions .grow { flex: 1; }
+@media (max-width: 560px) { .ed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ed-f { grid-column: span 2 !important; } }
 .imp-list { margin: 8px 0 4px 18px; display: grid; gap: 3px; font-size: 13px; }
 .imp-opt { gap: 8px; margin-top: 6px; align-items: center; }
 .mode-switch { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -823,6 +863,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16z"/><path d="M14 6l4 4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="4" rx="1"/><rect x="3" y="16.5" width="6" height="4" rx="1"/><rect x="15" y="16.5" width="6" height="4" rx="1"/><path d="M12 7.5v4M6 16.5v-2.5h12v2.5"/></symbol>
 </svg>
 
@@ -933,7 +976,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     if (!IN_APP) { toast(`Would open the ${L ? L.folder : "music"} folder`); return; }
     apiReady.then(() => window.pywebview.api.open_music_folder()).catch(e => toast(`Couldn't open it (${errText(e)})`));
   }
-  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2600); }
+  function toast(msg, action) {   // action: {label, run}, a button in the toast (Undo), shown longer
+    const t = $("toast");
+    t.replaceChildren(msg, action ? h("button", { class: "toast-act", type: "button", id: "toastAct", onclick: () => { t.hidden = true; action.run(); } }, action.label) : "");
+    t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, action ? 10000 : 2600);
+  }
 
   // ---------- derived library ----------
   let artists = [], genreMap = new Map(), libByMbid = new Map();
@@ -980,6 +1027,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       a.toggleAttribute("aria-current", match); if (match) a.setAttribute("aria-current", "page");
     });
     $("app").classList.remove("open");
+    SEL.clear(); selLast = null;   // a selection belongs to the page it was made on
+    if ($("selbar")) $("selbar").hidden = true;
     if (!L) { view.replaceChildren(h("div", { class: "empty" }, loadError ? `Couldn't load the library (${loadError}).` : "Loading your library…")); return; }
     view.replaceChildren(fn(decodeURIComponent(arg)));
     view.scrollTop = 0;
@@ -1187,6 +1236,186 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     playSongs([s.id]);
   };
 
+  // ---------- Edit Metadata: one sheet for a song, a selection or a whole album (tageditor.py) ----------
+  // A field you change is written into the file and set by hand (locked), so no download, re-check or
+  // genre re-file changes it again. Each lock is a button: click it and that field goes back to
+  // automatic when you save (the pipeline works it out again). Saves run as "edit" / "auto" jobs, so they
+  // wait behind a running download instead of being refused.
+  const EDIT_FIELDS = [   // span: grid columns of 6; one: only when editing a single song
+    { k: "title", label: "Title", span: 6, one: true },
+    { k: "artist", label: "Artist", span: 3 },
+    { k: "albumartist", label: "Album artist", span: 3 },
+    { k: "album", label: "Album", span: 6 },
+    { k: "year", label: "Year", span: 2, num: true },
+    { k: "track", label: "Track", span: 1, num: true, one: true },
+    { k: "tracktotal", label: "of", span: 1, num: true },
+    { k: "disc", label: "Disc", span: 2, num: true },
+    { k: "genre", label: "Genre", span: 6 },
+  ];
+  const LOCK_LABEL = { title: "title", artist: "artist", album: "album", albumartist: "album artist", year: "year",
+    track: "track", tracktotal: "track count", disc: "disc", genre: "genre", cover: "cover" };
+  const lockList = ks => ks.map(k => LOCK_LABEL[k] || k).join(", ");
+  function songDetails(songs) {   // the sheet's fields for these songs: from Python, or the library data in the mockup
+    if (IN_APP) return apiReady.then(() => window.pywebview.api.song_details(songs.map(s => s.id)));
+    return Promise.resolve(songs.map(s => ({ id: s.id, title: s.t, artist: s.a, albumartist: L.albums[s.alb]?.artist || s.a, album: s.al,
+      year: s.y || 0, track: s.n || 0, tracktotal: L.albums[s.alb]?.total || 0, disc: 1, genre: s.g || "", file: s.f, locked: s.lk || [], status: "" })));
+  }
+  function startEdit(job, what) {   // an edit or back-to-automatic job; downloadEnded() reports it and offers Undo
+    if (!IN_APP) { toast(`Would save ${what} (mockup)`); return Promise.resolve(); }
+    return apiReady.then(() => window.pywebview.api.start_download(job)).then(st => {
+      dl = st; dlLcd(); watchDownload();
+      toast(st.queued ? `${what[0].toUpperCase() + what.slice(1)}: saved when the running download finishes` : `Saving ${what}…`);
+    }, e => toast(`Couldn't save ${what} (${errText(e)})`));
+  }
+  function unlockSongs(songs, fields, what) {   // back to automatic: the pipeline works those fields out again
+    return startEdit({ kind: "auto", request: { ids: songs.map(s => s.id), fields } }, what || `${plural(songs.length, "song")} back to automatic`);
+  }
+  function openEditor(songs, opts = {}) {
+    if (!songs.length) return;
+    const close = sheet("Edit", h("p", { class: "note" }, "Reading the songs…"));
+    songDetails(songs).then(rows => { close(); if (rows.length) editorSheet(rows, opts); else toast("Those songs aren't in the library any more"); },
+      e => { close(); toast(`Couldn't open the songs (${errText(e)})`); });
+  }
+  function editorSheet(rows, opts) {
+    const one = rows.length === 1, album = opts.album || null;
+    const shared = k => { const vals = new Set(rows.map(r => r[k] ?? "")); return vals.size === 1 ? [...vals][0] : null; };
+    const lockedOn = k => rows.filter(r => (r.locked || []).includes(k)).length;
+    const anyLocked = rows.some(r => (r.locked || []).length);
+    const dirty = new Set(), unlock = new Set(), inputs = {}, err = h("p", { class: "err", role: "alert" });
+    const fields = EDIT_FIELDS.filter(f => one || !f.one);
+    const genreList = h("datalist", { id: "edGenres" }, (L.genres || []).map(g => h("option", { value: g })));
+    function lockBtn(k, input) {
+      const n = lockedOn(k);
+      if (!n) return null;
+      const say = one ? "Set by hand" : `Set by hand on ${n} of ${rows.length}`;
+      const b = h("button", { type: "button", class: "ed-lock", "aria-pressed": "false", title: "Click to let phoenixmp3 work this out again when you save",
+        onclick: () => {
+          const on = !unlock.has(k);
+          on ? unlock.add(k) : unlock.delete(k);
+          b.setAttribute("aria-pressed", String(on));
+          b.replaceChildren(icon(on ? "unlock" : "lock"), on ? "Automatic after saving" : say);
+          if (input) { input.disabled = on; if (on) { dirty.delete(k); input.value = input.dataset.orig; } }
+        } }, icon("lock"), say);
+      return b;
+    }
+    const grid = h("div", { class: "ed-grid" }, fields.map(f => {
+      const v = shared(f.k);
+      const input = h("input", { id: "ed-" + f.k, type: f.num ? "number" : "text", min: f.num ? 0 : null, inputmode: f.num ? "numeric" : null,
+        value: v === null ? "" : (f.num && !v ? "" : v), placeholder: v === null ? "Mixed" : (f.num ? "–" : ""), list: f.k === "genre" ? "edGenres" : null,
+        "aria-label": f.label, autocomplete: "off", spellcheck: "false",
+        oninput: () => { dirty.add(f.k); follow(f.k); } });
+      input.dataset.orig = input.value;
+      inputs[f.k] = input;
+      const many = f.k === "tracktotal" && !one;   // without the Track box beside it, "of" says nothing
+      return h("label", { class: "field ed-f", style: `grid-column: span ${many ? 2 : f.span}` },
+        h("span", { class: "ed-lbl" }, many ? "Tracks on album" : f.label, lockBtn(f.k, input)), input);
+    }));
+    // The album artist follows the artist while it said the same (the pipeline sets them alike)
+    const follow = k => {
+      const aa = inputs.albumartist;
+      if (k === "artist" && aa && !dirty.has("albumartist") && aa.dataset.orig === inputs.artist.dataset.orig && !aa.disabled) {
+        aa.value = inputs.artist.value; dirty.add("albumartist"); aa.dataset.followed = "1";
+      } else if (k === "albumartist") delete aa.dataset.followed;
+    };
+    // An album: each song's track number and title in a small grid
+    const trackEdits = new Map();   // id -> {track, title}
+    const tracks = album && !one ? h("div", { class: "ed-tracks" }, h("table", { class: "tbl" },
+      h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, ""))),
+      h("tbody", {}, [...rows].sort((a, b) => (a.disc || 1) - (b.disc || 1) || (a.track || 99) - (b.track || 99)).map(r => {
+        const mark = (k, v) => { const e = trackEdits.get(r.id) || {}; e[k] = v; trackEdits.set(r.id, e); };
+        return h("tr", {},
+          h("td", { class: "num" }, h("input", { class: "ed-num", type: "number", min: 0, value: r.track || "", "aria-label": `Track number of ${r.title}`,
+            oninput: e => mark("track", e.target.value) })),
+          h("td", {}, h("input", { class: "ed-title", type: "text", value: r.title, "aria-label": `Title of track ${r.track || ""}`, spellcheck: "false",
+            oninput: e => mark("title", e.target.value) })),
+          h("td", { class: "ed-lockcell" }, (r.locked || []).length ? h("span", { class: "lockbadge", title: `Set by hand: ${lockList(r.locked)}` }, icon("lock")) : null));
+      })))) : null;
+    const coverLocked = lockedOn("cover");
+    const coverRow = coverLocked ? h("div", { class: "ed-cover" }, h("span", { class: "note" }, one ? "The cover was set by hand." : `The cover was set by hand on ${coverLocked} of ${rows.length}.`),
+      lockBtn("cover", null)) : null;
+    let allArmed = false;
+    const allBtn = anyLocked ? h("button", { class: "btn ghost small", type: "button", id: "edUnlockAll",
+      onclick: e => {
+        if (!allArmed) { allArmed = true; e.currentTarget.lastChild.textContent = "Click again: every field goes back to automatic"; return; }
+        close(); unlockSongs(rows, ["all"]);
+      } }, icon("unlock"), one ? "Back to automatic: all fields" : `Unlock all edits on ${plural(rows.length, "song")}`) : null;
+    const title = one ? `${rows[0].artist} – ${rows[0].title}` : album ? album.name
+      : rows.slice(0, 2).map(r => `“${r.title}”`).join(", ") + (rows.length > 2 ? ` and ${rows.length - 2} more` : "");
+    const close = sheet("Edit", h("div", { class: "tagedit" },
+      h("h3", {}, one ? "Edit song" : album ? "Edit album" : `Edit ${plural(rows.length, "song")}`),
+      h("p", { class: "note ed-sub" }, title, one && rows[0].file ? h("span", { class: "dim" }, ` · ${rows[0].file}`) : null),
+      genreList, grid, tracks, coverRow,
+      h("p", { class: "note ed-help" }, icon("lock"), "Fields you change stay as you set them: no download or re-check changes them again. Click a lock to undo that."),
+      err,
+      h("div", { class: "row ed-actions" },
+        h("button", { class: "btn primary", type: "button", id: "edSave", onclick: save }, "Save"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel"),
+        h("span", { class: "grow" }), allBtn)));
+    function save() {
+      err.textContent = "";
+      const edits = {}, put = (id, k, v) => { (edits[id] = edits[id] || {})[k] = v; };
+      for (const f of fields) {
+        if (!dirty.has(f.k) || unlock.has(f.k)) continue;
+        const raw = inputs[f.k].value.trim();
+        if (!f.num && !raw && (f.k === "title" || f.k === "artist")) { err.textContent = `A song needs ${f.k === "title" ? "a title" : "an artist"}.`; inputs[f.k].focus(); return; }
+        if (f.num && raw && !/^\d+$/.test(raw)) { err.textContent = `${f.label} must be a whole number.`; inputs[f.k].focus(); return; }
+        rows.forEach(r => put(r.id, f.k, f.num ? +raw || 0 : raw));
+      }
+      for (const [id, e] of trackEdits) {
+        if ("title" in e) { if (!e.title.trim()) { err.textContent = "Every song needs a title."; return; } put(id, "title", e.title.trim()); }
+        if ("track" in e) put(id, "track", +e.track || 0);
+      }
+      // only real changes: a field typed back to what it was isn't set by hand
+      const before = new Map(rows.map(r => [r.id, r]));
+      Object.entries(edits).forEach(([id, e]) => { Object.keys(e).forEach(k => { const o = before.get(+id)[k]; if (String(o ?? "") === String(e[k]) || (!o && e[k] === 0)) delete e[k]; }); if (!Object.keys(e).length) delete edits[id]; });
+      const n = Object.keys(edits).length;
+      if (!n && !unlock.size) { close(); toast("Nothing changed"); return; }
+      close();
+      const done = n ? startEdit({ kind: "edit", request: { action: "fields", edits } }, `changes to ${plural(n, "song")}`) : Promise.resolve();
+      if (unlock.size) done.then(() => unlockSongs(rows, [...unlock], `${lockList([...unlock])} back to automatic`));
+    }
+  }
+  // Selection in song tables: ticks (shift-click a tick for a range) and a bar to edit, play or delete them
+  const SEL = new Set();
+  let selLast = null;
+  function selBar() {
+    let bar = $("selbar");
+    if (!bar) { bar = h("div", { class: "selbar", id: "selbar", role: "region", "aria-label": "Selected songs" }); document.body.append(bar); }
+    const picked = () => L.songs.filter(s => SEL.has(s.id));
+    if (!SEL.size) { bar.hidden = true; return; }
+    bar.hidden = false;
+    bar.replaceChildren(h("b", {}, `${plural(SEL.size, "song")} selected`),
+      h("button", { class: "btn primary small", type: "button", id: "selEdit", onclick: () => openEditor(picked()) }, icon("pencil"), "Edit"),
+      h("button", { class: "btn small", type: "button", onclick: () => playSongs(picked().map(s => s.id)) }, icon("play"), "Play"),
+      h("button", { class: "btn small", type: "button", onclick: () => deleteSongs(picked(), plural(SEL.size, "song")) }, icon("x"), "Delete"),
+      h("button", { class: "btn ghost small", type: "button", onclick: () => { SEL.clear(); document.querySelectorAll(".selbox").forEach(c => c.checked = false); selBar(); } }, "Clear"));
+  }
+  function selBox(s, order) {   // order(): the ids of the rows shown, for shift-click ranges
+    return h("input", { type: "checkbox", class: "selbox", checked: SEL.has(s.id), "aria-label": `Select ${s.t}`,
+      onclick: e => {
+        e.stopPropagation();
+        const ids = order(), on = e.target.checked;
+        if (e.shiftKey && selLast !== null && ids.includes(selLast)) {
+          const [a, b] = [ids.indexOf(selLast), ids.indexOf(s.id)].sort((x, y) => x - y);
+          ids.slice(a, b + 1).forEach(id => on ? SEL.add(id) : SEL.delete(id));
+          document.querySelectorAll(".selbox").forEach(c => { const id = +c.dataset.id; if (ids.slice(a, b + 1).includes(id)) c.checked = on; });
+        } else on ? SEL.add(s.id) : SEL.delete(s.id);
+        selLast = s.id; selBar();
+      }, "data-id": s.id });
+  }
+  function selAllBox(order) {
+    const box = h("input", { type: "checkbox", class: "selall", "aria-label": "Select all shown",
+      onclick: e => { const on = e.target.checked; order().forEach(id => on ? SEL.add(id) : SEL.delete(id));
+        document.querySelectorAll(".selbox").forEach(c => c.checked = on); selBar(); } });
+    queueMicrotask(() => { const ids = order(); box.checked = ids.length > 0 && ids.every(id => SEL.has(id)); });
+    return box;
+  }
+  const editBtn = s => h("button", { class: "delbtn editbtn", type: "button", title: "Edit this song", "aria-label": `Edit ${s.t}`,
+    onclick: e => { e.stopPropagation(); openEditor([s]); } }, icon("pencil"));
+  const lockBadge = s => s.lk && s.lk.length ? h("button", { class: "lockbadge", type: "button", title: `Set by hand: ${lockList(s.lk)}. Click to edit or unlock.`,
+    "aria-label": `${s.t}: set by hand (${lockList(s.lk)})`, onclick: e => { e.stopPropagation(); openEditor([s]); } }, icon("lock")) : null;
+  const rowBtns = s => h("span", { class: "rowbtns" }, editBtn(s), delBtn(s));
+
   function viewAlbum(id) {
     const al = L.albums[+id];
     if (!al) return h("div", { class: "empty" }, "That album isn't in your library.");
@@ -1201,20 +1430,26 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         h("h1", {}, al.name),
         a ? h("a", { class: "by", href: "#artist-" + a.id }, al.artist) : h("span", { class: "by" }, al.artist),
         h("p", { class: "meta" }, [al.genre || "No genre", al.year, isSingle ? "Single" : null].filter(Boolean).join(" · ")),
-        h("p", { class: "note" }, `${plural(songs.length, "song")}, ${Math.round(total / 60)} min · ${songs[0].ext.toUpperCase()}`),
+        h("p", { class: "note" }, `${plural(songs.length, "song")}, ${Math.round(total / 60)} min · ${songs[0].ext.toUpperCase()}`,
+          songs.some(s => s.lk && s.lk.length) ? h("button", { class: "chip acc lockchip", type: "button", id: "albumLocks", title: "Fields you set by hand. Click to edit or unlock them.",
+            onclick: () => openEditor(songs, { album: al }) }, icon("lock"), `${songs.filter(s => s.lk && s.lk.length).length} set by hand`) : null),
         h("div", { class: "row" },
           h("button", { class: "btn primary", type: "button", id: "playAlbum", title: "Play in your music player",
             onclick: () => playSongs(songs.map(s => s.id)) }, icon("play"), "Play"),
+          h("button", { class: "btn", type: "button", id: "editAlbum", title: "Change this album's tags or its songs' titles",
+            onclick: () => openEditor(songs, { album: al }) }, icon("pencil"), "Edit"),
           h("button", { class: "btn", type: "button", id: "showInFolder", onclick: () => IN_APP
             ? window.pywebview.api.show_song(songs[0].id).catch(e => toast(`Couldn't show it (${errText(e)})`))
             : toast(`Would open ${L.folder}\\${songs[0].f}`) }, icon("folder"), "Show in Folder"),
           h("button", { class: "btn", type: "button", onclick: () => toast("Would re-pick this album's genre with your current genre settings") }, icon("refresh"), "Re-file Genre"),
           h("button", { class: "btn", type: "button", id: "deleteAlbum", title: "Delete this album's songs from your library", onclick: () => deleteSongs(songs, `“${al.name}” (${plural(songs.length, "song")})`) }, icon("x"), "Delete")),
         isSingle ? null : getRest(al, songs.length, tickets))));
+    const order = () => songs.map(s => s.id);
     frag.append(h("table", { class: "tbl" },
-      h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "File"), h("th", { class: "time" }, "Time"), h("th", { class: "delcol" }))),
+      h("thead", {}, h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "File"), h("th", { class: "time" }, "Time"), h("th", { class: "delcol" }))),
       h("tbody", {}, songs.map((s, i) => h("tr", { class: "r", ondblclick: playOnDouble(s) },
-        h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s)), h("td", {}, s.t), h("td", { class: "dim" }, s.f), h("td", { class: "time" }, mins(s.len)), h("td", { class: "delcol" }, delBtn(s)))))));
+        h("td", { class: "selcol" }, selBox(s, order)),
+        h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s)), h("td", {}, s.t, lockBadge(s)), h("td", { class: "dim" }, s.f), h("td", { class: "time" }, mins(s.len)), h("td", { class: "delcol" }, rowBtns(s)))))));
     return frag;
   }
 
@@ -1333,7 +1568,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       if (f && opts.filterable) rows = rows.filter(s => norm(`${s.t} ${s.a} ${s.al} ${s.g}`).includes(f));
       const k = songSort.key, d = songSort.dir;
       rows.sort((x, y) => { const a = x[k] ?? "", b = y[k] ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
-      thead.replaceChildren(h("tr", {}, h("th", { class: "delcol" }), cols.map(c => h("th", {
+      const order = () => rows.slice(0, 600).map(s => s.id);
+      thead.replaceChildren(h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "delcol" }), cols.map(c => h("th", {
         class: "sortable " + (c.cls || ""), scope: "col", tabindex: "0",
         "aria-sort": songSort.key === c.key ? (songSort.dir > 0 ? "ascending" : "descending") : "none",
         onclick: () => { songSort = { key: c.key, dir: songSort.key === c.key ? -songSort.dir : 1 }; draw(); },
@@ -1341,8 +1577,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       }, c.label + (songSort.key === c.key ? (songSort.dir > 0 ? " ↑" : " ↓") : ""))).concat([])));
       tbody.replaceChildren(...rows.slice(0, 600).map(s => {
         const al = L.albums[s.alb], ar = artistOf(s.a);
-        return h("tr", { class: "r", ondblclick: playOnDouble(s) }, h("td", { class: "delcol" }, delBtn(s)), cols.map(c => {
-          if (c.key === "t") return h("td", {}, h("div", { class: "ttl" }, h("span", { class: "thumb" }, cover(al, ""), playBtn(s)), h("span", {}, s.t)));
+        return h("tr", { class: "r", ondblclick: playOnDouble(s) }, h("td", { class: "selcol" }, selBox(s, order)), h("td", { class: "delcol" }, rowBtns(s)), cols.map(c => {
+          if (c.key === "t") return h("td", {}, h("div", { class: "ttl" }, h("span", { class: "thumb" }, cover(al, ""), playBtn(s)), h("span", {}, s.t), lockBadge(s)));
           if (c.key === "a") return h("td", { class: "dim" }, ar ? h("a", { href: "#artist-" + ar.id }, s.a) : s.a);
           if (c.key === "al") return h("td", { class: "dim" }, h("a", { href: "#album-" + s.alb }, s.al || al.name));
           if (c.key === "g") return h("td", { class: "dim" }, s.g ? h("a", { href: "#genre-" + slug(s.g) }, s.g) : h("span", { class: "chip warn" }, "None"));
@@ -1354,13 +1590,20 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     draw();
     return h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" }, thead, tbody));
   }
+  let songsByHand = false;   // Songs: only songs with fields set by hand (Preferences > Set by hand > Show Them)
   function viewSongs() {
-    const idxs = L.songs.map((_, i) => i);
+    const all = L.songs.map((_, i) => i), byHand = all.filter(i => L.songs[i].lk && L.songs[i].lk.length);
     const holder = h("div", {});
+    const fill = () => holder.replaceChildren(songsByHand && !byHand.length
+      ? h("div", { class: "empty" }, "No song has fields set by hand. Edit a song (the pencil on its row) and the fields you change stay as you set them.")
+      : songTable(songsByHand ? byHand : all, { filterable: true }));
     const input = h("input", { class: "select", id: "songFilter", type: "search", placeholder: "Filter songs", "aria-label": "Filter songs", value: songFilter, style: "width:200px",
-      oninput: e => { songFilter = e.target.value; holder.replaceChildren(songTable(idxs, { filterable: true })); } });
-    holder.append(songTable(idxs, { filterable: true }));
-    return h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, input), holder);
+      oninput: e => { songFilter = e.target.value; fill(); } });
+    const handBtn = h("button", { type: "button", class: "btn small al-complete", id: "songsByHand", "aria-pressed": String(songsByHand),
+      title: "Only songs with fields you set by hand (they have a lock on their row)",
+      onclick: e => { songsByHand = !songsByHand; e.currentTarget.setAttribute("aria-pressed", String(songsByHand)); fill(); } }, icon("lock"), `Edited by Hand (${byHand.length})`);
+    fill();
+    return h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, input), holder);
   }
 
   function genreCard(g, idxs) {
@@ -2341,7 +2584,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
   function downloadEnded(f, kind) {   // one download finished: its songs are in the library now
     if (kind === "playlists") plChecks.clear();   // counts changed: check them again next time
-    if (f) toast(f.result === "done" ? `Finished: ${f.summary}` : f.summary || "The download ended");
+    const undoable = kind === "edit" && f && f.result === "done" && !(f.label || "").startsWith("Undo");
+    if (f && (kind === "edit" || kind === "auto"))
+      toast((f.result === "done" ? `Saved: ${f.summary}` : f.summary || "The edit ended")
+        + (f.problems && f.problems.length ? ` (${plural(f.problems.length, "problem")}: see Activity)` : ""),
+        undoable ? { label: "Undo", run: () => startEdit({ kind: "edit", request: { action: "undo" } }, "undo") } : null);
+    else if (f) toast(f.result === "done" ? `Finished: ${f.summary}` : f.summary || "The download ended");
     reloadLibrary().catch(e => toast(`Couldn't reload the library (${errText(e)})`));
   }
   function watchDownload() {
@@ -3882,6 +4130,21 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       btn.onclick = () => startDownload({ kind: "rematch", every: false, redo_edited: false }); all.onclick = () => checkAllSheet(null); });
     return h("div", { class: "row" }, note, btn, all);
   }
+  // Preferences > Set by hand: how many songs have locked fields, a way to see them and to unlock them all
+  function handEdits() {
+    const songs = L.songs.filter(s => s.lk && s.lk.length);
+    const show = h("button", { class: "btn", type: "button", id: "showByHand", onclick: () => { songsByHand = true; go("songs"); } }, icon("list"), "Show Them");
+    if (!songs.length) return h("div", { class: "row" }, h("span", { class: "note", id: "byHandCount" }, "No song has fields set by hand"));
+    const all = h("button", { class: "btn ghost small", type: "button", id: "unlockAllHand", onclick: () => {
+      const close = sheet("Unlock everything", h("h3", {}, `Unlock ${plural(songs.length, "song")}?`),
+        h("p", { class: "note", style: "margin-top:6px" }, "Every field you set by hand (and every tag kept from imported music) goes back to automatic: phoenixmp3 looks the songs up on MusicBrainz again and fills in their titles, albums, genres and covers its own way."),
+        h("p", { class: "note" }, `That takes about ${plural(Math.max(1, Math.round(songs.length * 3 / 60)), "minute")}. To unlock only some songs, edit them instead and click their locks.`),
+        h("div", { class: "row", style: "margin-top:10px" },
+          h("button", { class: "btn primary", type: "button", id: "confirmUnlockAll", onclick: () => { close(); unlockSongs(songs, ["all"]); } }, "Unlock All"),
+          h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
+    } }, icon("unlock"), "Unlock All…");
+    return h("div", { class: "row" }, h("span", { class: "note", id: "byHandCount" }, `${plural(songs.length, "song")} with fields set by hand`), show, all);
+  }
   function checkAllSheet(c) {
     const n = c ? c.total : 0;
     const mins = Math.max(1, Math.round(n * 3 / 60));
@@ -3949,6 +4212,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Keep imported tags", "Music you import or scan keeps the title, artist, album, genre and cover it already has; MusicBrainz only fills in what's missing. Off: it's tagged like a download.", sw("keep_tags", "keepTags")),
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
           pref("Deleting songs", "Delete (on a song's row or an album page) sends the files to the Recycle Bin, so you can put them back from there.", h("span", {})),
+          pref("Set by hand", "Fields you change in Edit (the pencil on a song's row, or Edit on an album) stay as you set them, and so do the tags of music you imported. Unlock them and phoenixmp3 works them out again.", handEdits()),
           pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after downloads, up to 1,000 songs a run.", soundStatus()))),
         h("div", { class: "group" }, h("h3", {}, "Genres"), h("div", { class: "card" },
           pref("Genre settings", "Which genres to use, where tags come from and how sub-genres group are set in the Genres tab, which shows how many songs a change moves.",

@@ -186,6 +186,62 @@ try {
     check("double-clicking a song plays just that song", await waitFor(`Array.isArray(window.__played) && window.__played.length === 1`, 3000));
     check("each song has a play button", await js(`document.querySelectorAll('.tbl tbody .playbtn').length === document.querySelectorAll('.tbl tbody tr').length`));
     await js(`window.pywebview.api.play = window.__realPlay`);
+
+    // ---- Edit Metadata. song_details is the real (read-only) call; saving is faked: start_download records
+    // the job, and a faked status then reports it finished, so the page's Undo offer can be checked too.
+    const nRows = await js(`document.querySelectorAll('.tbl tbody tr').length`);
+    check("each song has an edit button and a tick", await js(`document.querySelectorAll('.tbl tbody .editbtn').length === ${nRows} && document.querySelectorAll('.tbl tbody .selbox').length === ${nRows}`));
+    await js(`(() => { const api = window.pywebview.api; window.__realEd = { start: api.start_download, status: api.download_status }; window.__edJobs = [];
+      api.start_download = job => { window.__edJobs.push(job); return Promise.resolve({ running: true, seq: 900 + window.__edJobs.length, kind: job.kind, label: job.kind === 'edit' && job.request.action === 'undo' ? 'Undo · x' : 'Edit · test', steps: [{ key: 'tag', name: 'Save', state: 'active', done: 0, total: 0 }], songs: [], log: [], problems: [], queue: [], finished: [] }); };
+      api.download_status = () => Promise.resolve({ running: false, seq: 900 + window.__edJobs.length, kind: window.__edJobs.at(-1)?.kind || 'edit', result: 'done', summary: 'test edit done',
+        label: window.__edJobs.at(-1)?.request?.action === 'undo' ? 'Undo · x' : 'Edit · test', steps: [{ key: 'tag', name: 'Save', state: 'done', done: 1, total: 1 }], songs: [], log: [], problems: [], queue: [], finished: [] }); })()`);
+    await js(`document.getElementById('editAlbum').click()`);
+    check("Edit on an album opens the sheet with every track", await waitFor(`document.querySelectorAll('.sheet .ed-tracks tbody tr').length === ${nRows}`, 10000),
+      await js(`document.querySelector('.sheet')?.innerText.slice(0, 60)`));
+    check("the album's shared artist is filled in", await js(`document.getElementById('ed-artist').value.length > 0 && !document.getElementById('ed-title')`));
+    await js(`(() => { const y = document.getElementById('ed-year'); y.value = '1987'; y.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('edSave').click(); })()`);
+    check("Save sends the year for every song of the album, and only the year", await waitFor(`window.__edJobs.length === 1`, 3000) &&
+      await js(`(() => { const j = window.__edJobs[0]; const e = Object.values(j.request.edits); return j.kind === 'edit' && j.request.action === 'fields' && e.length === ${nRows} && e.every(x => x.year === 1987 && Object.keys(x).length === 1); })()`),
+      await js(`JSON.stringify(window.__edJobs[0]).slice(0, 120)`));
+    check("when the edit finishes the toast offers Undo", await waitFor(`document.getElementById('toastAct')?.textContent === 'Undo'`, 8000), await js(`document.getElementById('toast').textContent`));
+    await js(`document.getElementById('toastAct').click()`);
+    check("Undo asks Python to put the last edit back", await waitFor(`window.__edJobs.length === 2 && window.__edJobs[1].request.action === 'undo'`, 3000));
+    await waitFor(`!!document.querySelector('.album-hero') && document.querySelectorAll('.tbl tbody .editbtn').length > 0`, 15000);
+    await new Promise(r => setTimeout(r, 1500));   // the library reload after the faked edit redraws the page
+    const t0 = await js(`document.querySelector('.tbl tbody tr td:nth-child(3)').firstChild.textContent`);
+    await js(`document.querySelector('.tbl tbody .editbtn').click()`);
+    check("a song's edit button opens it alone, with its title", await waitFor(`document.getElementById('ed-title')?.value === ${JSON.stringify(t0)}`, 10000), t0);
+    await js(`(() => { const t = document.getElementById('ed-title'); t.value = t.value + ' (test)'; t.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('edSave').click(); })()`);
+    check("Save sends just that song's new title", await waitFor(`window.__edJobs.length === 3`, 3000) &&
+      await js(`(() => { const e = window.__edJobs[2].request.edits; const ids = Object.keys(e); return ids.length === 1 && Object.keys(e[ids[0]]).join() === 'title' && e[ids[0]].title === ${JSON.stringify(t0 + " (test)")}; })()`));
+    await waitFor(`!document.querySelector('.sheet')`, 3000);
+    await new Promise(r => setTimeout(r, 1500));
+    // ticks: two songs from different albums on the Songs page -> one sheet, mixed album
+    await js(`location.hash = 'songs'`);
+    await waitFor(`document.querySelectorAll('#view .tbl tbody .selbox').length > 1`, 10000);
+    const two = await js(`(() => { const rows = [...document.querySelectorAll('#view .tbl tbody tr')]; const a = rows[0]; const al = r => r.querySelector('td:nth-child(5)')?.textContent;
+      const b = rows.find(r => al(r) !== al(a)); if (!b) return false; a.querySelector('.selbox').click(); b.querySelector('.selbox').click(); return true; })()`);
+    if (two) {
+      check("ticking two songs shows the selection bar", await waitFor(`/2 songs selected/.test(document.getElementById('selbar')?.innerText || '')`, 3000));
+      await js(`document.getElementById('selEdit').click()`);
+      check("editing them together shows their different albums as Mixed", await waitFor(`document.getElementById('ed-album')?.placeholder === 'Mixed' && document.getElementById('ed-album').value === ''`, 10000));
+      await js(`document.querySelector('.sheet .btn.ghost').click()`);
+    }
+    // a song with fields set by hand: its lock unlocks that field when saved (an "auto" job)
+    const locked = await js(`window.pywebview.api.load('data').then(d => { const s = d.songs.find(s => s.lk && s.lk.length); return s ? { alb: s.alb, t: s.t, lk: s.lk } : null; })`);
+    if (locked) {
+      await js(`location.hash = 'album-${locked.alb}'`);
+      await waitFor(`!!document.querySelector('.tbl tbody .lockbadge')`, 10000);
+      check("a song set by hand has a lock on its row", await js(`!!document.querySelector('.tbl tbody .lockbadge')`));
+      await js(`document.querySelector('.tbl tbody .lockbadge').click()`);
+      await waitFor(`!!document.querySelector('.sheet .ed-lock')`, 10000);
+      const n0 = await js(`window.__edJobs.length`);
+      await js(`document.querySelector('.sheet .ed-lock').click(); document.getElementById('edSave').click()`);
+      check("clicking a lock and saving sends that field back to automatic", await waitFor(`window.__edJobs.length === ${n0 + 1} && window.__edJobs.at(-1).kind === 'auto'`, 3000),
+        await js(`JSON.stringify(window.__edJobs.at(-1))`));
+    } else console.log("SKIP  no song with fields set by hand in this library");
+    await new Promise(r => setTimeout(r, 1500));
+    await js(`window.pywebview.api.start_download = window.__realEd.start; window.pywebview.api.download_status = window.__realEd.status`);
   } else console.log("SKIP  no fully owned MusicBrainz-tagged album in this library");
 
   // ---- saving genre changes. The count is the real one (fillgenres --preview changes nothing), but
