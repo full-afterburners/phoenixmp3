@@ -163,7 +163,8 @@ def subfolders(rel: str = "", root: int = 0) -> list[dict]:
     base_root, matching = _root(s, root)
     rel = _real_subdir(s, rel if isinstance(rel, str) else "", root)
     base = base_root / rel if rel else base_root
-    skip = {s["downloads_dir"], "Playlists"} if root == 0 else set()
+    skip = {"Playlists"} if root == 0 else set()
+    downloads = s["downloads_dir"] if root == 0 else None   # shown, marked: always matched in full
     out = []
     try:
         dirs = sorted((d for d in base.iterdir() if d.is_dir() and not d.name.startswith(".")), key=lambda d: d.name.lower())
@@ -178,7 +179,7 @@ def subfolders(rel: str = "", root: int = 0) -> list[dict]:
         except OSError:
             inside = False
         out.append({"name": d.name, "path": key, "matching": matching.get(key, ""),
-                    "inherited": _inherited(key, matching), "children": inside})
+                    "inherited": _inherited(key, matching), "children": inside, "downloads": key == downloads})
         if len(out) >= MAX_SUBFOLDERS:
             break
     return out
@@ -192,7 +193,7 @@ def folder_info() -> dict:
     root = core.out_dir(s)
     extras = [{**x, "index": n, "songs": core.songs_in_root(s, n), "matching": s["extra_folders"][n - 1]["matching"][""]}
               for n, x in enumerate(st["extras"], 1)]
-    return {**st, "downloads": str(core.downloads_path(s)), "songs": core.library_size(), "extras": extras,
+    return {**st, "downloads": str(core.downloads_path(s)), "songs": core.songs_in_root(s, 0), "extras": extras,
             "matching": s["matching"][""], "backup": core.backup_info(root) if st["state"] == "ok" else None}
 
 
@@ -330,6 +331,10 @@ def first_folder(path: str | None) -> dict:
         p = check_folder(path)
     s.update(output_dir=core.store_dir(p), downloads_dir=NEW_DOWNLOADS, folder_set=True, library_id="")
     core.save_settings(s)
+    try:   # there from the start, so it's clear where downloads go
+        (p / NEW_DOWNLOADS).mkdir(exist_ok=True)
+    except OSError:
+        pass
     _claim(s)
     return {**get(), "has_music": has_music(p), "backup": core.backup_info(p)}
 
@@ -356,11 +361,20 @@ def start_fresh(path: str) -> dict:
     s = core.load_settings()
     if p == core.out_dir(s):
         raise ValueError("that's the music folder already")
+    try:   # saved in its own folder too, so choosing that folder again opens it (restore_library)
+        if core.folder_state(s) in ("ok", "unclaimed"):
+            core.backup_library(s)
+    except Exception:   # noqa: BLE001 - the library.db copy below is still kept
+        pass
     if core.LIBRARY_DB.exists():
         backup = core.LIBRARY_DB.with_name(f"library-before-{time.strftime('%Y%m%d-%H%M%S')}.db")
         os.replace(core.LIBRARY_DB, backup)
     s.update(output_dir=core.store_dir(p), downloads_dir=NEW_DOWNLOADS, library_id="")
     core.save_settings(s)
+    try:
+        (p / NEW_DOWNLOADS).mkdir(exist_ok=True)
+    except OSError:
+        pass
     _claim(s)
     return {**get(), "has_music": has_music(p), "backup": core.backup_info(p)}
 
