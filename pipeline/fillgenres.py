@@ -316,8 +316,47 @@ class GenreLookup:
             self.cache[key] = self.real_fetch(kind, item)
         return self.cache[key]
 
+    def lastfm_name(self, item) -> str:
+        """The artist's name as Last.fm knows them: of their name and their other artist names on
+        MusicBrainz, the one with the most Last.fm listeners. A renamed artist's new name can belong to
+        someone else there (Last.fm's "Ye" is a progressive rock act; Kanye West is under "Kanye West"),
+        and Last.fm doesn't know every MusicBrainz id."""
+        mbid = item.get("mb_artistid") or ""
+        if not mbid:
+            return item.artist
+        key = ("name", mbid, item.artist)
+        if key not in self.cache:
+            names = [item.artist] + [n for n in self._other_names(mbid) if n.lower() != (item.artist or "").lower()]
+            self.cache[key] = max(names, key=self._listeners) if len(names) > 1 else item.artist
+        return self.cache[key]
+
+    def _other_names(self, mbid: str) -> list[str]:
+        """The artist's MusicBrainz name and aliases of type "Artist name" (not translations or search
+        hints). Empty when MusicBrainz can't be asked: the genre lookup then uses the shown name."""
+        from beetsplug._utils.musicbrainz import MusicBrainzAPI
+        try:
+            a = MusicBrainzAPI()._lookup("artist", mbid, includes=["aliases"])
+        except Exception as e:   # MusicBrainz busy or offline: not worth failing the genre step for
+            print(f"  genre: couldn't ask MusicBrainz for the artist's other names ({e})", flush=True)
+            return []
+        names = [a.get("name")] + [x.get("name") for x in a.get("aliases") or [] if x.get("type") == "Artist name"]
+        return [n for n in dict.fromkeys(names) if n]
+
+    def _listeners(self, name: str) -> int:
+        from beetsplug.lastgenre import client as lg_client
+        try:
+            return int(lg_client.LASTFM.get_artist(name).get_listener_count() or 0)
+        except pylast.WSError as e:
+            if str(e.status) in ("6", "7"):
+                return 0
+            raise LookupFailed(f"Last.fm: {e}") from e
+        except (pylast.NetworkError, pylast.MalformedResponseError) as e:
+            raise LookupFailed(f"Last.fm: {e}") from e
+
     def fetch_all(self, item) -> dict:
-        asked = Item(artist=item.artist, albumartist=item.albumartist, title=item.title, album=plain_album(item.album))
+        name = self.lastfm_name(item)
+        same = (item.albumartist or item.artist) == item.artist
+        asked = Item(artist=name, albumartist=name if same else item.albumartist, title=item.title, album=plain_album(item.album))
         tags = {kind: self._get(kind, asked) for kind in ("track", "album", "artist")}
         first = first_artist(item.artist)
         if first:
