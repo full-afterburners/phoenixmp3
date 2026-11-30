@@ -34,6 +34,15 @@ looks them up again (or checks every song again with the current rules). Songs y
 straight into your music folder are added with Preferences > Scan Music Folder. Music you
 import or scan keeps the tags and cover it already has; MusicBrainz only fills in what's
 missing (Preferences > Keep imported tags turns this off).
+
+To fix a song's tags yourself, click the pencil on its row (or Edit on an album page, or tick
+several songs and click Edit). You can change the title, artist, album, year, track number,
+genre and cover. If a song got matched to the wrong song or album, Wrong song? / Wrong album?
+lets you pick the right one on MusicBrainz. Anything you change stays as you set it: no
+download or re-check changes it again, and a little lock shows on the song. Click the lock
+to let phoenixmp3 work that field out again; Preferences > Set by hand lists every song
+you've edited and can unlock them all. Right after saving, Undo puts the last edit back.
+
 phoenixmp3 needs Microsoft Edge WebView2, which comes with Windows 11 and with Edge on
 Windows 10. If it's missing, phoenixmp3 says so and offers Microsoft's download page.
 

@@ -3,7 +3,9 @@
 #
 #   python identify.py <run-config.yaml> <folder> [--keep-tags] [--decide <out.json>]   new files (the inbox)
 #   python identify.py <run-config.yaml> --library pending|unmatched|all|ids:<12,40 or ids.json> [--redo-edited]
-#                                                    songs in the library (see library() below)
+#                      [--pin pins.json]             songs in the library (see library() below); pins:
+#                                                    {"<id>": {"recording", "group"}} from the Edit sheet's
+#                                                    "Wrong song?"/"Wrong album?" (pin_on)
 #
 # For each audio file, in this order:
 #  1. Search terms. YouTube's artist tag lists everyone credited ("Pitbull, Afrojack, Ne-Yo"), and fan
@@ -431,8 +433,10 @@ def find_recording(svc, item):
         if infos:
             from beets.autotag.match import TrackMatch
             known = TrackMatch(svc.match.track_distance(item, infos[0], incl_artist=True), infos[0], item), "known id"
-            if says_same_version(item.title, mb_side(infos[0])):
-                return known
+            if says_same_version(item.title, mb_side(infos[0])) or item.get("phx_pin_rec"):
+                return known   # (a song the user picked in the Edit sheet is taken whatever its title says)
+        if item.get("phx_pin_rec"):
+            return None, "MusicBrainz doesn't have the song you picked"
         # Another version than the title says (an old match to a demo, a live take, a "Chab radio edit"):
         # matched again from scratch, without the id (beets would try it first); kept if nothing else is found.
         item.mb_trackid = ""
@@ -642,7 +646,12 @@ def identify(svc, item) -> dict:
     guests = keep_notes(item, file_title)
     credit(item, guests)
     live = "live" in versions(mb_side(found.info))
-    home = find_home(svc, item, live, hint)
+    if item.get("phx_pin_group"):   # the album the user picked, and only that one
+        home = pinned_home(svc, item, item["phx_pin_group"])
+        if not home:
+            return {"status": "skipped", "how": "it isn't on the album you picked", "notes": []}
+    else:
+        home = find_home(svc, item, live, hint)
     notes = [how]
     if home:
         g, rel, t = home[:3]
@@ -862,7 +871,27 @@ def locked_fields(item) -> set:
     return {f.strip() for f in str(item.get("phx_locked") or "").split(",") if f.strip()}
 
 
-def library(run: Run, lib, which: str, redo_edited: bool) -> dict:
+PIN_FLAGS = ("phx_pin_rec", "phx_pin_group")
+
+
+def pin_on(item, pin: dict) -> None:
+    """The Edit sheet's "Wrong song?" / "Wrong album?" pick: the recording is taken as it is (no version
+    check: the user chose it) and the album is that release group only (pinned_home)."""
+    if pin.get("recording"):
+        item.mb_trackid = pin["recording"]
+        item["phx_pin_rec"] = 1
+    if pin.get("group"):
+        item["phx_pin_group"] = pin["group"]
+
+
+def pinned_home(svc, item, gid: str):
+    """(group, release, track) of the album the user picked, or None when the song isn't on it."""
+    g = svc.kept(("group", gid), lambda: svc.api._lookup("release-group", gid))
+    found = on_group(svc, {**g, "id": gid}, item)
+    return ({**g, "id": gid}, *found) if found else None
+
+
+def library(run: Run, lib, which: str, redo_edited: bool, pins: dict | None = None) -> dict:
     """Songs already in the library, decided again in place: "pending" (no answer last time; after
     every download), "unmatched" (Preferences > Songs without a match), "all" (check every song with
     the current rules: a song keeps its recording, its album, edition, track and credits are redone) or
@@ -891,12 +920,26 @@ def library(run: Run, lib, which: str, redo_edited: bool) -> dict:
         if not redo_edited and edited_elsewhere(item):
             print(f"  identify: {item.artist} - {item.title}: left as it is (changed in another program)", flush=True)
             continue
+        pin = (pins or {}).get(str(item.id))
         locks = locked_fields(item) | run_locks.get(tag_key(item), set())
+        if pin:   # the user picked the right song or album: what they set by hand is MusicBrainz's to decide now
+            locks -= set(IDENTITY + ALBUM_BLOCK)
         if locks != locked_fields(item):
             item["phx_locked"] = ",".join(sorted(locks))
         before = snapshot(item, set(ALBUM_BLOCK) | locks)
         old_path, old_artist = item.path, plain(first_artist(item.artist))
+        if pin:
+            pin_on(item, pin)
         result = run.one(item, f"id:{item.id}", before, locks)
+        if pin:
+            for k in PIN_FLAGS:
+                if k in item:
+                    del item[k]   # memory only, never stored
+            if result["status"] != "identified":   # the pick didn't work out: the song stays exactly as it was
+                item.load()
+                run.decided.pop(f"id:{item.id}", None)
+                print(f"  identify: skipped ({result['how']}) - {item.artist} - {item.title}", flush=True)
+                continue
         if result["status"] == "pending":
             # tags untouched, tried again next time: identify's half-made changes (it tries search terms
             # on the artist/title) are dropped, else the library would no longer match the file
@@ -934,7 +977,8 @@ def main() -> int:
         import writeplaylists
         out_root = Path(config["directory"].as_filename())
         lib = Library(config["library"].as_filename(), str(out_root))
-        moves = library(run, lib, args[args.index("--library") + 1], "--redo-edited" in args)
+        pins = json.loads(Path(args[args.index("--pin") + 1]).read_text(encoding="utf-8")) if "--pin" in args else None
+        moves = library(run, lib, args[args.index("--library") + 1], "--redo-edited" in args, pins)
         if moves:
             writeplaylists.relink(moves, out_root)
     else:

@@ -260,6 +260,18 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .ed-cover-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ed-cover-txt b { font-weight: 600; font-size: 13px; }
 .ed-cover-txt small { color: var(--ink-2); }
+.ed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fx-search { margin-top: 12px; flex-wrap: nowrap; }
+.fx-search input { flex: 1; min-width: 0; height: 34px; }
+.fx-list { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow: auto; }
+.fx-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--raised); color: var(--ink); cursor: pointer; font: inherit; }
+.fx-row b { font-weight: 600; }
+.fx-row small { color: var(--ink-2); }
+.fx-row:hover { border-color: var(--ink-3); }
+.fx-row[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.fx-step2 { margin-top: 12px; }
+.fx-step2 .choices { margin: 8px 0 4px; max-height: 220px; overflow: auto; }
 .cv-body { margin-top: 12px; min-height: 40px; }
 .cv-body .note { margin-bottom: 8px; }
 .cv-preview { margin-top: 12px; display: flex; align-items: center; gap: 14px; min-height: 40px; }
@@ -1362,14 +1374,16 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const title = one ? `${rows[0].artist} – ${rows[0].title}` : album ? album.name
       : rows.slice(0, 2).map(r => `“${r.title}”`).join(", ") + (rows.length > 2 ? ` and ${rows.length - 2} more` : "");
     const close = sheet("Edit", h("div", { class: "tagedit" },
-      h("h3", {}, one ? "Edit song" : album ? "Edit album" : `Edit ${plural(rows.length, "song")}`),
+      h("div", { class: "ed-head" }, h("h3", {}, one ? "Edit song" : album ? "Edit album" : `Edit ${plural(rows.length, "song")}`),
+        h("button", { class: "btn ghost small", type: "button", id: "edWrong", title: one ? "Pick the right song on MusicBrainz" : "Pick the right album on MusicBrainz",
+          onclick: () => matchSheet(rows, one ? "song" : "album") }, icon("search"), one ? "Wrong song?" : "Wrong album?")),
       h("p", { class: "note ed-sub" }, title, one && rows[0].file ? h("span", { class: "dim" }, ` · ${rows[0].file}`) : null),
       genreList, grid, coverRow, tracks,
       h("p", { class: "note ed-help" }, icon("lock"), "Fields you change stay as you set them: no download or re-check changes them again. Click a lock to undo that."),
       err,
       h("div", { class: "row ed-actions" },
         h("button", { class: "btn primary", type: "button", id: "edSave", onclick: save }, "Save"),
-        h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel"),
+        h("button", { class: "btn ghost", type: "button", id: "edCancel", onclick: () => close() }, "Cancel"),
         h("span", { class: "grow" }), allBtn)));
     function save() {
       err.textContent = "";
@@ -1456,6 +1470,62 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       h("div", { class: "row" }, tabs), body, preview,
       h("div", { class: "row ed-actions" }, apply, h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel"))));
     tabs.querySelector(groups.length ? "#cvTab-caa" : "#cvTab-file").click();
+  }
+  // Wrong song? / Wrong album?: search MusicBrainz (every recording listed, live takes and demos too) and
+  // pick the right one; identify.py then decides the songs with that pick ("fix" job). A song the pick
+  // doesn't fit (not on that album) stays as it was.
+  function matchSheet(rows, mode) {
+    const song = mode === "song", r0 = rows[0];
+    const shared = k => { const v = new Set(rows.map(r => r[k] || "")); return v.size === 1 ? [...v][0] : ""; };
+    const text = h("input", { class: "select", type: "search", id: "fxText", value: song ? r0.title : shared("album"), "aria-label": song ? "Song title" : "Album title", placeholder: song ? "Song title" : "Album title" });
+    const who = h("input", { class: "select", type: "search", id: "fxArtist", value: song ? r0.artist : shared("albumartist") || shared("artist"), "aria-label": "Artist", placeholder: "Artist (helps a lot)" });
+    const list = h("div", { class: "fx-list", id: "fxList", role: "list" });
+    const step2 = h("div", { class: "fx-step2" });
+    const go = () => {
+      if (!text.value.trim()) { text.focus(); return; }
+      if (!IN_APP) { list.replaceChildren(h("p", { class: "note" }, "Would search MusicBrainz (mockup)")); return; }
+      list.replaceChildren(h("p", { class: "note" }, "Searching MusicBrainz…")); step2.replaceChildren();
+      window.pywebview.api.fix_search(song ? "songs" : "albums", text.value.trim(), who.value.trim() || null).then(found => {
+        if (!found.length) { list.replaceChildren(h("p", { class: "note" }, "MusicBrainz found nothing. Try fewer words, or check the artist's spelling.")); return; }
+        list.replaceChildren(...found.map(f => h("button", { type: "button", class: "fx-row", role: "listitem", onclick: e => {
+          list.querySelectorAll(".fx-row").forEach(b => b.removeAttribute("aria-pressed")); e.currentTarget.setAttribute("aria-pressed", "true");
+          song ? pickAlbum(f) : confirmAlbum(f);
+        } }, h("b", {}, f.title, f.disambiguation ? h("span", { class: "dim" }, ` (${f.disambiguation})`) : null),
+          h("small", {}, song
+            ? [f.artist, f.album, f.year, f.length ? mins(f.length) + (r0.length && Math.abs(f.length - r0.length) <= 10 ? " ✓ same length" : ` (yours ${mins(r0.length)})`) : null].filter(Boolean).join(" · ")
+            : [f.artist, [f.type, ...(f.secondary || [])].filter(Boolean).join(" + "), f.year].filter(Boolean).join(" · ")))));
+      }, e => list.replaceChildren(h("p", { class: "note" }, `Couldn't search MusicBrainz (${errText(e)})`)));
+    };
+    const matchBtn = (label, request) => h("button", { class: "btn primary", type: "button", id: "fxGo", onclick: () => {
+      closeAll(); startEdit({ kind: "fix", request }, `the match for ${plural(rows.length, "song")}`);
+    } }, label);
+    function pickAlbum(rec) {   // the song is picked: which of its albums? (or the usual rules)
+      const choose = h("div", { class: "choices" }, h("label", { class: "choice" }, h("input", { type: "radio", name: "fxAlbum", value: "", checked: true }),
+        h("div", {}, h("b", {}, "Let phoenixmp3 choose"), h("small", {}, "The artist's own album the song first came out on, like every download"))));
+      step2.replaceChildren(h("p", { class: "note" }, "Which album?"), choose, h("div", { class: "row" },
+        h("button", { class: "btn primary", type: "button", id: "fxGo", onclick: () => {
+          const g = step2.querySelector('input[name="fxAlbum"]:checked')?.value || null;
+          closeAll(); startEdit({ kind: "fix", request: { ids: [r0.id], recording: rec.id, group: g } }, "the match");
+        } }, "Match It")));
+      window.pywebview.api.recording_groups(rec.id).then(groups => {
+        choose.append(...groups.map(g => h("label", { class: "choice" }, h("input", { type: "radio", name: "fxAlbum", value: g.id }),
+          h("div", {}, h("b", {}, g.title), h("small", {}, [g.artist, [g.type, ...(g.secondary || [])].filter(Boolean).join(" + "), g.year, g.official ? null : "not an official release"].filter(Boolean).join(" · "))))));
+      }, e => choose.append(h("p", { class: "note" }, `Couldn't list its albums (${errText(e)}); phoenixmp3 can still choose.`)));
+    }
+    function confirmAlbum(g) {
+      step2.replaceChildren(h("p", { class: "note" }, `${plural(rows.length, "song")} go on “${g.title}”${g.artist ? ` by ${g.artist}` : ""}${g.year ? ` (${g.year})` : ""}, with its track numbers. Songs that aren't on it stay as they are.`),
+        h("div", { class: "row" }, matchBtn("Match Them", { ids: rows.map(r => r.id), recording: null, group: g.id })));
+    }
+    [text, who].forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") go(); }));
+    const close = sheet(song ? "Wrong song" : "Wrong album", h("div", { class: "tagedit" },
+      h("h3", {}, song ? "Pick the right song" : "Pick the right album"),
+      h("p", { class: "note ed-sub" }, song ? "MusicBrainz's recordings, live takes and demos included. The song's title, artist, album and track number come from your pick."
+        : "The album these songs belong on. Their album name, artist, year and track numbers come from it."),
+      h("div", { class: "row fx-search" }, text, who, h("button", { class: "btn", type: "button", id: "fxSearch", onclick: go }, icon("search"), "Search")),
+      list, step2,
+      h("div", { class: "row ed-actions" }, h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel"))));
+    const closeAll = () => document.querySelectorAll(".sheet-back").forEach(b => b.closeSheet ? b.closeSheet() : b.remove());   // this and the edit sheet under it
+    go();
   }
   // Selection in song tables: ticks (shift-click a tick for a range) and a bar to edit, play or delete them
   const SEL = new Set();
@@ -2869,6 +2939,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const back = h("div", { class: "sheet-back", onclick: e => { if (e.target === back) close(); } });
     const onKey = e => { if (e.key === "Escape" && [...document.querySelectorAll(".sheet-back")].at(-1) === back) close(); };   // the top one only
     function close() { back.remove(); document.removeEventListener("keydown", onKey); }
+    back.closeSheet = close;   // closeSheets() ends a stack of sheets (a choice made in a sheet opened from another)
     back.append(h("div", { class: "sheet wide", role: "dialog", "aria-modal": "true", "aria-label": label }, h("div", {}, ...content)));
     document.body.append(back);
     document.addEventListener("keydown", onKey);

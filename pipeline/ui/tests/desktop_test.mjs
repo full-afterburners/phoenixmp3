@@ -234,6 +234,36 @@ try {
       await js(`(() => { const e = window.__edJobs.at(-1).request.edits; const ids = Object.keys(e); return ids.length === 1 && Object.keys(e[ids[0]]).join() === 'title' && e[ids[0]].title === ${JSON.stringify(t0 + " (test)")}; })()`));
     await waitFor(`!document.querySelector('.sheet')`, 3000);
     await new Promise(r => setTimeout(r, 1500));
+    // Wrong song? / Wrong album?: the MusicBrainz search and album list are real (read-only); the fix is faked
+    await waitFor(`document.querySelectorAll('.tbl tbody .editbtn').length > 0`, 10000);
+    await js(`document.querySelector('.tbl tbody .editbtn').click()`);
+    await waitFor(`!!document.getElementById('edWrong')`, 10000);
+    await js(`document.getElementById('edWrong').click()`);
+    check("Wrong song? searches MusicBrainz for the song", await waitFor(`document.querySelectorAll('#fxList .fx-row').length > 0`, 45000),
+      await js(`document.getElementById('fxList')?.innerText.slice(0, 80)`));
+    await js(`document.querySelector('#fxList .fx-row').click()`);
+    check("picking a recording lists the albums it's on", await waitFor(`document.querySelectorAll('input[name="fxAlbum"]').length > 1`, 30000),
+      (await js(`document.querySelectorAll('input[name="fxAlbum"]').length`)) + " choices");
+    const nf = await js(`window.__edJobs.length`);
+    await js(`document.getElementById('fxGo').click()`);
+    check("Match It sends the picked recording for that one song (album: the usual rules)", await waitFor(`window.__edJobs.length === ${nf + 1}`, 3000) &&
+      await js(`(() => { const j = window.__edJobs.at(-1); return j.kind === 'fix' && j.request.ids.length === 1 && /^[0-9a-f-]{36}$/.test(j.request.recording) && j.request.group === null; })()`),
+      await js(`JSON.stringify(window.__edJobs.at(-1))`));
+    check("both sheets close", await waitFor(`!document.querySelector('.sheet-back')`, 3000));
+    await new Promise(r => setTimeout(r, 2000));
+    await waitFor(`!!document.getElementById('editAlbum')`, 10000);
+    await js(`document.getElementById('editAlbum').click()`);
+    await waitFor(`!!document.getElementById('edWrong')`, 10000);
+    await js(`document.getElementById('edWrong').click()`);
+    check("Wrong album? searches MusicBrainz for the album", await waitFor(`document.querySelectorAll('#fxList .fx-row').length > 0`, 45000));
+    await js(`document.querySelector('#fxList .fx-row').click()`);
+    await waitFor(`!!document.getElementById('fxGo')`, 3000);
+    await js(`document.getElementById('fxGo').click()`);
+    check("Match Them sends the picked album for every song", await waitFor(`window.__edJobs.length === ${nf + 2}`, 3000) &&
+      await js(`(() => { const j = window.__edJobs.at(-1); return j.kind === 'fix' && j.request.ids.length === ${nRows} && j.request.recording === null && /^[0-9a-f-]{36}$/.test(j.request.group); })()`),
+      await js(`JSON.stringify(window.__edJobs.at(-1)).slice(0, 120)`));
+    check("no sheet is left open", await waitFor(`!document.querySelector('.sheet-back')`, 3000), await js(`[...document.querySelectorAll('.sheet h3')].map(x => x.textContent).join(' | ')`));
+    await new Promise(r => setTimeout(r, 2000));
     // ticks: two songs from different albums on the Songs page -> one sheet, mixed album
     await js(`location.hash = 'songs'`);
     await waitFor(`document.querySelectorAll('#view .tbl tbody .selbox').length > 1`, 10000);
@@ -243,7 +273,7 @@ try {
       check("ticking two songs shows the selection bar", await waitFor(`/2 songs selected/.test(document.getElementById('selbar')?.innerText || '')`, 3000));
       await js(`document.getElementById('selEdit').click()`);
       check("editing them together shows their different albums as Mixed", await waitFor(`document.getElementById('ed-album')?.placeholder === 'Mixed' && document.getElementById('ed-album').value === ''`, 10000));
-      await js(`document.querySelector('.sheet .btn.ghost').click()`);
+      await js(`document.getElementById('edCancel').click()`);
     }
     // a song with fields set by hand: its lock unlocks that field when saved (an "auto" job)
     const locked = await js(`window.pywebview.api.load('data').then(d => { const s = d.songs.find(s => s.lk && s.lk.length); return s ? { alb: s.alb, t: s.t, lk: s.lk } : null; })`);

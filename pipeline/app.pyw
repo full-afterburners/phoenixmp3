@@ -138,6 +138,14 @@ class Api:
         """A cover from the Cover Art Archive ("caa", release group id) or a library song ("song", id)."""
         return _logged("getting a cover to show", tageditor.preview, kind, ref)
 
+    def fix_search(self, kind: str, text: str, artist: str | None = None) -> list:
+        """"Wrong song?" / "Wrong album?": MusicBrainz's recordings or albums, every version listed."""
+        return _logged("searching MusicBrainz for a match", musicinfo.fix_search, kind, text, artist)
+
+    def recording_groups(self, rec_id: str) -> list:
+        """The albums a recording is on, for "Which album?"."""
+        return _logged("listing a song's albums", musicinfo.recording_groups, rec_id)
+
     def undo_info(self) -> dict | None:
         """The edit that Undo would put back, or None."""
         return tageditor.undo_info()

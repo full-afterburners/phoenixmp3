@@ -12,6 +12,8 @@
 #    last edit). Queued behind a running download like any other job, so Save always works.
 #  - "auto": "back to automatic": tageditor.py unlocks fields, identify.py --library ids:... decides the
 #    songs again, then the album, genre and sound steps.
+#  - "fix": "Wrong song?"/"Wrong album?": identify.py --pin decides the songs with the recording or album
+#    the user picked, then the album, genre and sound steps.
 #  - "import" (Import a Folder) and "scan" (Scan Music Folder): files copied/moved into newdownloads,
 #    then tagged like downloads. With the keep_tags setting (on by default) their own tags and cover
 #    stay: no squareart, identify.py --keep-tags only fills in what's missing.
@@ -49,7 +51,8 @@ PRESET_FILE = PIPELINE / "search-run.json"
 IDENTIFY_RUN = PIPELINE / "cache" / "identify-run.json"   # identify.py's decisions this run, for albums.py
 EDIT_REQUEST = PIPELINE / "cache" / "edit-request.json"   # the running edit, for tageditor.py
 EDIT_IDS = PIPELINE / "cache" / "edit-ids.json"           # songs identify.py decides again after an unlock
-EDIT_KINDS = ("edit", "auto")                             # jobs that change the library by hand, not download
+PINS = PIPELINE / "cache" / "identify-pins.json"          # "Wrong song?"/"Wrong album?" picks, for identify.py --pin
+EDIT_KINDS = ("edit", "auto", "fix")                      # jobs that change the library by hand, not download
 MAX_URLS = 20
 MAX_TRACKS = 200
 REFUSED_LIMIT = 3        # YouTube refusing this many songs in a row: stop downloading, tag what came
@@ -144,6 +147,9 @@ def parse_job(job) -> dict:
     if job.get("kind") == "auto":
         req = tageditor.check({**(job.get("request") or {}), "action": "unlock"})
         return {"kind": "auto", "request": req, "label": tageditor.label(req)}
+    if job.get("kind") == "fix":
+        req = tageditor.check_fix(job.get("request"))
+        return {"kind": "fix", "request": req, "label": tageditor.label(req)}
     raise ValueError("unknown kind of download")
 
 
@@ -754,6 +760,8 @@ class DownloadRun:
         """The Edit sheet's changes (tageditor.py); for "auto" (back to automatic) the unlocked songs are
         then decided again and go through the steps after matching. Returns the summary."""
         req = job["request"]
+        if job["kind"] == "fix":
+            return self._fix(req, s, run_cfg)
         EDIT_REQUEST.write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
         changed = []
 
@@ -783,6 +791,23 @@ class DownloadRun:
         parts = [f"{core.plural(n, 'song')} back to automatic"]
         if count["pending"]:
             parts.append(f"{count['pending']} couldn't be checked (MusicBrainz didn't answer; tried again next time)")
+        return ", ".join(parts)
+
+    def _fix(self, req: dict, s: dict, run_cfg: str) -> str:
+        """"Wrong song?" / "Wrong album?": identify.py decides the songs with the user's pick (--pin), then
+        the steps after matching. A song the pick doesn't fit stays as it was. Returns the summary."""
+        IDENTIFY_RUN.unlink(missing_ok=True)
+        EDIT_IDS.write_text(json.dumps(req["ids"]), encoding="utf-8")
+        PINS.write_text(json.dumps({str(i): {"recording": req["recording"], "group": req["group"]} for i in req["ids"]}), encoding="utf-8")
+        self._step("tag", "active")
+        self._set(now="Matching on MusicBrainz")
+        count = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", f"ids:{EDIT_IDS}", "--pin", str(PINS)])
+        self._step("tag", "done")
+        self._after_matching(s, run_cfg, count["identified"], len(req["ids"]))
+        parts = [f"{core.plural(count['identified'], 'song')} matched"]
+        missed = len(req["ids"]) - count["identified"]
+        if missed:
+            parts.append(f"{missed} left as {'it was' if missed == 1 else 'they were'} (not on that album, or MusicBrainz didn't answer)")
         return ", ".join(parts)
 
     def _worker(self, job: dict, queued: bool) -> None:
@@ -902,11 +927,11 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
     skipped = ((key == "find" and job["kind"] == "links")
                or (key == "lists" and not (has_lists and s.get("playlist_files")))
                or (key == "download" and job["kind"] in ("import", "scan"))
-               or (job["kind"] in ("rematch", "auto") and key in ("find", "download", "clean", "lists"))
+               or (job["kind"] in ("rematch", "auto", "fix") and key in ("find", "download", "clean", "lists"))
                or (job["kind"] == "edit" and key != "tag"))
     name = ("Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] == "import"
             else "Scan" if key == "find" and job["kind"] == "scan" else name)
-    name = "Match" if key == "tag" and job["kind"] in ("rematch", "auto") else name
+    name = "Match" if key == "tag" and job["kind"] in ("rematch", "auto", "fix") else name
     name = "Save" if key == "tag" and job["kind"] == "edit" else name
     return {"key": key, "name": name,
             "state": "skipped" if skipped else "waiting", "done": 0, "total": 0}

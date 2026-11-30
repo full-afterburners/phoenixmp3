@@ -130,6 +130,25 @@ def check(req) -> dict:
     raise ValueError("unknown kind of edit")
 
 
+MBID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def check_fix(req) -> dict:
+    """"Wrong song?" (one song, a MusicBrainz recording, maybe its album) or "Wrong album?" (songs, a
+    release group): identify.py --pin decides them with that choice."""
+    if not isinstance(req, dict):
+        raise ValueError("bad match request")
+    ids, rec, group = song_ids(req.get("ids")), req.get("recording"), req.get("group")
+    for v in (rec, group):
+        if v is not None and not (isinstance(v, str) and MBID.match(v)):
+            raise ValueError("that isn't a MusicBrainz id")
+    if not rec and not group:
+        raise ValueError("pick the right song or album")
+    if rec and len(ids) != 1:
+        raise ValueError("a song can be picked for one song at a time")
+    return {"ids": ids, "recording": rec, "group": group}
+
+
 def undo_info() -> dict | None:
     """{"label", "when"} of the edit Undo would put back, or None."""
     try:
@@ -142,6 +161,8 @@ def undo_info() -> dict | None:
 def label(req: dict) -> str:
     """How the job is named in Activity."""
     from core import plural
+    if "action" not in req:   # check_fix()
+        return f"Match by hand · {plural(len(req['ids']), 'song')}"
     if req["action"] == "fields":
         return f"Edit · {plural(len(req['edits']), 'song')}"
     if req["action"] == "cover":

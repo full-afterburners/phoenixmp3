@@ -402,6 +402,42 @@ def library_album(name, artist) -> dict:
     return cached("libalbums", key, lambda: _find_library_album(name, artist))
 
 
+FIX_LIMIT = 25
+
+
+def fix_search(kind: str, text: str, artist: str | None = None) -> list[dict]:
+    """The Edit sheet's "Wrong song?" / "Wrong album?": MusicBrainz's own matches, every recording listed
+    (not one per song like search(): the live take or the demo may be the one the user wants)."""
+    if kind not in ("songs", "albums"):
+        raise ValueError(f"unknown search: {kind!r}")
+    if not isinstance(text, str) or not text.strip() or len(text) > 200:
+        raise ValueError("type something to search for")
+    if artist is not None and (not isinstance(artist, str) or len(artist) > 200):
+        raise ValueError("bad artist name")
+    rows = SEARCHES[kind](api(), text.strip(), (artist or "").strip() or None, limit=FIX_LIMIT)["results"]
+    return rows[:FIX_LIMIT]
+
+
+def recording_groups(rec_id: str) -> list[dict]:
+    """The albums (release groups) a recording is on, the artist's own albums first: "Which album?" after
+    "Wrong song?"."""
+    rec_id = check_id(rec_id)
+
+    def build():
+        rec = api().get_base_recording_with_releases(rec_id, includes=["release-groups", "artist-credits"])
+        seen: dict[str, dict] = {}
+        for r in rec.get("releases") or []:
+            g = r.get("release_group") or {}
+            if not g.get("id"):
+                continue
+            row = seen.setdefault(g["id"], {"id": g["id"], "title": g.get("title") or "", "type": g.get("primary_type") or "",
+                                            "secondary": g.get("secondary_types") or [], "artist": mbsearch.credit(r.get("artist_credit") or []),
+                                            "year": mbsearch.year(g.get("first_release_date") or r.get("date")), "official": False})
+            row["official"] = row["official"] or (r.get("status") or "").lower() == "official"
+        return sorted(seen.values(), key=lambda g: (not g["official"], bool(g["secondary"]), TYPE_RANK.get(g["type"], 3), g["year"] or 9999))
+    return cached("recgroups", rec_id, build)
+
+
 def release(release_id: str) -> dict:
     """One edition's track list (switching editions on an album page)."""
     release_id = check_id(release_id)

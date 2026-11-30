@@ -54,7 +54,8 @@ Every way in (a pasted link, a search, Import a Folder, Scan Music Folder) puts 
    tracks file all 15 under "Midnights (3am Edition)"), MusicBrainz's label for two albums of
    one artist with the same name ("Weezer (Green Album)"), and the album's cover for songs
    that moved to another album. It also stores each song's status (identified, unmatched,
-   pending) and the fields an imported file kept. Fields named in a song's `phx_locked` are
+   pending) and the fields an imported file kept. Fields named in a song's `phx_locked` (set by hand
+   in the Edit sheet, or kept from an imported file) are
    never changed.
 8. `dedupe.py` keeps one copy of a song that ended up in the library twice: the same
    MusicBrainz recording, or the same artist and title (ignoring "feat." and brackets,
@@ -168,6 +169,30 @@ what the steps share with the window is in `core.py`.)
 - Preferences (`appsettings.py`) go through `core.py`'s
   `load_settings()`/`save_settings()` into settings.json.
   The theme is kept in `app-prefs.json`.
+- Edit Metadata (the pencil on a song row, Edit on an album page, or ticked songs) opens
+  one sheet. The page reads the songs with `song_details` and saves through download jobs,
+  so an edit queues behind a running download instead of being refused:
+  - `edit` runs `tageditor.py`. It covers fields (title, artist, album, album artist, year,
+    track, track count, disc, genre), covers (a picked picture squared by `albums.square_jpeg`,
+    the Cover Art Archive's front cover, or another library song's cover) and undo.
+    Changed fields are written to the file, the file moves and playlists follow. The beets
+    fields behind each one go into `phx_locked` (`tageditor.LOCKS`), which identify,
+    albums.py and fillgenres already respect. Before each edit, the old values, locks and
+    covers are kept in `cache/edit-undo.json` for one Undo.
+  - `auto` (click a lock, or "Back to automatic") removes those locks and clears an
+    unlocked genre or fetches an unlocked cover again. If an identity field was
+    unlocked, it runs `identify.py --library ids:<file>`. Then it runs the steps after
+    matching.
+  - `fix` ("Wrong song?" / "Wrong album?") runs `identify.py --library ids:… --pin`
+    with the recording and/or release group the user picked. `musicinfo.fix_search`
+    lists every recording (not one per song); `recording_groups` lists a recording's
+    albums. A picked recording skips the version check. A picked album is the only one
+    tried (`pinned_home`). A song the pick doesn't fit stays exactly as it was. The
+    identity and album locks of the songs it fits go, since MusicBrainz now decides them.
+
+  Library songs carry `lk`, their locked fields by the sheet's names, for the lock badges.
+  Songs has an "Edited by Hand" filter, and Preferences > Set by hand has Show Them
+  and Unlock All. Sandbox test: `dev/tag-editor/edit_test.py`.
 - Double-clicking a song (or its play button) opens it in whatever Windows
   plays that file type with; Play on an album opens the album as a temporary
   playlist (`cache/now-playing.m3u8`) so the player queues it.
