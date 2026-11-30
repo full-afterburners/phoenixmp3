@@ -1,6 +1,6 @@
 # Preferences for the app window (app.pyw). Download settings live in settings.json
 # and go through core.py's load_settings()/save_settings() (which keep only the keys
-# they know, with their defaults). The theme goes in app-prefs.json. Both are personal files: gitignored and kept out of the release.
+# they know, with their defaults). The theme and the start page go in app-prefs.json. Both are personal files: gitignored and kept out of the release.
 import functools
 import json
 import os
@@ -11,6 +11,9 @@ import core
 
 APP_PREFS = core.PIPELINE / "app-prefs.json"
 THEMES = ("dark", "light", "system")
+# pages the window can open on (index.html's START_PAGES must match); albums opens on the colour wall
+START_PAGES = ("albums", "recent", "artists", "songs", "explore", "builder", "genres", "playlists", "get")
+DEFAULT_START = "albums"
 CHOICES = {"format": ("aac", "mp3"), "layout": ("flat", "folders")}
 SWITCHES = ("square_art", "small_art", "playlist_files", "replaygain", "keep_tags")
 MAX_PAUSE = 30
@@ -37,7 +40,8 @@ def get() -> dict:
     s = core.load_settings()
     return {"settings": s, "folder": str(core.out_dir(s)), "default_folder": not s["output_dir"],
             # None until the window saves one (it then sends the theme it remembered itself)
-            "theme": _app_prefs().get("theme") if _app_prefs().get("theme") in THEMES else None}
+            "theme": _app_prefs().get("theme") if _app_prefs().get("theme") in THEMES else None,
+            "start": _app_prefs().get("start") if _app_prefs().get("start") in START_PAGES else DEFAULT_START}
 
 
 @_locked
@@ -73,12 +77,24 @@ def set_folder(path: str) -> dict:
     return get()
 
 
-@_locked
-def set_theme(theme) -> dict:
-    if theme not in THEMES:
-        raise ValueError("unknown theme")
-    prefs = {**_app_prefs(), "theme": theme}
+def _save_pref(key: str, value: str) -> dict:
+    prefs = {**_app_prefs(), key: value}
     tmp = APP_PREFS.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(prefs, indent=2), encoding="utf-8")
     os.replace(tmp, APP_PREFS)
     return get()
+
+
+@_locked
+def set_theme(theme) -> dict:
+    if theme not in THEMES:
+        raise ValueError("unknown theme")
+    return _save_pref("theme", theme)
+
+
+@_locked
+def set_start(page) -> dict:
+    """The page the window opens on (Preferences > Appearance > Start page)."""
+    if page not in START_PAGES:
+        raise ValueError("unknown page")
+    return _save_pref("start", page)

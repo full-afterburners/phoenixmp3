@@ -340,6 +340,16 @@ try {
       [...document.querySelectorAll('[aria-label=format] button')].find(b => b.getAttribute('aria-pressed') === 'true')?.textContent.toLowerCase() === ${JSON.stringify(real.settings.format)}`),
     real.folder);
   check("bad settings are refused", (await js(`window.pywebview.api.save_settings({format: 'wav'}).then(() => 'saved', e => e.message)`)).includes("can't set"));
+  // Start page (Appearance): shows the saved one (Albums unless picked), and a page without a hash opens it
+  check("Start page shows the saved choice", await js(`document.getElementById('startPage')?.value === ${JSON.stringify(real.start)}`),
+    await js(`document.getElementById('startPage')?.value`) + " / saved " + real.start);
+  check("an unknown start page is refused", (await js(`window.pywebview.api.set_start_page('../x').then(() => 'saved', e => e.message)`)).includes("unknown page"));
+  await js(`location.hash = ''`);
+  check("with no page picked the window shows the start page", await waitFor(`document.querySelector('.nav a[aria-current=page]')?.getAttribute('href') === ${JSON.stringify("#" + real.start)}`, 10000) &&
+    await js(`document.getElementById('brand').getAttribute('href') === ${JSON.stringify("#" + real.start)}`),
+    await js(`document.querySelector('.nav a[aria-current=page]')?.getAttribute('href')`));
+  await js(`location.hash = 'prefs'`);
+  await waitFor(`!!document.getElementById('matchCheck')`, 10000);
   // Songs without a match: the count is the library's, the button is never greyed out, and with nothing
   // unmatched it asks before checking every song (starting is faked: a real check would re-tag files)
   const mc = await js(`window.pywebview.api.match_counts()`);

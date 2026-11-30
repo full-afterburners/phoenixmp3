@@ -253,6 +253,9 @@ class Api:
     def set_theme(self, theme: str) -> dict:
         return _logged("saving the theme", appsettings.set_theme, theme)
 
+    def set_start_page(self, page: str) -> dict:
+        return _logged("saving the start page", appsettings.set_start, page)
+
     def scan_import_folder(self) -> dict | None:
         """Pick a folder of music you already have and see what importing it would do (reads only;
         nothing is copied until an import job starts). None if the picker was cancelled."""

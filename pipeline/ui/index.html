@@ -900,7 +900,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 
 <div class="app" id="app">
   <aside class="side" aria-label="Sidebar">
-    <a class="brand" href="#recent" id="brand" title="phoenixmp3 · back to Recently Added" aria-label="phoenixmp3, home"><span class="logo"></span><b>phoenixmp3</b></a>
+    <a class="brand" href="#albums" id="brand" title="phoenixmp3 · back to Albums" aria-label="phoenixmp3, home"><span class="logo"></span><b>phoenixmp3</b></a>
     <form class="sbox" id="sideSearch" role="search">
       <svg class="i"><use href="#i-search"/></svg>
       <input id="sideQ" type="search" placeholder="Search or paste a link" aria-label="Search your library, find music, or paste a YouTube link" autocomplete="off">
@@ -968,6 +968,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   try { theme = localStorage.getItem("phx-theme") || "dark"; } catch (e) {}
   const applyTheme = t => { if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; };
   applyTheme(theme);
+  // The page the window opens on (and the logo goes to). Kept in Python's app-prefs.json like the theme;
+  // appsettings.START_PAGES must list the same pages. Albums opens on the colour wall.
+  const START_PAGES = { albums: "Albums", recent: "Recently Added", artists: "Artists", songs: "Songs", explore: "Explore",
+    builder: "Playlist Builder", genres: "Genres", playlists: "My Playlists", get: "Get Music" };
+  let startPage = "albums";
+  try { const p = localStorage.getItem("phx-start"); if (p in START_PAGES) startPage = p; } catch (e) {}
   const $ = id => document.getElementById(id);
   const view = $("view");
   let L = null;   // library data
@@ -1046,7 +1052,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     playlists: viewPlaylists, playlist: viewPlaylistFile, prefs: viewPrefs, mbartist: viewMbArtist, mbalbum: viewMbAlbum, builder: viewBuilder, explore: viewExplore,
   };
   function route() {
-    const raw = (location.hash || "#recent").slice(1);
+    const raw = (location.hash || "#" + startPage).slice(1);
     const [name, ...rest] = raw.split("-");
     const arg = rest.join("-");
     const fn = VIEWS[name] || viewRecent;
@@ -1118,7 +1124,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     };
     const main = h("div", { class: "al-main" }), sub = h("span", {});
     const side = h("aside", { class: "ex-album al-side", id: "alSide", hidden: true, "aria-label": "Album" });
-    let wallLimit = WALL_STEP, run = 0;
+    let wallLimit = WALL_STEP, run = 0, wallCols = 0;
+    const wallSpace = () => main.parentNode?.clientWidth || main.clientWidth || 1200;   // the side panel's width included
+    const wallWidth = () => Math.max(3, Math.floor(wallSpace() / WALL_TILE));
     const open = al => { albumSideId = al.id; albumSide(al, side); main.querySelectorAll("[data-al]").forEach(el => el.classList.toggle("cur", +el.dataset.al === al.id)); };
     const shownAlbums = () => L.albums.filter(a => !albumFilter.trim() || matchesAll(`${a.name} ${a.artist} ${a.genre || ""} ${a.year || ""}`, albumFilter));
     const mark = (el, al) => { el.dataset.al = al.id; if (albumComplete && (isSingle(al) || albumState(al) !== "complete")) el.classList.add("al-incomplete"); if (al.id === albumSideId) el.classList.add("cur"); return el; };
@@ -1141,10 +1149,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       main.replaceChildren(h("p", { class: "note", id: "alWallNote" }, "Sorting covers by colour…"));
       coverColours(shown, (n, all) => { const p = $("alWallNote"); if (p && my === run) p.textContent = `Sorting covers by colour… ${n} of ${all}`; }).then(cols => {
         if (my !== run || !main.isConnected) return;
-        const order = wallOrder(shown, cols);
+        wallCols = wallWidth();
+        const order = wallOrder(shown, cols, wallCols);
         const tiles = order.slice(0, wallLimit).map(al => mark(h("button", { type: "button", class: "al-wtile", "aria-label": `${al.name} by ${al.artist}`, onclick: () => open(al) },
           cover(al), h("span", { class: "al-wlabel" }, h("b", {}, al.name), " — ", al.artist)), al));
-        main.replaceChildren(h("div", { class: "al-wall", id: "alWall" }, tiles),
+        main.replaceChildren(h("div", { class: "al-wall", id: "alWall", style: `grid-template-columns: repeat(${wallCols}, minmax(0, 1fr))` }, tiles),
           ...(order.length > wallLimit ? [h("div", { style: "text-align:center;padding:12px" }, h("button", { type: "button", class: "btn small",
             onclick: () => { wallLimit += WALL_STEP; fill(); } }, `Show more (${(order.length - wallLimit).toLocaleString()} left)`))] : []));
       });
@@ -1158,19 +1167,34 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       title: "Light up only the albums you have every song of; singles and albums whose track count MusicBrainz doesn't know are greyed too",
       onclick: e => { albumComplete = !albumComplete; prefSet("phx-albums-complete", albumComplete ? "1" : ""); e.currentTarget.setAttribute("aria-pressed", String(albumComplete)); fill(); } },
       h("span", { class: "al-tick", "aria-hidden": "true" }, icon("check")), "Complete Albums");
+    // the wall's rows are part of its gradient: a window resize that changes the column count lays it out
+    // again (opening the side panel only narrows the tiles, so the clicked cover stays where it is)
+    const body = h("div", { class: "ex-body al-body" }, main, side);
+    const resized = new ResizeObserver(() => { if (!body.isConnected) return resized.disconnect();
+      // with some slack (tiles stretch or shrink up to ~30%), so a scrollbar coming and going can't flip it
+      const fit = wallSpace() / WALL_TILE;
+      if (albumView === "wall" && wallCols && (fit < wallCols - .3 || fit >= wallCols + 1.3)) fill(); });
+    resized.observe(body);
     fill();
     const al0 = albumSideId != null && L.albums[albumSideId];
     if (al0) albumSide(al0, side);
-    return h("div", {}, head("Albums", sub, viewSeg, complete, find, sel), h("div", { class: "ex-body al-body" }, main, side));
+    return h("div", {}, head("Albums", sub, viewSeg, complete, find, sel), body);
   }
-  // light covers first, then darker; within each step of lightness by hue (red, orange … purple), greys last
-  function wallOrder(albums, cols) {
-    const BANDS = 7;
-    const key = i => { const c = cols[i]; if (!c) return [BANDS + 1, 2, 0];
-      const band = Math.min(BANDS, Math.floor((1 - c[2]) * BANDS + .5)), grey = c[1] < .18 || c[2] < .1 || c[2] > .92;
-      return [band, grey ? 1 : 0, grey ? -c[2] : c[0]]; };
-    const keys = albums.map((al, i) => key(i));
-    return albums.map((al, i) => i).sort((a, b) => { const x = keys[a], y = keys[b]; return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; }).map(i => albums[i]);
+  // One rainbow from top to bottom, then the neutrals white to black. Covers go in hue order (OKLCH,
+  // starting just before red so pinks end it), the sequence is cut into rows of the wall's width and
+  // each row runs light to dark, so the covers above and below have nearly the same hue and lightness
+  // and the wall reads as one gradient. (It used to be 7 lightness bands each sorted by hue, which
+  // restarted the rainbow every few rows.) Muted covers (most photos) sort by their tint; only covers
+  // with almost none (mean chroma under WALL_NEUTRAL) go with the neutrals. Covers without art last.
+  const WALL_TILE = 90, WALL_HUE_START = 15, WALL_NEUTRAL = .02;
+  function wallOrder(albums, colours, cols) {
+    const keyed = albums.map((al, i) => { const c = colours[i];
+      return c ? { al, H: (c[0] - WALL_HUE_START + 360) % 360, C: c[1], L: c[2] } : null; }).filter(Boolean);
+    const seq = [...keyed.filter(k => k.C >= WALL_NEUTRAL).sort((x, y) => x.H - y.H),
+                 ...keyed.filter(k => k.C < WALL_NEUTRAL).sort((x, y) => y.L - x.L)];
+    const out = [];
+    for (let i = 0; i < seq.length; i += cols) out.push(...seq.slice(i, i + cols).sort((x, y) => y.L - x.L).map(k => k.al));
+    return [...out, ...albums.filter((al, i) => !colours[i])];
   }
   // the album at the side of the Albums page: cover, songs, Play, Open Album; with the map loaded also
   // its sound fingerprint and + to add songs to the playlist being built
@@ -3863,8 +3887,33 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // purple-grey. Pixels vote for one of HUE_BINS hues by saturation; the strongest hue (with its
   // neighbours) wins and the cover gets the mean of the pixels near it. Covers with little colour
   // (under GREY_SHARE of the votes a fully coloured cover gets) count as grey at their mean lightness.
-  try { localStorage.removeItem("phx-cover-hsl"); } catch (e) {}   // averaged colours from before main colours
-  const COVER_HSL = (() => { try { return new Map(JSON.parse(localStorage.getItem("phx-cover-hsl2") || "[]")); } catch (e) { return new Map(); } })();
+  // The wall sorts by wallColour(): [hue, chroma, lightness] in OKLab/OKLCH, where equal steps look equal.
+  // Hue is the main colour's; a cover mainColour calls grey takes its tint instead (the chroma-weighted
+  // direction of its pixels: a beige photo is warm, a blue-grey one cool). Chroma and lightness are the
+  // whole cover's mean, which is how the tile looks at a glance.
+  try { localStorage.removeItem("phx-cover-hsl"); localStorage.removeItem("phx-cover-hsl2"); } catch (e) {}   // older colour caches
+  const COVER_COL = (() => { try { return new Map(JSON.parse(localStorage.getItem("phx-cover-col3") || "[]")); } catch (e) { return new Map(); } })();
+  const toLinear = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  function oklab(r, g, b) {   // sRGB 0..1 -> OKLab
+    r = toLinear(r); g = toLinear(g); b = toLinear(b);
+    const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b),
+      s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+    return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s];
+  }
+  function hslToRgb(hh, s, l) {
+    const k = n => (n + hh / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    return [f(0), f(8), f(4)];
+  }
+  const hueOf = (a, b) => (Math.atan2(b, a) * 180 / Math.PI + 360) % 360;
+  function wallColour(d) {
+    const main = mainColour(d); let L = 0, a = 0, b = 0, ta = 0, tb = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const p = oklab(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255), c = Math.hypot(p[1], p[2]);
+      L += p[0]; a += p[1]; b += p[2]; ta += p[1] * c; tb += p[2] * c;
+    }
+    const n = d.length / 4, m = main[1] ? oklab(...hslToRgb(...main)) : null;
+    return [Math.round(m ? hueOf(m[1], m[2]) : hueOf(ta, tb)), +Math.hypot(a / n, b / n).toFixed(4), +(L / n).toFixed(3)];
+  }
   const COVER_CACHE_MAX = 50000, COVER_PX = 16, HUE_BINS = 24, GREY_SHARE = .15;
   function rgbToHsl(r, g, b) {
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
@@ -3889,12 +3938,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
   function coverColour(al) {
     if (!al.cover) return Promise.resolve(null);
-    if (COVER_HSL.has(al.cover)) return Promise.resolve(COVER_HSL.get(al.cover));
+    if (COVER_COL.has(al.cover)) return Promise.resolve(COVER_COL.get(al.cover));
     return new Promise(res => {
       const img = new Image();
       img.onload = () => {
         const c = document.createElement("canvas"); c.width = c.height = COVER_PX; const x = c.getContext("2d"); x.drawImage(img, 0, 0, COVER_PX, COVER_PX);
-        const hsl = mainColour(x.getImageData(0, 0, COVER_PX, COVER_PX).data); COVER_HSL.set(al.cover, hsl); res(hsl);
+        const col = wallColour(x.getImageData(0, 0, COVER_PX, COVER_PX).data); COVER_COL.set(al.cover, col); res(col);
       };
       img.onerror = () => res(null);   // not cached: the thumbnail may be made later
       img.src = al.cover;
@@ -3902,11 +3951,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
   // colours for many albums, a few covers at a time; progress(n, total) as they come
   function coverColours(albums, progress) {
-    const out = new Array(albums.length), before = COVER_HSL.size; let next = 0, done = 0;
+    const out = new Array(albums.length), before = COVER_COL.size; let next = 0, done = 0;
     const worker = () => { if (next >= albums.length) return Promise.resolve(); const k = next++;
       return coverColour(albums[k]).then(c => { out[k] = c; done++; if (done % 50 === 0) progress(done, albums.length); }).then(worker); };
     return Promise.all(Array.from({ length: 16 }, worker)).then(() => {
-      if (COVER_HSL.size !== before) try { localStorage.setItem("phx-cover-hsl2",JSON.stringify([...COVER_HSL].slice(-COVER_CACHE_MAX))); } catch (e) {}
+      if (COVER_COL.size !== before) try { localStorage.setItem("phx-cover-col3", JSON.stringify([...COVER_COL].slice(-COVER_CACHE_MAX))); } catch (e) {}
       return out;
     });
   }
@@ -4258,6 +4307,14 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       onclick: e => { const btn = e.currentTarget; theme = t; applyTheme(t); try { localStorage.setItem("phx-theme", t); } catch (_) {}
         [...btn.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === btn))); onPick && onPick(t); } }, t[0].toUpperCase() + t.slice(1))));
   }
+  function setStartPage(p) {
+    startPage = p; try { localStorage.setItem("phx-start", p); } catch (_) {}
+    const brand = $("brand"); brand.href = "#" + p; brand.title = `phoenixmp3 · back to ${START_PAGES[p]}`;
+  }
+  function startSelect(onPick) {
+    return h("select", { class: "select", id: "startPage", "aria-label": "Start page", onchange: e => { setStartPage(e.target.value); onPick && onPick(e.target.value); } },
+      Object.entries(START_PAGES).map(([v, t]) => h("option", { value: v, selected: v === startPage }, t)));
+  }
   // Preferences > Updates (updates.py): yt-dlp and Deno update themselves once a day when that's on,
   // never during a download; a newer phoenixmp3 release is only pointed to, with a link to its page.
   function updatesGroup(pref) {
@@ -4410,7 +4467,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Re-file my library", "Apply the genre settings in use to songs you already have.", h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = false }, icon("refresh"), "Re-file…")),
           confirmRow)),
         h("div", { class: "group" }, h("h3", {}, "Appearance"), h("div", { class: "card" },
-          pref("Theme", "Dark unless you pick another. System follows Windows.", themeSeg(t => window.pywebview.api.set_theme(t).catch(e => toast(`Couldn't save the theme (${errText(e)})`)))))),
+          pref("Theme", "Dark unless you pick another. System follows Windows.", themeSeg(t => window.pywebview.api.set_theme(t).catch(e => toast(`Couldn't save the theme (${errText(e)})`)))),
+          pref("Start page", "The page phoenixmp3 opens on, and where the logo takes you.", startSelect(p => window.pywebview.api.set_start_page(p)
+            .then(() => toast("Saved"), e => toast(`Couldn't save the start page (${errText(e)})`)))))),
         updatesGroup(pref),
         h("div", { class: "group" }, h("h3", {}, "About"), h("div", { class: "card" },
           pref("phoenixmp3", "How it works, and the free open source tools it's built on.", h("div", { class: "row" },
@@ -4458,7 +4517,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Theme", "Dark unless you pick another. System follows Windows.", h("div", { class: "seg", role: "group" }, ["dark", "light", "system"].map(t => h("button", { type: "button",
             "aria-pressed": String(theme === t),
             onclick: e => { theme = t; applyTheme(t); try { localStorage.setItem("phx-theme", t); } catch (_) {}
-              [...e.target.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === e.target))); } }, t[0].toUpperCase() + t.slice(1)))))))));
+              [...e.target.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === e.target))); } }, t[0].toUpperCase() + t.slice(1))))),
+          pref("Start page", "The page phoenixmp3 opens on, and where the logo takes you.", startSelect(saved))))));
   }
 
   // ---------- wiring ----------
@@ -4468,6 +4528,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   $("sideSearch").addEventListener("submit", e => { e.preventDefault(); getState.q = $("sideQ").value; getState.pick = null; go("get"); });
   $("openFolder").addEventListener("click", e => { e.preventDefault(); openMusicFolder(); });
   window.addEventListener("hashchange", route);
+  setStartPage(startPage);
   route();
   Promise.all([load("data"), fetchJSON("demo.json")]).then(([d, demo]) => {
     DEMO = demo; L = d;
@@ -4482,6 +4543,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     } }, () => {});
     // The theme is kept in Python too (app-prefs.json): WebView2 can lose a just-saved localStorage value
     if (IN_APP) window.pywebview.api.get_settings().then(r => {
+      // Python's start page wins too; if the window is still on it (no page picked yet), go there
+      if (r.start in START_PAGES && r.start !== startPage) { setStartPage(r.start); if (!location.hash) route(); }
       if (!r.theme) return window.pywebview.api.set_theme(theme);   // first start: keep the one the page remembered
       if (r.theme !== theme) { theme = r.theme; applyTheme(theme); try { localStorage.setItem("phx-theme", theme); } catch (_) {} }
     }).catch(() => {});
