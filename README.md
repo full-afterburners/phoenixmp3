@@ -33,6 +33,12 @@ The playlist has to be public (on Apple Music: shared), and only its first 100 s
 because that's all either service shows without signing in. Liked Songs has no link, so copy those
 songs into a playlist first.
 
+Songs that find no safe match on YouTube Music (from an album or a Spotify / Apple Music link) are
+kept for later. When the downloads are done, phoenixmp3 asks whether to look again: it shows the
+closest uploads and why each was turned down ("different version: Classic Version", "20 s longer",
+"different artist"). Listen first if you like, then pick one, skip the song, or decide later.
+A pick is downloaded like the rest of its album or playlist. Look Again in Activity opens the list.
+
 Music Folders, at the bottom of the sidebar, shows each music folder as a card:
 - **Scan for New Songs** brings in music you put in that folder yourself (a CD collection, an old
   library). It shows what it found first, and the songs stay exactly where they are: nothing is

@@ -35,6 +35,8 @@
 #   albums:   albums.py (editions, same-named albums, covers, song status), dedupe
 #   then fillgenres, beets write when ReplayGain is on, soundfeatures.
 # Settings, run-config, download archive, unavailable songs and newdownloads cleanup come from core.py.
+# Album and Spotify / Apple songs with no safe YouTube match go on the "look again" list
+# (missedsongs.py, _keep_misses); a pick comes back as an "album" / "service" job with "picks".
 # A song that failed but will be tried again (an age-restricted album track, or an unavailable song
 # of a pasted playlist, both looked for elsewhere) shows as "retry" until that settles.
 import collections
@@ -52,6 +54,7 @@ import importfolder
 import librarydelete
 import librarymove
 import musicinfo
+import missedsongs
 import myplaylists
 import playlistrun
 import servicelinks
@@ -135,7 +138,17 @@ def parse_job(job) -> dict:
         found = servicelinks.describe(url)
         if not found:
             raise ValueError("that isn't a Spotify or Apple Music playlist, album or song link")
-        return {"kind": "service", "urls": [url], "service": found[0], "what": found[1], "label": f"{found[0]} {found[1]}"}
+        if job.get("picks") is None:
+            return {"kind": "service", "urls": [url], "service": found[0], "what": found[1], "label": f"{found[0]} {found[1]}"}
+        # songs picked in "look again": the link's song list as its last download left it
+        kept = missedsongs.service_list(url)
+        if not kept:
+            raise ValueError("that link's song list is gone; download the link again")
+        picks = _picks(job["picks"], len(kept["tracks"]))
+        if not all(picks.values()):
+            raise ValueError("pick a YouTube upload for each song")
+        return {"kind": "service", "urls": [url], "service": found[0], "what": kept["kind"], "picks": picks,
+                "label": f"{kept['title']} · {core.plural(len(picks), 'song')} you picked"}
     if job.get("kind") == "album":
         data = musicinfo.release(job.get("release_id"))
         picks = _picks(job.get("picks"), len(data["tracks"]))
@@ -609,31 +622,73 @@ class DownloadRun:
             out.append((i, v))
         return out
 
-    def _service(self, job: dict) -> tuple[dict, list[tuple[int, str]], list[dict] | None]:
+    def _service(self, job: dict) -> tuple[dict, list[tuple[int, str]]]:
         """A Spotify / Apple Music link: read its song list, then find the songs on YouTube Music the way
-        an album's are found (_find: same title, version and artist, length within 10 s). Returns the job
-        with its "tracks"/"picks" filled in (for _find and _retry_age_gated), [(track index, video id)]
-        to download, and the playlist for its .m3u8 (only for playlists)."""
+        an album's are found (_find: same title, version and artist, length within 10 s). Songs picked in
+        "look again" (job["picks"]) use the list as the link's last download left it and their picked
+        videos. Returns the job with "list", "tracks" and "picks" filled in (for _find, _retry_age_gated
+        and the playlist file) and [(track index, video id)] to download."""
         self._step("find", "active")
-        self._set(now=f"Reading the {job['service']} {job['what']}")
-        try:
-            data = servicelinks.read(job["urls"][0])
-        except servicelinks.ReadError as e:
-            raise RuntimeError(f"couldn't read the {job['service']} {job['what']}: {e}") from e
-        tracks = data["tracks"][:MAX_TRACKS]
-        self._set(label=f"{data['title']} · {data['service']}")
-        self._log(f"  {data['service']} {data['kind']} “{data['title']}”: {core.plural(len(tracks), 'song')}")
-        if data["cut"]:
-            self._log(f"  Only the first {len(tracks)} songs could be read: {data['service']} shows no more of a playlist "
-                      "to someone who isn't signed in")
+        picked = job.get("picks")
+        if picked:
+            data = missedsongs.service_list(job["urls"][0])
+            if not data:
+                raise RuntimeError("that link's song list is gone; download the link again")
+        else:
+            self._set(now=f"Reading the {job['service']} {job['what']}")
+            try:
+                data = servicelinks.read(job["urls"][0])
+            except servicelinks.ReadError as e:
+                raise RuntimeError(f"couldn't read the {job['service']} {job['what']}: {e}") from e
+            data = {**data, "tracks": data["tracks"][:MAX_TRACKS]}
+            self._set(label=f"{data['title']} · {data['service']}")
+            self._log(f"  {data['service']} {data['kind']} “{data['title']}”: {core.plural(len(data['tracks']), 'song')}")
+            if data["cut"]:
+                self._log(f"  Only the first {len(data['tracks'])} songs could be read: {data['service']} shows no more "
+                          "of a playlist to someone who isn't signed in")
+        tracks = data["tracks"]
         for i, t in enumerate(tracks):
-            self._add_song(i=i, title=t["title"], artist=t["credit"], state="queued", note=t["album"])
-        job = {**job, "release": None, "tracks": tracks, "picks": {i: None for i in range(len(tracks))}}
+            if not picked or i in picked:
+                self._add_song(i=i, title=t["title"], artist=t["credit"], length=t["length"], state="found" if picked else "queued",
+                               video=(picked or {}).get(i), note=t["album"])
+        job = {**job, "release": None, "tracks": tracks, "list": data,
+               "picks": picked or {i: None for i in range(len(tracks))}}
         get = self._one_track_per_video(self._find(job), tracks)
         for i, v in get:
             self._song(lambda x, i=i: x["i"] == i, video=v)
-        plists = [{"title": data["title"], "ids": [v for _, v in get]}] if data["kind"] == "playlist" and get else None
-        return job, get, plists
+        return job, get
+
+    def _keep_misses(self, job: dict) -> None:
+        """Album and Spotify / Apple songs with no safe YouTube match (or age-restricted with no exact
+        re-upload) go on the "look again" list (missedsongs.py), with what's needed to pick one later.
+        Never fails the job."""
+        if job["kind"] not in ("album", "service") or "tracks" not in job:
+            return
+        try:
+            with self._lock:
+                rows = [dict(x) for x in self._state["songs"] if x.get("i") is not None]
+            label = self._state.get("label") or job["label"]
+            out, got = [], []
+            for x in rows:
+                t = job["tracks"][x["i"]]
+                if job["kind"] == "album":
+                    key, origin = f"album:{job['release']['id']}:{x['i']}", {"kind": "album", "release_id": job["release"]["id"], "i": x["i"]}
+                else:
+                    key, origin = f"service:{job['urls'][0]}:{x['i']}", {"kind": "service", "url": job["urls"][0], "i": x["i"]}
+                if x["state"] in ("done", "downloaded", "archived", "have"):   # found this time: off the list
+                    got.append(key)
+                if x["state"] not in ("notfound", "agegated"):
+                    continue
+                out.append({"key": key, "title": t["title"], "artist": t["artist"], "credit": t.get("credit") or t["artist"],
+                            "artists": t.get("artist_names") or [t["artist"]], "length": t.get("length"), "why": x["state"],
+                            "skip": x.get("video") if x["state"] == "agegated" else None, "from": label, "origin": origin})
+            if got:
+                missedsongs.drop(got)
+            if missedsongs.add(out):
+                self._log(f"  {core.plural(len(out), 'song')} without a safe YouTube match: you can look again for "
+                          f"{'it' if len(out) == 1 else 'them'} when the downloads are done")
+        except Exception as e:   # noqa: BLE001 - the download itself went fine
+            core.runlog(f"  couldn't keep the songs without a match for later ({type(e).__name__}: {e})\n")
 
     def _settle_retries(self) -> None:
         """Songs still waiting to be retried when the run moves on without trying them (Stop, YouTube
@@ -1118,7 +1173,7 @@ class DownloadRun:
                 for i, v in get:
                     self._song(lambda x, i=i: x["i"] == i, video=v)
             if job["kind"] == "service":   # Spotify / Apple Music: from here on like an album's songs
-                job, get, plists = self._service(job)
+                job, get = self._service(job)
                 targets = [f"https://music.youtube.com/watch?v={v}" for _, v in get]
             yt = {"songs": 0, "blocked": False, "dead": 0}
             if targets:
@@ -1126,8 +1181,6 @@ class DownloadRun:
                                     retry=job["kind"] in ("album", "service") or (job["kind"] == "links" and bool(plists)))
                 if job["kind"] in ("album", "service") and not yt["blocked"]:
                     get = self._retry_age_gated(job, s, get, yt)
-                    if job["kind"] == "service" and plists:   # re-uploads take the age-restricted songs' places
-                        plists = [{**plists[0], "ids": [v for _, v in get]}]
                 if job["kind"] == "links" and plists and not yt["blocked"]:   # Update My Playlists swaps before downloading (check)
                     self._swap_pasted(s, plists, listed, yt)
                 self._settle_retries()
@@ -1136,6 +1189,10 @@ class DownloadRun:
                               "The songs that did download still get tagged.")
             else:
                 self._step("download", "skipped")
+            if job["kind"] == "service":   # each place's video (re-uploads included, earlier picks kept)
+                ids = missedsongs.remember_list(job["urls"][0], job["list"], dict(get))
+                if job["list"]["kind"] == "playlist" and any(ids):
+                    plists = [{"title": job["list"]["title"], "ids": [v for v in ids if v]}]
             if job["kind"] == "album":
                 t = job["tracks"]
                 # no recording id (rare): it still downloads, beets tags it the usual way
@@ -1178,6 +1235,7 @@ class DownloadRun:
             self._set(summary="The download stopped with a problem.")
         finally:
             self._settle_retries()
+            self._keep_misses(job)
             if result == "done":
                 self._backup()
             self._end(result)

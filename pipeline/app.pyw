@@ -67,6 +67,7 @@ try:
     import librarydelete  # noqa: E402
     import librarymove  # noqa: E402
     import localplaylists  # noqa: E402
+    import missedsongs  # noqa: E402
     import myplaylists  # noqa: E402
     import playlistmap  # noqa: E402
     import tageditor  # noqa: E402
@@ -86,6 +87,7 @@ class Api:
     def __init__(self) -> None:
         self._refile = genrerules.Refile()   # underscore: not exposed to the page
         self._downloads = downloadrun.DownloadRun()
+        self._look = missedsongs.LookAgain()   # "look again" for songs without a YouTube match
         self._busy = threading.Lock()   # a download and a re-file both change the library: one at a time
         self._picked: Path | None = None   # the folder picked in Change…, until use_picked_folder
 
@@ -172,6 +174,50 @@ class Api:
     def unqueue_download(self, qid: int) -> bool:
         """Take a download that hasn't started yet out of the queue."""
         return self._downloads.unqueue(qid)
+
+    # ---------- Look again: songs a download found no safe YouTube match for (missedsongs.py) ----------
+
+    def missed_songs(self) -> dict:
+        """{"songs": the waiting songs with their candidates, "look": the look-again run's status}."""
+        keep = ("key", "title", "credit", "length", "why", "from", "seen", "cands", "looked", "error")
+        return {"songs": [{k: x.get(k) for k in keep} for x in _logged("reading songs without a match", missedsongs.songs)],
+                "look": self._look.status()}
+
+    def look_again(self, keys: list) -> dict:
+        if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+            raise ValueError("bad song list")
+        return _logged("looking again", self._look.start, keys)
+
+    def missed_seen(self) -> None:
+        _logged("marking songs without a match as seen", missedsongs.mark_seen)
+
+    def skip_missed(self, keys: list) -> None:
+        if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+            raise ValueError("bad song list")
+        _logged("skipping songs without a match", missedsongs.drop, keys)
+
+    def pick_missed(self, picks: list) -> dict:
+        """Download the picked uploads, each through its song's own route (album or link). Picked songs
+        leave the list once their download is queued."""
+        groups = _logged("checking the picks", missedsongs.pick_jobs, picks)
+        checked = [(_logged("checking a download", downloadrun.parse_job, j), keys) for j, keys in groups]   # all, before starting any
+        started = 0
+        for job, keys in checked:
+            with self._busy:
+                if self._refile.running():
+                    raise ValueError("genres are being re-filed; download when that's finished")
+                if updates.installing():
+                    raise ValueError("yt-dlp is being updated; download again in a minute")
+                _logged("starting a download", self._downloads.start, job)
+            missedsongs.drop(keys)   # only songs whose download is queued leave the list
+            started += 1
+        return {"downloads": started, **self._downloads.status()}
+
+    def open_youtube(self, video: str) -> None:
+        """Open a candidate in the browser, to listen before picking it."""
+        if not (isinstance(video, str) and downloadrun.VIDEO_ID.match(video)):
+            raise ValueError("bad YouTube video id")
+        os.startfile(f"https://music.youtube.com/watch?v={video}")
 
     # ---------- Updates (updates.py) ----------
 

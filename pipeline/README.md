@@ -141,6 +141,21 @@ A pasted Spotify or Apple Music playlist, album or song link is a `service` down
 Test: `dev/service-links/service_test.py` (a sandbox: a Spotify playlist cut to
 3 songs and an Apple Music song link, really downloaded and tagged).
 
+### Look again (songs without a safe match)
+
+Album and Spotify / Apple Music songs that came back "not found" (or age-restricted
+with no exact re-upload) go on a list in `cache/missed.json` (`missedsongs.py`), kept
+across restarts; found later, they leave it. The window asks about them when the
+download queue is done and once at start. `lookagain.py` (run in the background, not
+as a download) searches more results (`findcopy.LOOK_RESULTS`), fully checks the
+closest few (`LOOK_CHECKED`) and lists them with `findcopy.refusals()`: the automatic
+checks in words. Nothing is picked automatically. A pick must be one of the offered
+uploads and downloads through its song's route: an album song as an album download with
+that video (so `presettags` still writes the album and recording), a Spotify / Apple song
+as a `service` download with `picks`, which fills its place in the playlist file
+(`cache/service-lists.json` keeps each link's song list and the video for each place).
+Test: `service_test.py lookagain_job.py`.
+
 Downloading too much at once gets you blocked by YouTube for a while (HTTP 403).
 The "pause between songs" setting spaces downloads out to avoid that, and if
 YouTube refuses 3 songs in a row the app stops downloading and tags what it got.
