@@ -73,6 +73,13 @@ you've edited and can unlock them all. Right after saving, Undo puts the last ed
 Re-file Genre on an album page picks the album's genre again with your genre settings,
 showing what would change first.
 
+Genres come from MusicBrainz (and Discogs and Wikidata when MusicBrainz has nothing). Last.fm
+used to supply them, but since December 2026 it only answers apps with a paid Last.fm Pro key.
+Songs you already had keep the genres Last.fm gave them. If you have Last.fm Pro, paste your
+own API key in Preferences > Genres and Last.fm is used again. Until phoenixmp3 has other
+sources for them, artist bios and top songs, popular albums in Browse by Genre and the
+"most listened first" order in search are missing or weaker.
+
 phoenixmp3 needs Microsoft Edge WebView2, which comes with Windows 11 and with Edge on
 Windows 10. If it's missing, phoenixmp3 says so and offers Microsoft's download page.
 
