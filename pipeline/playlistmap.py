@@ -1,5 +1,5 @@
 # The Playlist Builder's map of your library (app.pyw serves it to the window).
-# Reads library.db read-only: each song's kept Last.fm tags (lastfm_*, from fillgenres.py) and
+# Reads library.db read-only: each song's kept tags (Last.fm's lastfm_* and the open-data open_tags, from fillgenres.py) and
 # measured sound (sound_*, from soundfeatures.py). Works for any library, one genre or many,
 # hundreds or (in principle) a million songs: nothing compares every song with every other one.
 #  - fingerprint: tags IDF-weighted (the MAX_VOCAB most used), squeezed to DIMS numbers with a
@@ -25,6 +25,8 @@ import appdata
 CACHE = appdata.CACHE / "playlistmap.json"
 DIMS, MAX_VOCAB, LANDMARKS, NEIGHBOURS, CHUNK = 32, 4000, 1000, 40, 2048
 TAG_WEIGHT = {"lastfm_track": 1.0, "lastfm_album": 0.8, "lastfm_artist": 0.5, "lastfm_track1": 0.9, "lastfm_artist1": 0.5}
+# the open-data lists (fillgenres' open_tags, since Last.fm closed on 2026-12-01), by list
+OPEN_WEIGHT = {"track": 1.0, "album": 0.8, "discogs": 0.8, "artist": 0.5, "wikidata": 0.5}
 JUNK = {"vinyl", "albums", "testing", "test", "personal", "seen live", "totec radio", "favorites", "favourite", "favorite", "my music",
         "under 2000 listeners", "spotify", "check out", "awesome", "love", "loved"}
 SOUND = ("sound_bpm", "sound_energy", "sound_bright", "sound_pulse", "sound_modality")
@@ -55,17 +57,25 @@ def _read():
         rows = db.execute("select id, title, artist from items order by id").fetchall()
         attrs = {}
         for eid, key, val in db.execute("select entity_id, key, value from item_attributes "
-                                        "where key like 'lastfm_%' or key like 'sound_%'"):
+                                        "where key like 'lastfm_%' or key like 'sound_%' or key = 'open_tags'"):
             attrs.setdefault(eid, {})[key] = val
     songs = []
     for rid, title, artist in rows:
         a = attrs.get(rid, {})
         bag = {}
+        try:
+            open_lists = json.loads(a.get("open_tags") or "{}")
+        except ValueError:
+            open_lists = {}
+        lists = []
         for key, w in TAG_WEIGHT.items():
             try:
-                tags = json.loads(a.get(key) or "[]")
+                lists.append((json.loads(a.get(key) or "[]"), w))
             except ValueError:
-                tags = []
+                pass
+        if isinstance(open_lists, dict):
+            lists += [(open_lists.get(k) or [], w) for k, w in OPEN_WEIGHT.items()]
+        for tags, w in lists:
             for t in tags:
                 c = clean(t, artist)
                 if c:
@@ -87,7 +97,7 @@ def signature() -> str:
     with appdata.open_db() as db:
         a = db.execute("select count(*), coalesce(max(id), 0), coalesce(sum(id), 0) from items").fetchone()
         b = db.execute("select count(*), coalesce(sum(length(value)), 0) from item_attributes "
-                       "where key in ('lastfm_key', 'sound_of')").fetchone()
+                       "where key in ('lastfm_key', 'open_tags_key', 'sound_of')").fetchone()
     return hashlib.sha1(json.dumps([a, b, DIMS, NEIGHBOURS]).encode()).hexdigest()[:16]
 
 

@@ -1,5 +1,11 @@
-# Gives each song one broad genre (rock, jazz, folk...) from Last.fm, using
-# beets' lastgenre plugin and the list in genres.txt. Runs after identify.py and albums.py.
+# Gives each song one broad genre (rock, jazz, folk...) from tags, using beets'
+# lastgenre plugin and the list in genres.txt. Runs after identify.py and albums.py.
+#  - Where tags come from: since 2026-12-01 Last.fm answers only paid (Pro) keys, so
+#    songs keep the Last.fm tags they already have (used first, so their genres stay as
+#    they were), Last.fm is asked once a run (with the user's own key from Preferences,
+#    if set; it may let beets' key back in), and otherwise tags come from open data
+#    (genresources.py: MusicBrainz, then Discogs, then Wikidata), kept on the song in
+#    open_tags. "Last.fm" below means whichever source the tags came from.
 #  - Songs whose genre isn't on the list (YouTube's "Music", or none) get
 #    looked up. Songs that already have a listed genre are left alone, and so
 #    are songs whose genre is in phx_locked (kept from an imported file).
@@ -61,6 +67,7 @@ from beets import config
 from beets.library import Item, Library
 
 import core
+import genresources
 
 HERE = Path(__file__).resolve().parent
 SETTINGS = core.load_settings()   # music in a folder whose matching is off: its genre goes in the library only
@@ -232,6 +239,12 @@ TAG_FIELDS = {"track": "lastfm_track", "album": "lastfm_album", "artist": "lastf
 FETCHED_FIELD = "lastfm_fetched"   # date the lists were fetched
 KEY_FIELD = "lastfm_key"           # artist/title/album they were fetched for
 FILED_FIELD = "genre_filed"        # the genre this script chose, to tell it from hand-set ones
+# Tags from open data (genresources.py: MusicBrainz, Discogs, Wikidata), kept like the Last.fm ones:
+# one JSON object {"track", "album", "artist", "discogs", "wikidata"}, the date, and the MusicBrainz
+# ids they were fetched for (a song matched to another recording later is fetched again).
+OPEN_FIELD = "open_tags"
+OPEN_FETCHED = "open_tags_fetched"
+OPEN_KEY = "open_tags_key"
 BACKFILL_PER_RUN = 100             # already-sorted songs whose tags are kept per run
 MAX_FAILS = 5                      # lookups failing in a row before giving up (offline)
 RETRY_DAYS = 30                    # a song Last.fm had no genre for is asked about again after this
@@ -266,10 +279,30 @@ def stored_tags(item) -> dict | None:
     return {kind: json.loads(item[field]) for kind, field in TAG_FIELDS.items() if field in item}
 
 
-def stale(item) -> bool:
+def open_key(item) -> str:
+    return json.dumps([item.get("mb_trackid") or "", item.get("mb_releasegroupid") or "", item.get("mb_artistid") or ""])
+
+
+def stored_open(item) -> dict | None:
+    """The kept open-data tag lists, or None (none yet, or fetched for other MusicBrainz ids)."""
+    if OPEN_FIELD not in item or item.get(OPEN_KEY) != open_key(item):
+        return None
+    try:
+        return json.loads(item[OPEN_FIELD])
+    except ValueError:
+        return None
+
+
+def store_open(item, tags: dict) -> None:
+    item[OPEN_FIELD] = json.dumps(tags, ensure_ascii=False)
+    item[OPEN_FETCHED] = datetime.date.today().isoformat()
+    item[OPEN_KEY] = open_key(item)
+
+
+def stale(item, field: str = FETCHED_FIELD) -> bool:
     """The kept tag lists are older than RETRY_DAYS (or undated)."""
     try:
-        fetched = datetime.date.fromisoformat(item.get(FETCHED_FIELD) or "")
+        fetched = datetime.date.fromisoformat(item.get(field) or "")
     except ValueError:
         return True
     return (datetime.date.today() - fetched).days >= RETRY_DAYS
@@ -303,6 +336,10 @@ class GenreLookup:
     def __init__(self, plugin):
         from beetsplug.lastgenre import client as lg_client
         lg_client.LASTFM.enable_rate_limit()   # pylast spaces requests out (Last.fm allows ~5 a second)
+        self.own_key = bool(core.LASTFM_KEY_RE.match(SETTINGS.get("lastfm_key") or ""))   # the user's own (Pro) key, from Preferences
+        if self.own_key:
+            lg_client.LASTFM.api_key = SETTINGS["lastfm_key"]
+        self.open = None   # genresources.OpenTags, made when first needed
         self.plugin = plugin
         self.client = plugin.client
         self.real_fetch = plugin.client.fetch
@@ -398,11 +435,14 @@ class GenreLookup:
         try:
             tags = self.fetch_all(item)
         except ProRequired:
-            # once, in words the window shows ("couldn't"); not a crash: the songs keep their place and
-            # are tried again on the next download
+            # Last.fm is asked once a run (it may let beets' key back in); the open sources take over.
+            # Said in words the window shows only when it's the user's own key that was refused.
             self.refused = True
-            print(f"  genre: couldn't get genres for new songs: {core.LASTFM_PRO_NOTE} "
-                  "(they're tried again on every download)", flush=True)
+            if self.own_key:
+                print("  genre: couldn't use your Last.fm key: Last.fm refused it (is it a Pro account's key?); "
+                      "genres come from MusicBrainz, Discogs and Wikidata", flush=True)
+            else:
+                print(f"  genre: {core.LASTFM_PRO_NOTE}; genres come from MusicBrainz, Discogs and Wikidata", flush=True)
             return None
         except LookupFailed as e:
             self.fails += 1
@@ -415,6 +455,46 @@ class GenreLookup:
         if not pretend:
             store_tags(item, tags)
             item.store()   # library only: the tag lists aren't written into the file
+        return tags
+
+    def open_for(self, item, pretend: bool, retry_stale: bool = False) -> dict | None:
+        """Kept open-data tags, or fetched (and kept) ones: MusicBrainz first, Discogs and Wikidata
+        only when MusicBrainz's give no listed genre. None when MusicBrainz couldn't be asked (the
+        song is tried again next run; MAX_FAILS in a row stop the step) or a source that was needed
+        is down. A source that refuses the app is said once and skipped (genresources.Refused)."""
+        tags = stored_open(item)
+        if tags is not None and not (retry_stale and stale(item, OPEN_FETCHED)):
+            return tags
+        if not (item.get("mb_trackid") or item.get("mb_releasegroupid") or item.get("mb_artistid")):
+            return None   # unmatched: no ids to ask by
+        self.fetched = True
+        if self.open is None:
+            self.open = genresources.OpenTags()
+        try:
+            tags = {**self.open.musicbrainz(item), "discogs": [], "wikidata": []}
+            if not pick_open(self, item, tags, self.ok):
+                for source in ("discogs", "wikidata"):
+                    try:
+                        tags[source] = getattr(self.open, source)(item)
+                    except genresources.Refused as e:
+                        self.open.refused.add(source)
+                        print(f"  genre: couldn't use {e} any more; genres come from the other sources", flush=True)
+                    if pick_open(self, item, tags, self.ok):
+                        break
+        except genresources.Refused as e:   # MusicBrainz itself
+            print(f"  genre: couldn't get genres: {e}", flush=True)
+            sys.exit(1)
+        except genresources.Down as e:
+            self.fails += 1
+            print(f"  genre: lookup failed ({e}) - {item.artist} - {item.title}", flush=True)
+            if self.fails >= MAX_FAILS:
+                print("  genre: couldn't reach the genre sources, stopping (songs will be tried again next run)", flush=True)
+                sys.exit(1)
+            return None
+        self.fails = 0
+        if not pretend:
+            store_open(item, tags)
+            item.store()   # library only
         return tags
 
     def _serve(self, kind: str, obj, *args) -> list[str]:
@@ -435,6 +515,30 @@ class GenreLookup:
             finally:
                 item.artist = real
         return [g for g in genres if g.lower() in ok][:1]
+
+
+def pick_open(lookup: GenreLookup, item, t: dict, ok: set) -> list[str]:
+    """The listed genre from open-data tags, with the same genre tree and settings: MusicBrainz's lists
+    as the "Determine genre from" setting reads them, then the song's own tags at every stage (MusicBrainz
+    tags are sparse: often only the song or only the artist has any), then Discogs, then Wikidata."""
+    tries = [{"track": t.get("track") or [], "album": t.get("album") or [], "artist": t.get("artist") or []}]
+    tries += [{k: t.get(src) or [] for k in ("track", "album", "artist")} for src in ("track", "album", "artist", "discogs", "wikidata")]
+    for tags in tries:
+        if any(tags.values()):
+            genres = lookup.genre(item, tags, ok)
+            if genres:
+                return genres
+    return []
+
+
+def choose(lookup: GenreLookup, item, tags: dict, ok: set) -> list[str]:
+    """The song's genre from its tags: {"lastfm": kept/fetched Last.fm lists or None, "open": open-data
+    lists or None}. Last.fm's first when there are any, so songs filed before 2026-12-01 stay as they were."""
+    if tags.get("lastfm"):
+        genres = lookup.genre(item, tags["lastfm"], ok)
+        if genres:
+            return genres
+    return pick_open(lookup, item, tags["open"], ok) if tags.get("open") else []
 
 
 @dataclass(frozen=True)
@@ -475,7 +579,7 @@ def file_genre(plugin, lookup: GenreLookup, item, tags: dict, current: list[str]
     quiet: say nothing when Last.fm still has nothing and the song stays as it is (an old
     "none found" repeated every run would fill the log and count as a finished song)."""
     name = f"{item.artist} - {item.title}"
-    genres = lookup.genre(item, tags, ok)
+    genres = choose(lookup, item, tags, ok)
     found = bool(genres)
     if found:
         print(f"  genre: {name}: {genres[0]}", flush=True)
@@ -507,11 +611,10 @@ def keep_tags(lookup: GenreLookup, items: list) -> None:
     """Fetch and keep tags for songs that already have a genre, a batch per run."""
     batch = items[:BACKFILL_PER_RUN]
     for n, item in enumerate(batch, 1):
-        if lookup.refused:
-            return
-        lookup.tags_for(item, pretend=False)
+        if lookup.refused or lookup.tags_for(item, pretend=False) is None:
+            lookup.open_for(item, pretend=False)
         if n % 25 == 0 or n == len(batch):
-            print(f"  tags: kept Last.fm tags for {n} of {len(items)} sorted songs", flush=True)
+            print(f"  tags: kept tags for {n} of {len(items)} sorted songs", flush=True)
 
 
 def main():
@@ -524,6 +627,7 @@ def main():
     plugin = make_plugin(args.rules)
     lookup = GenreLookup(plugin)
     ok = allowed(args.rules)
+    lookup.ok = ok
 
     lib = Library(config["library"].as_filename(), config["directory"].as_filename())
     backfill, changes, checked, untagged = [], 0, 0, 0
@@ -539,7 +643,7 @@ def main():
         # even off the list; its Last.fm tags are still kept for the Playlist Builder
         pinned = bool(current) and "genres" in str(item.get("phx_locked") or "").replace(" ", "").split(",")
         if (listed or pinned) and not args.refile:
-            if stored_tags(item) is None:
+            if stored_tags(item) is None and stored_open(item) is None:
                 backfill.append(item)   # done after the new songs, so they're tagged first
             continue
         if pinned:   # --refile / --preview leave it alone too
@@ -549,9 +653,9 @@ def main():
         if listed and asked is None and hand_set(item, current):
             print(f"  genre: {item.artist} - {item.title}: kept hand-set {', '.join(current)}", flush=True)
             continue
-        if args.preview:   # kept tags only: no Last.fm, so it's quick and works offline
-            tags = stored_tags(item)
-            if tags is None:
+        if args.preview:   # kept tags only: nothing is asked, so it's quick and works offline
+            tags = {"lastfm": stored_tags(item), "open": stored_open(item)}
+            if tags["lastfm"] is None and tags["open"] is None:
                 untagged += 1
                 continue
             checked += 1
@@ -563,10 +667,15 @@ def main():
         # A song without a listed genre: its kept tags gave none before. Ask Last.fm again
         # once they're RETRY_DAYS old; until then, re-check quietly from the kept ones.
         retry = (not listed and not args.refile) or asked is not None   # asked for: old empty tag lists are fetched again
-        tags = lookup.tags_for(item, args.pretend, retry_stale=retry)
-        if tags is not None:
+        lastfm = lookup.tags_for(item, args.pretend, retry_stale=retry)
+        fetched = lookup.fetched
+        tags = {"lastfm": lastfm, "open": None}
+        if not (lastfm and lookup.genre(item, lastfm, ok)):   # Last.fm gave no genre (or isn't answering): open data
+            tags["open"] = lookup.open_for(item, args.pretend, retry_stale=retry)
+            fetched = fetched or lookup.fetched
+        if tags["lastfm"] is not None or tags["open"] is not None:
             file_genre(plugin, lookup, item, tags, current, ok, args.pretend,
-                       quiet=retry and asked is None and not lookup.fetched)
+                       quiet=retry and asked is None and not fetched)
     if args.preview:
         print(f"preview: {changes} would change, {checked} checked, {untagged} without kept tags", flush=True)
     if backfill and not args.pretend:

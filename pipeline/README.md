@@ -75,8 +75,14 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    same version words), checked by comparing the audio all the way through, so a duet
    version or a live take is never taken for a duplicate. The better-quality copy
    stays; the other goes to the Recycle Bin, and playlist files point at the one kept.
-9. `fillgenres.py` gives each song one broad genre from Last.fm, from the short
-   list in `genres.txt` (the mapping is in the `lastgenre` part of `config.yaml`).
+9. `fillgenres.py` gives each song one broad genre from tags, from the short
+   list in `genres.txt`. Since 2026-12-01 Last.fm answers only paid (Pro) keys, so the
+   tags come from songs' kept Last.fm tags, Last.fm itself when a Pro key is set in
+   Preferences, and otherwise open data (`genresources.py`: MusicBrainz tags of the
+   song, album and artist, then the album's Discogs genres and styles, then Wikidata's
+   genres, all through MusicBrainz's ids and links; kept in `open_tags`). On 100 of
+   the library's songs MusicBrainz alone gave a genre for 95 (Last.fm 96).
+   What to do when a source closes: `dev/lastfm-replacement/PLAN.md` (the mapping is in the `lastgenre` part of `config.yaml`).
    `source` picks song, album or artist tags first; `family: sound` regroups
    sub-genres by name and `moves` re-parents chosen genres (see the comments in
    `config.yaml` and `fillgenres.py`). Each song's Last.fm tags are kept in the
@@ -86,8 +92,8 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    and `my-genres.yaml` (personal, so updates don't overwrite them), which win
    over `genres.txt` and `config.yaml`. `--preview` counts exactly which songs
    new settings would move (kept tags only, changes nothing), and `--rules <folder>`
-   reads those two files from another folder. YouTube's category ("Music") is blanked when downloading. Songs Last.fm doesn't
-   know get no genre and are tried again next run.
+   reads those two files from another folder. YouTube's category ("Music") is blanked when downloading. Songs no
+   source knows get no genre and are tried again after 30 days.
 10. `soundfeatures.py` measures how each song sounds for the Playlist Builder:
    tempo, loudness, brightness, beat strength and a major/minor leaning, from 45 s
    of audio (ffmpeg + numpy, about 0.25 s a song). The numbers go into the library
@@ -165,7 +171,7 @@ gets tagged on the next run.
 ## The Playlist Builder
 
 The window's Playlist Builder page makes playlists from a map of your library.
-`playlistmap.py` builds the map from the kept Last.fm tags and the measured sound
+`playlistmap.py` builds the map from the kept tags (Last.fm's and the open-data ones) and the measured sound
 (cached in `cache/playlistmap.json` until the library changes): areas named after
 their most typical tags, three layouts (Sounds alike, Mood ×
 Energy, and Custom: any two measurements, the year, or a pair of tags per axis), each song's similar songs, and sound ranked within your library, so mood

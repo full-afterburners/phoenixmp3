@@ -300,6 +300,14 @@ class Api:
         self._not_downloading()
         return _logged("saving settings", appsettings.save, changes)
 
+    def check_lastfm(self) -> str:
+        """Ask Last.fm one thing with the key in use: "" when it answers, else why not (in words)."""
+        try:
+            musicinfo.lastfm("artist.getInfo", artist="Radiohead")
+            return ""
+        except (OSError, ValueError) as e:
+            return " ".join(str(e).split())[:200]
+
     def set_theme(self, theme: str) -> dict:
         return _logged("saving the theme", appsettings.set_theme, theme)
 

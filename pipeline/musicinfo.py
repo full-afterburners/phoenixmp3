@@ -85,10 +85,9 @@ def get_json(url: str) -> dict:
 
 
 def lastfm(method: str, **params) -> dict:
-    """One Last.fm API call with beets' key. Raises ValueError when Last.fm answers with an error."""
-    from beets import plugins
-
-    q = urllib.parse.urlencode({"method": method, "api_key": plugins.LASTFM_KEY, "format": "json", **params})
+    """One Last.fm API call (the user's own key from Preferences, else beets' shared one). Raises
+    ValueError when Last.fm answers with an error ("Pro Required" in plain words: core.LASTFM_PRO_NOTE)."""
+    q = urllib.parse.urlencode({"method": method, "api_key": core.lastfm_key(), "format": "json", **params})
     body = core.lastfm_get("https://ws.audioscrobbler.com/2.0/?" + q, TIMEOUT, USER_AGENT)
     if body.get("error") == core.LASTFM_PRO_ERROR:
         raise ValueError(core.LASTFM_PRO_NOTE)

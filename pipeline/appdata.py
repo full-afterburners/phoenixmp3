@@ -30,7 +30,9 @@ FFMPEG = PIPELINE / "bin" / "ffmpeg.exe"
 THUMB = 168             # px; grid tiles are 84 css px, so this is sharp at 2x
 ALBUMS_PER_GENRE = 6
 ALBUMS_MAX_AGE = 30 * 24 * 3600
-TAG_FIELDS = ("lastfm_track", "lastfm_album", "lastfm_artist", "lastfm_track1", "lastfm_artist1")
+# kept by fillgenres: Last.fm's lists (songs from before 2026-12-01) and the open-data ones (genresources.py,
+# one JSON object of lists)
+TAG_FIELDS = ("lastfm_track", "lastfm_album", "lastfm_artist", "lastfm_track1", "lastfm_artist1", "open_tags")
 CREATE_NO_WINDOW = 0x08000000
 ALBUMS_LOCK = threading.Lock()   # the window calls in from several threads
 LIBRARY_LOCK = threading.Lock()
@@ -256,7 +258,7 @@ def _library() -> dict:
 
 
 def song_tags() -> dict[int, set[str]]:
-    """Per song id, every Last.fm tag kept by fillgenres plus the song's own genres."""
+    """Per song id, every tag kept by fillgenres (Last.fm and open data) plus the song's own genres."""
     if not has_library():
         return {}
     with open_db() as db:
@@ -266,7 +268,9 @@ def song_tags() -> dict[int, set[str]]:
     kept = defaultdict(set)
     for rid, _, value in attrs:
         try:
-            kept[rid].update(t.lower() for t in json.loads(as_text(value)))
+            lists = json.loads(as_text(value))
+            for tags in lists.values() if isinstance(lists, dict) else [lists]:
+                kept[rid].update(t.lower() for t in tags)
         except (ValueError, TypeError, AttributeError):
             continue   # a hand-edited or damaged value: just don't use it
     out = {}
@@ -317,9 +321,7 @@ def genre_albums(tag: str) -> list[dict]:
     hit = cache.get(tag)
     if hit and time.time() - hit["at"] < ALBUMS_MAX_AGE:
         return hit["albums"]
-    from beets import plugins
-
-    q = urllib.parse.urlencode({"method": "tag.gettopalbums", "tag": tag, "api_key": plugins.LASTFM_KEY,
+    q = urllib.parse.urlencode({"method": "tag.gettopalbums", "tag": tag, "api_key": core.lastfm_key(),
                                 "format": "json", "limit": ALBUMS_PER_GENRE})
     body = core.lastfm_get("https://ws.audioscrobbler.com/2.0/?" + q)
     if body.get("error") == core.LASTFM_PRO_ERROR:

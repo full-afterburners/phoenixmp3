@@ -68,6 +68,10 @@ def save(changes) -> dict:
             s[key] = value
         elif key == "pause" and isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= MAX_PAUSE:
             s[key] = value
+        elif key == "lastfm_key" and isinstance(value, str) and (not value.strip() or core.LASTFM_KEY_RE.match(value.strip().lower())):
+            s[key] = value.strip().lower()   # "" = none (Last.fm only answers Pro accounts' keys since 2026-12-01)
+        elif key == "lastfm_key":
+            raise ValueError("a Last.fm API key is 32 letters and digits (the \"API key\" on last.fm/api/accounts, not the secret)")
         else:   # the music folder changes through set_folder / start_fresh / a "move" job, never here
             raise ValueError(f"can't set {key} to {value!r}")
     core.save_settings(s)

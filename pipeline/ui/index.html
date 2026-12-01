@@ -4668,6 +4668,16 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           close(); startDownload({ kind: "rematch", every: true, redo_edited: redo.checked }); } }, "Check All"),
         h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
   }
+  function lastfmKey(s, save) {   // Preferences > Genres: the user's own Last.fm (Pro) API key
+    const input = h("input", { class: "select", id: "lastfmKey", type: "password", autocomplete: "off", spellcheck: "false",
+      value: s.lastfm_key || "", placeholder: "32-character API key", "aria-label": "Last.fm API key", style: "width:250px" });
+    const said = h("span", { class: "note", id: "lastfmSaid" }, s.lastfm_key ? "Saved" : "");
+    const check = () => { said.textContent = "Checking…";
+      return window.pywebview.api.check_lastfm().then(why => { said.textContent = why ? `Last.fm said no: ${why}` : "Works: Last.fm answers this key"; }); };
+    return h("div", { class: "row" }, input,
+      h("button", { class: "btn", type: "button", id: "lastfmSave", onclick: () => save({ lastfm_key: input.value.trim() })
+        .then(() => input.value.trim() ? check() : (said.textContent = "Removed"), () => {}) }, "Save"), said);
+  }
   function prefsPage(r) {
     const s = { ...r.settings };
     const save = changes => window.pywebview.api.save_settings(changes)
@@ -4687,7 +4697,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const syncSmall = () => { small.querySelector("input").disabled = !s.square_art; };
     syncSmall();
     const confirmRow = h("div", { class: "pref", hidden: true },
-      h("div", {}, h("b", {}, "Re-file every song?"), h("small", {}, "Songs whose genre you set by hand keep it. Nothing downloads; it uses saved Last.fm tags, and looks up songs that have none yet.")),
+      h("div", {}, h("b", {}, "Re-file every song?"), h("small", {}, "Songs whose genre you set by hand keep it. Nothing downloads; it uses saved tags, and looks up songs that have none yet.")),
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = true }, "Cancel"),
         h("button", { class: "btn primary", type: "button", id: "refileNow", onclick: () => { confirmRow.hidden = true;
           window.pywebview.api.refile_library().then(() => { toast("Re-filing genres…"); watchRefile(); }, e => toast(`Couldn't start it (${errText(e)})`)); } }, "Re-file")));
@@ -4713,7 +4723,10 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Genre settings", "Which genres to use, where tags come from and how sub-genres group are set in the Genres tab, which shows how many songs a change moves.",
             h("button", { class: "btn", type: "button", onclick: () => go("genres") }, icon("chart"), "Open Genres")),
           pref("Re-file my library", "Apply the genre settings in use to songs you already have.", h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = false }, icon("refresh"), "Re-file…")),
-          confirmRow)),
+          confirmRow,
+          pref("Last.fm key (optional)", "Genres come from MusicBrainz, Discogs and Wikidata. Since December 2026 Last.fm only answers apps with a paid Last.fm Pro "
+            + "account's key: if you have Pro, make an API key on last.fm/api and paste it here, and Last.fm is used first again (genres, search order, artist bios).",
+            lastfmKey(s, save)))),
         h("div", { class: "group" }, h("h3", {}, "Appearance"), h("div", { class: "card" },
           pref("Theme", "Dark unless you pick another. System follows Windows.", themeSeg(t => window.pywebview.api.set_theme(t).catch(e => toast(`Couldn't save the theme (${errText(e)})`)))),
           pref("Start page", "The page phoenixmp3 opens on, and where the logo takes you.", startSelect(p => window.pywebview.api.set_start_page(p)

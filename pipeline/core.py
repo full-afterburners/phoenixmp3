@@ -55,6 +55,7 @@ PLAYLISTS_TEMPLATE = """\
 """
 
 DEFAULTS = {
+    "lastfm_key": "",         # the user's own Last.fm API key (only a Pro account's key works since 2026-12-01)
     "format": "aac",          # aac or mp3
     "layout": "flat",         # flat or folders
     "output_dir": "",         # "" means FINAL
@@ -99,6 +100,18 @@ REUPLOAD_NOTE = "Someone else's upload: YouTube's own needs a sign-in to confirm
 # Since 2026-12-01 Last.fm answers only API keys of paid (Pro) accounts (error 33); beets' shared key isn't one.
 LASTFM_PRO_ERROR = 33
 LASTFM_PRO_NOTE = "Last.fm now only answers apps with a paid Last.fm Pro key"
+
+
+LASTFM_KEY_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def lastfm_key() -> str:
+    """The Last.fm API key to use: the user's own from Preferences, else beets' shared one."""
+    own = load_settings().get("lastfm_key") or ""
+    if LASTFM_KEY_RE.match(own):
+        return own
+    from beets import plugins
+    return plugins.LASTFM_KEY
 
 
 def lastfm_get(url: str, timeout: int = 20, agent: str | None = None) -> dict:

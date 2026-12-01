@@ -42,7 +42,7 @@ Copy-Item (Join-Path $Root "README.md") (Join-Path $Stage "pipeline\READ ME.txt"
 # Only these files from pipeline\, so nothing personal gets copied.
 $Code = "core.py", "squareart.py", "cleantitles.py", "identify.py", "tagnames.py", "tageditor.py", "albums.py", "dedupe.py", "prunelib.py",
         "writeplaylists.py", "findcopy.py", "fillgenres.py", "genres.txt",
-        "mbsearch.py", "findtracks.py", "presettags.py", "servicelinks.py", "spotifylist.py", "applemusiclist.py", "lookagain.py", "missedsongs.py", "make_notices.py", "config.yaml",
+        "mbsearch.py", "findtracks.py", "presettags.py", "servicelinks.py", "spotifylist.py", "applemusiclist.py", "lookagain.py", "missedsongs.py", "genresources.py", "make_notices.py", "config.yaml",
         "icon.ico", "README.md",
         # the app window (app.pyw) and its helpers
         "app.pyw", "appdata.py", "appsettings.py", "installdir.py", "genrerules.py", "musicinfo.py", "downloadrun.py",
