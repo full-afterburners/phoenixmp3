@@ -216,6 +216,15 @@ class LookupFailed(Exception):
     Last.fm answering that it has no tags."""
 
 
+class ProRequired(LookupFailed):
+    """Last.fm refuses the key: since 2026-12-01 it answers only keys of paid (Pro) accounts.
+    Not a passing failure: no song gets tags this run, so the run stops asking at once."""
+
+
+def lastfm_error(e) -> LookupFailed:
+    return ProRequired(core.LASTFM_PRO_NOTE) if str(getattr(e, "status", "")) == str(core.LASTFM_PRO_ERROR)         else LookupFailed(f"Last.fm: {e}")
+
+
 # Where each Last.fm tag list is kept on the song in the library (beets flexible
 # attributes, stored as JSON lists). "1" = looked up with just the first artist.
 TAG_FIELDS = {"track": "lastfm_track", "album": "lastfm_album", "artist": "lastfm_artist",
@@ -300,6 +309,7 @@ class GenreLookup:
         self.cache: dict[tuple, list[str]] = {}
         self.serving: dict = {}
         self.fails = 0
+        self.refused = False   # Last.fm said Pro Required: nothing more is asked this run
         self.fetched = False
         self.client.fetch_genres = self._fetch_genres_strict
         self.client.fetch = self._serve
@@ -311,7 +321,7 @@ class GenreLookup:
         except pylast.WSError as e:
             if str(e.status) in ("6", "7"):   # Last.fm doesn't know this song/album/artist
                 return []
-            raise LookupFailed(f"Last.fm: {e}") from e
+            raise lastfm_error(e) from e
         except (pylast.NetworkError, pylast.MalformedResponseError) as e:
             raise LookupFailed(f"Last.fm: {e}") from e
         if self.client.min_weight:
@@ -357,7 +367,7 @@ class GenreLookup:
         except pylast.WSError as e:
             if str(e.status) in ("6", "7"):
                 return 0
-            raise LookupFailed(f"Last.fm: {e}") from e
+            raise lastfm_error(e) from e
         except (pylast.NetworkError, pylast.MalformedResponseError) as e:
             raise LookupFailed(f"Last.fm: {e}") from e
 
@@ -382,9 +392,18 @@ class GenreLookup:
         tags = stored_tags(item)
         if tags is not None and not (retry_stale and stale(item)):
             return tags
+        if self.refused:
+            return None
         self.fetched = True
         try:
             tags = self.fetch_all(item)
+        except ProRequired:
+            # once, in words the window shows ("couldn't"); not a crash: the songs keep their place and
+            # are tried again on the next download
+            self.refused = True
+            print(f"  genre: couldn't get genres for new songs: {core.LASTFM_PRO_NOTE} "
+                  "(they're tried again on every download)", flush=True)
+            return None
         except LookupFailed as e:
             self.fails += 1
             print(f"  genre: lookup failed ({e}) - {item.artist} - {item.title}", flush=True)
@@ -488,6 +507,8 @@ def keep_tags(lookup: GenreLookup, items: list) -> None:
     """Fetch and keep tags for songs that already have a genre, a batch per run."""
     batch = items[:BACKFILL_PER_RUN]
     for n, item in enumerate(batch, 1):
+        if lookup.refused:
+            return
         lookup.tags_for(item, pretend=False)
         if n % 25 == 0 or n == len(batch):
             print(f"  tags: kept Last.fm tags for {n} of {len(items)} sorted songs", flush=True)

@@ -18,6 +18,7 @@ from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import core
 import installdir
 
 PIPELINE = Path(__file__).resolve().parent
@@ -320,8 +321,9 @@ def genre_albums(tag: str) -> list[dict]:
 
     q = urllib.parse.urlencode({"method": "tag.gettopalbums", "tag": tag, "api_key": plugins.LASTFM_KEY,
                                 "format": "json", "limit": ALBUMS_PER_GENRE})
-    with urllib.request.urlopen("https://ws.audioscrobbler.com/2.0/?" + q, timeout=20) as r:
-        body = json.load(r)
+    body = core.lastfm_get("https://ws.audioscrobbler.com/2.0/?" + q)
+    if body.get("error") == core.LASTFM_PRO_ERROR:
+        raise ValueError(f"no popular albums: {core.LASTFM_PRO_NOTE}")
     if "error" in body or "albums" not in body:   # rate limit, service down...: an error, not "no albums"
         raise ValueError(body.get("message") or "Last.fm sent an answer without albums")
     found = body["albums"].get("album", [])

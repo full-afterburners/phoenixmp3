@@ -17,6 +17,7 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
+import core
 import mbsearch
 
 PIPELINE = Path(__file__).resolve().parent
@@ -88,7 +89,9 @@ def lastfm(method: str, **params) -> dict:
     from beets import plugins
 
     q = urllib.parse.urlencode({"method": method, "api_key": plugins.LASTFM_KEY, "format": "json", **params})
-    body = get_json("https://ws.audioscrobbler.com/2.0/?" + q)
+    body = core.lastfm_get("https://ws.audioscrobbler.com/2.0/?" + q, TIMEOUT, USER_AGENT)
+    if body.get("error") == core.LASTFM_PRO_ERROR:
+        raise ValueError(core.LASTFM_PRO_NOTE)
     if "error" in body:
         raise ValueError(body.get("message") or f"Last.fm error {body['error']}")
     return body
@@ -339,7 +342,8 @@ def _build_artist(mbid: str) -> dict:
     try:
         profile.update(_lastfm_artist(mbid, profile["name"]))
     except (OSError, ValueError) as e:
-        profile["problems"].append(f"no Last.fm info ({' '.join(str(e).split())[:120]})")
+        why = " ".join(str(e).split())[:120]
+        profile["problems"].append(f"no bio or top songs: {why}" if why == core.LASTFM_PRO_NOTE else f"no Last.fm info ({why})")
     return profile
 
 

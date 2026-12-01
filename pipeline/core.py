@@ -96,6 +96,28 @@ AGE_WORDS = ("confirm your age", "inappropriate for some users")   # same as fin
 # how the window words an age-restricted song (downloadrun.py and playlistrun.py)
 AGE_NOTE = "YouTube wants a sign-in to confirm your age, and no other upload matched"
 REUPLOAD_NOTE = "Someone else's upload: YouTube's own needs a sign-in to confirm your age"
+# Since 2026-12-01 Last.fm answers only API keys of paid (Pro) accounts (error 33); beets' shared key isn't one.
+LASTFM_PRO_ERROR = 33
+LASTFM_PRO_NOTE = "Last.fm now only answers apps with a paid Last.fm Pro key"
+
+
+def lastfm_get(url: str, timeout: int = 20, agent: str | None = None) -> dict:
+    """A Last.fm API answer as JSON. Last.fm sends its errors (error 33 "Pro Required" too) with an
+    HTTP error status and a JSON body: that body is returned, so callers read "error" either way."""
+    import urllib.error
+    import urllib.request
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": agent} if agent else {})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        try:
+            body = json.loads(e.read().decode("utf-8", "replace"))
+        except ValueError:
+            raise e from None
+        if isinstance(body, dict) and "error" in body:
+            return body
+        raise
 
 
 # Settings. The output folder is saved as "" (default) or relative to the app
