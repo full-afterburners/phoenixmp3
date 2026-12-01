@@ -44,10 +44,19 @@ OPTS = {"quiet": True, "no_warnings": True, "remote_components": ["ejs:github"],
 AGE_WORDS = ("confirm your age", "inappropriate for some users")   # YouTube's age check
 REUPLOAD_RESULTS = 6   # video search results checked for a re-upload
 REUPLOAD_SECONDS = 2   # a re-upload must be this close to the real length
+SONG_RESULTS = 3       # song search results checked by find()
+# Search results fetched at all: without a limit yt-dlp reads every page of a YouTube Music
+# search (hundreds of results, ~16 s) before returning the few that are checked (~1.5 s).
+SEARCH_RESULTS = max(SONG_RESULTS, REUPLOAD_RESULTS)
 
 
 class AgeGated(Exception):
     """Every matching upload needs a YouTube sign-in to confirm the viewer's age."""
+
+
+def searcher():
+    """The yt-dlp object for YouTube Music searches: flat results, first SEARCH_RESULTS only."""
+    return yt_dlp.YoutubeDL({**OPTS, "extract_flat": True, "playlistend": SEARCH_RESULTS})
 
 
 def age_gated(err) -> bool:
@@ -87,7 +96,7 @@ def find(flat, full, song):
     q = urllib.parse.quote(f"{artist} {title}")
     res = flat.extract_info(f"https://music.youtube.com/search?q={q}#songs", download=False)
     failed = gated = None
-    for e in list((res or {}).get("entries") or [])[:3]:
+    for e in list((res or {}).get("entries") or [])[:SONG_RESULTS]:
         if not e or e.get("id") == song["id"]:
             continue
         if not same_title(title, e.get("title")) or versions(e.get("title")) != versions(title):
@@ -154,7 +163,7 @@ def find_reupload(flat, full, song, artists=None):
 
 def main():
     songs = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    flat = yt_dlp.YoutubeDL({**OPTS, "extract_flat": True})
+    flat = searcher()
     full = yt_dlp.YoutubeDL({**OPTS, "simulate": True, "format": "bestaudio"})
     for i, song in enumerate(songs):
         if i:

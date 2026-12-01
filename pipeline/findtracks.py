@@ -66,11 +66,12 @@ def matches(track: dict, entry: dict, release: dict) -> bool:
     return bool(length and dur) and abs(dur - length) <= 10
 
 
-def album_playlist(ydl, release: dict, tracks: list) -> tuple[str | None, dict]:
+def album_playlist(search, ydl, release: dict, tracks: list) -> tuple[str | None, dict]:
     """The official YouTube Music album playlist that best lines up with the track
-    list, and {track index: entry} for the positions that match."""
+    list, and {track index: entry} for the positions that match. search: findcopy.searcher()
+    (first results only); ydl reads a whole album page."""
     q = urllib.parse.quote(f"{findcopy.clean_artist(release['artist'])} {release['title']}")
-    res = ydl.extract_info(f"https://music.youtube.com/search?q={q}#albums", download=False)
+    res = search.extract_info(f"https://music.youtube.com/search?q={q}#albums", download=False)
     best_id, best = None, {}
     for result in list((res or {}).get("entries") or [])[:ALBUM_RESULTS]:
         if not result or not result.get("url"):
@@ -93,14 +94,14 @@ def main():
     reupload_only = "--reupload" in sys.argv[2:]
     data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     release, tracks = data.get("release"), data["tracks"]
-    flat = yt_dlp.YoutubeDL({**findcopy.OPTS, "extract_flat": True})
+    flat = findcopy.searcher()   # searches: the first few results only (reading every page took ~16 s)
     pages = yt_dlp.YoutubeDL({**findcopy.OPTS, "extract_flat": "in_playlist"})
     full = yt_dlp.YoutubeDL({**findcopy.OPTS, "simulate": True, "format": "bestaudio"})
 
     from_playlist = {}
     if release and len(tracks) > 1 and not reupload_only:
         try:
-            playlist_id, from_playlist = album_playlist(pages, release, tracks)
+            playlist_id, from_playlist = album_playlist(flat, pages, release, tracks)
             if playlist_id:
                 print(f"playlist {playlist_id} {len(from_playlist)}/{len(tracks)}", flush=True)
         except Exception as e:
