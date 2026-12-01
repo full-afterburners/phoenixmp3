@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 PIPELINE = Path(__file__).resolve().parent
@@ -218,6 +219,12 @@ class Api:
         if not (isinstance(video, str) and downloadrun.VIDEO_ID.match(video)):
             raise ValueError("bad YouTube video id")
         os.startfile(f"https://music.youtube.com/watch?v={video}")
+
+    def open_wikipedia(self, title: str) -> None:
+        """Open the English Wikipedia article an artist page's bio came from (its attribution link)."""
+        if not (isinstance(title, str) and 0 < len(title) <= 300 and title.isprintable()):
+            raise ValueError("bad article title")
+        os.startfile("https://en.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_"), safe=""))
 
     # ---------- Updates (updates.py) ----------
 
@@ -582,7 +589,7 @@ class Api:
     def genre_albums(self, tag: str) -> list:
         if not isinstance(tag, str) or not tag.strip() or len(tag) > 100:
             raise ValueError("bad genre name")
-        return _logged(f"Last.fm albums for {tag}", appdata.genre_albums, tag.strip().lower())
+        return _logged(f"popular albums for {tag}", appdata.genre_albums, tag.strip().lower())
 
     def search(self, kind: str, text: str, artist: str | None = None) -> list:
         """MusicBrainz search: kind is albums, songs or artists."""

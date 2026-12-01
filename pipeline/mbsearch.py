@@ -74,16 +74,21 @@ def seconds(ms) -> int | None:
     return round(ms / 1000) if ms else None
 
 
-def query(api, entity: str, title_field: str, text: str, artist: str | list[str] | None, limit: int = LIMIT) -> list:
+def query(api, entity: str, title_field: str, text: str, artist: str | list[str] | None, limit: int = LIMIT,
+          release: str | None = None) -> list:
     """Search one entity. With an artist, match it as credited ("Machine Gun Kelly")
     or by the artist's own name ("mgk"), which beets' search() can't combine.
-    A list of artists matches any of them (the app passes Last.fm's most played ones)."""
+    A list of artists matches any of them (the app passes the popular source's most played ones).
+    `release` (recordings, with an artist) also needs that album name: a famous song can have
+    dozens of bootleg recordings that crowd out the album one."""
     artists = [a for a in ([artist] if isinstance(artist, str) else artist or []) if a and a.strip()]
     if not artists:
         return api.search(entity, {"": text}, limit=limit)
     t = api.format_search_term("", text)
     who = " OR ".join(f"artist:({a}) OR artistname:({a})" for a in map(lambda n: api.format_search_term("", n), artists))
     q = f"{title_field}:({t}) AND ({who})"
+    if release:
+        q += f" AND release:({api.format_search_term('', release)})"
     return api._get_resource(entity, query=q, limit=limit)[entity.replace("-", "_") + "s"]
 
 
@@ -96,8 +101,9 @@ def search_albums(api, text: str, artist: str | list[str] | None = None, limit: 
     } for rg in found]}
 
 
-def search_songs(api, text: str, artist: str | list[str] | None = None, limit: int = LIMIT) -> dict:
-    found = query(api, "recording", "recording", text, artist, limit)
+def search_songs(api, text: str, artist: str | list[str] | None = None, limit: int = LIMIT,
+                 release: str | None = None) -> dict:
+    found = query(api, "recording", "recording", text, artist, limit, release)
     out = []
     for rec in found:
         releases = rec.get("releases") or []

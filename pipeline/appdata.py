@@ -25,7 +25,7 @@ PIPELINE = Path(__file__).resolve().parent
 MUSIC = PIPELINE.parent
 CACHE = PIPELINE / "cache"
 COVERS = CACHE / "covers"
-ALBUMS_CACHE = CACHE / "lastfm-albums.json"
+ALBUMS_CACHE = CACHE / "genre-albums.json"   # was lastfm-albums.json (Last.fm only) until 2026-12-01
 FFMPEG = PIPELINE / "bin" / "ffmpeg.exe"
 THUMB = 168             # px; grid tiles are 84 css px, so this is sharp at 2x
 ALBUMS_PER_GENRE = 6
@@ -314,13 +314,8 @@ def _albums_cache() -> dict:
         return {}
 
 
-def genre_albums(tag: str) -> list[dict]:
-    """Last.fm's top albums for a genre tag (title, artist, cover URL), cached for 30 days.
-    Raises OSError/ValueError if Last.fm can't be reached; the page shows that."""
-    cache = _albums_cache()
-    hit = cache.get(tag)
-    if hit and time.time() - hit["at"] < ALBUMS_MAX_AGE:
-        return hit["albums"]
+def _lastfm_albums(tag: str) -> list[dict]:
+    """Last.fm's top albums for a tag (only asked with the user's own Pro key)."""
     q = urllib.parse.urlencode({"method": "tag.gettopalbums", "tag": tag, "api_key": core.lastfm_key(),
                                 "format": "json", "limit": ALBUMS_PER_GENRE})
     body = core.lastfm_get("https://ws.audioscrobbler.com/2.0/?" + q)
@@ -331,9 +326,31 @@ def genre_albums(tag: str) -> list[dict]:
     found = body["albums"].get("album", [])
     if isinstance(found, dict):   # Last.fm sends a single album as an object, not a list
         found = [found]
-    albums = [{"title": a.get("name"), "artist": (a.get("artist") or {}).get("name"),
-               "cover": next((i["#text"] for i in a.get("image", []) if i.get("size") == "large" and i.get("#text")), None)}
-              for a in found]
+    return [{"title": a.get("name"), "artist": (a.get("artist") or {}).get("name"),
+             "cover": next((i["#text"] for i in a.get("image", []) if i.get("size") == "large" and i.get("#text")), None)}
+            for a in found]
+
+
+def genre_albums(tag: str) -> list[dict]:
+    """Popular albums for a genre tag (title, artist, cover URL; "id" = release group from
+    ListenBrainz), cached for 30 days: Last.fm's with the user's own Pro key, else ListenBrainz's
+    (opendata.tag_albums). Raises OSError/ValueError if neither can be reached; the page shows that."""
+    import opendata
+    cache = _albums_cache()
+    hit = cache.get(tag)
+    if hit and time.time() - hit["at"] < ALBUMS_MAX_AGE:
+        return hit["albums"]
+    albums = []
+    if core.own_lastfm_key():
+        try:
+            albums = _lastfm_albums(tag)
+        except (OSError, ValueError):
+            albums = []
+    if not albums:
+        try:
+            albums = opendata.tag_albums(tag, ALBUMS_PER_GENRE)
+        except (opendata.Down, opendata.Refused) as e:
+            raise ValueError(str(e)) from e
     with ALBUMS_LOCK:
         cache = _albums_cache()   # re-read: another genre may have been saved meanwhile
         cache[tag] = {"at": time.time(), "albums": albums}

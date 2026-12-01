@@ -1,8 +1,11 @@
 # Search and artist profiles for the new app window's Get Music page (app.pyw). Searching
 # goes to MusicBrainz through mbsearch.py's functions (beets' client, which keeps to
-# MusicBrainz's rate limit). An artist profile puts together who they are (MusicBrainz),
-# a photo (Wikidata/Wikimedia Commons, when there is one), a short bio, tags, listeners
-# and their most played songs (Last.fm), and their albums, EPs and singles (MusicBrainz).
+# MusicBrainz's rate limit), ordered most played first by YouTube Music's search
+# (ytmsearch.py), or Last.fm's with the user's own (Pro) key. An artist profile puts together who they are (MusicBrainz),
+# a photo (Wikidata/Wikimedia Commons, when there is one), a short bio (Wikipedia), tags
+# (MusicBrainz), listeners and their most played songs (ListenBrainz; opendata.py), and their
+# albums, EPs and singles (MusicBrainz). With the user's own Last.fm (Pro) key, Last.fm's bio,
+# tags, listeners and top songs come first, as before 2026-12-01.
 # An album page is the album's editions grouped by track count, with the track list of
 # the standard one. Read-only: nothing here changes the library or downloads anything.
 # Profiles and album pages are cached for a week in pipeline/cache/, because a big
@@ -107,15 +110,24 @@ def search(kind: str, text: str, artist: str | None = None) -> list[dict]:
         raise ValueError("bad artist name")
     text, artist = text.strip(), (artist or "").strip() or None
     if kind == "artists":
-        return rank_artists(text, lastfm_search(kind, text), mbsearch.search_artists(api(), text)["results"])[:mbsearch.LIMIT]
-    popular = lastfm_search(kind, text, artist)
+        return rank_artists(text, popular_search(kind, text), mbsearch.search_artists(api(), text)["results"])[:mbsearch.LIMIT]
+    popular = popular_search(kind, text, artist)
     if artist:
         rows = SEARCHES[kind](api(), text, artist)["results"]
     else:
         # MusicBrainz's free-text search can miss the famous one entirely (25 obscure songs called
         # "Fade Into You", no Mazzy Star), so first ask for the title by Last.fm's most played artists.
         top = list(dict.fromkeys(f["artist"] for f in popular if f["artist"]))[:POPULAR_ARTISTS]
-        rows = SEARCHES[kind](api(), text, top, limit=WIDE)["results"] if top else []
+        # the most played artist gets a query of its own: in one shared query an artist with dozens of
+        # recordings of the title can fill every place ("creep": 38 Stone Temple Pilots, no Radiohead)
+        # (for songs, on the album the popular source names, when MusicBrainz has it under that name)
+        album = next((f.get("album") for f in popular if f["artist"] == top[0]), None) if top and kind == "songs" else None
+        rows = mbsearch.search_songs(api(), text, top[:1], limit=WIDE, release=album)["results"] if album else []
+        if top and not rows:
+            rows = SEARCHES[kind](api(), text, top[:1], limit=WIDE)["results"]
+        if len(top) > 1:
+            seen = {r["id"] for r in rows}
+            rows += [r for r in SEARCHES[kind](api(), text, top[1:], limit=WIDE)["results"] if r["id"] not in seen]
         # MusicBrainz matches any word of the title, so "tickets to my downfall" by mgk also finds
         # "times of my life": keep what Last.fm named, or titles with every word typed
         named, words = {_key(f["artist"], f["title"]) for f in popular}, set(_key(text).split())
@@ -132,6 +144,7 @@ def search(kind: str, text: str, artist: str | None = None) -> list[dict]:
 POPULAR_ARTISTS = 8
 WIDE = 50       # one popular song can have dozens of recordings (live, compilations): room for the others too
 ENOUGH = 10
+LENGTH_GAP = 10   # seconds: a recording this much longer/shorter than the popular source's is another take
 TYPE_RANK = {"Album": 0, "EP": 1, "Single": 2}
 
 
@@ -149,6 +162,21 @@ def one_per_song(rows: list[dict]) -> list[dict]:
 
 def _key(*parts) -> str:
     return "\0".join(re.sub(r"[^0-9a-z]+", " ", (p or "").lower()).strip() for p in parts)
+
+
+YTM_UNIT = {"songs": "plays", "artists": "monthly listeners", "albums": ""}
+
+
+def popular_search(kind: str, text: str, artist: str | None = None) -> list[dict]:
+    """The popular source's results, most listened first, each with "unit" (what its number counts):
+    Last.fm with the user's own (Pro) key, else YouTube Music (ytmsearch.py; Last.fm's shared key is
+    refused since 2026-12-01). Empty when neither answers: MusicBrainz's own order is used then."""
+    if core.own_lastfm_key():
+        found = lastfm_search(kind, text, artist)
+        if found:
+            return [{**f, "unit": "listeners"} for f in found]
+    import ytmsearch
+    return [{**f, "unit": YTM_UNIT[kind]} for f in ytmsearch.search(kind, text, artist)]
 
 
 # Last.fm search methods, and where their results and names are
@@ -197,7 +225,7 @@ def popular_first(kind: str, popular: list[dict], rows: list[dict]) -> list[dict
         if i is None:
             i = next((rank[k] for k in (_key(n, r.get("title")) for n in (r.get("artist_names") or []) + [r.get("artist")]) if k in rank), None)
         if i is not None and popular[i]["listeners"]:
-            r["listeners"] = popular[i]["listeners"]
+            r["listeners"], r["unit"] = popular[i]["listeners"], popular[i].get("unit") or "listeners"
 
     def place(pair):
         i, r = pair
@@ -209,7 +237,11 @@ def popular_first(kind: str, popular: list[dict], rows: list[dict]) -> list[dict
         # MusicBrainz's weak matches (score under 80) go last unless Last.fm named them
         # an album before a single of the same name; live albums and compilations after both
         kind_rank = (bool(r.get("secondary")), TYPE_RANK.get(r.get("type"), 3)) if kind == "albums" else (False, 0)
-        return (not hits and (r.get("score") or 0) < 80, min(hits) if hits else len(found), kind_rank, i)
+        # of one song's recordings, one as long as the popular one's (a live bootleg isn't) goes first
+        best = min(hits) if hits else None
+        pop_len = popular[best].get("length") if best is not None else None
+        off_length = bool(pop_len and (not r.get("length") or abs(r["length"] - pop_len) > LENGTH_GAP))
+        return (not hits and (r.get("score") or 0) < 80, best if hits else len(found), kind_rank, off_length, i)
 
     return [r for _, r in sorted(enumerate(rows), key=place)]
 
@@ -245,9 +277,14 @@ def rank_artists(text: str, found: list[dict], rows: list[dict]) -> list[dict]:
         if not f["mbid"]:
             by_name.setdefault(_key(f["artist"]), f["listeners"])
     mine, typed = _library_artist_ids(), _bare(text)
+    unit = (found[0].get("unit") if found else "") or "listeners"
+    named = set()   # a count known only by name goes to the first MusicBrainz artist of that name, not to all
     for r in rows:
         k = _key(r.get("name"))
-        r["listeners"] = by_id.get(r.get("id")) or (0 if k in claimed else by_name.get(k, 0))
+        r["listeners"] = by_id.get(r.get("id")) or (0 if k in claimed or k in named else by_name.get(k, 0))
+        if r["listeners"] and r.get("id") not in by_id:
+            named.add(k)
+        r["unit"] = unit
 
     words = set(typed.split())
 
@@ -324,31 +361,91 @@ def _releases(artist_mbid: str) -> dict:
     return {k: out.get(k, []) for k in ("albums", "eps", "singles")}
 
 
+def _mb_tags(a: dict) -> list[str]:
+    """The artist's MusicBrainz tags (genres are tags too), most votes first."""
+    tags = sorted(a.get("tags") or [], key=lambda t: -(t.get("count") or 0))
+    return [t["name"] for t in tags if t.get("name") and (t.get("count") or 0) >= 1][:6]
+
+
+TOP_RELEASE_PAGES = 6   # release pages read for top-song candidates (~50 releases each with tracks, one a second)
+
+
+def _recordings(mbid: str) -> dict[str, str]:
+    """Recording id -> title of the tracks on the artist's official albums, EPs and singles. With
+    their tracks included MusicBrainz sends fewer releases than a full page, so the next page
+    starts after what came, not after a full page (mbsearch.browse_all would stop early)."""
+    out, offset = {}, 0
+    for _ in range(TOP_RELEASE_PAGES):
+        got = api()._browse("release", limit=mbsearch.PAGE, offset=offset, artist=mbid, inc="recordings",
+                            type="album|single|ep", status="official")
+        for rel in got:
+            for medium in rel.get("media") or []:
+                for track in medium.get("tracks") or []:
+                    rec = track.get("recording") or {}
+                    if rec.get("id") and rec.get("title"):
+                        out.setdefault(rec["id"], rec["title"])
+        if not got:
+            break
+        offset += len(got)
+    return out
+
+
+def _open_extras(mbid: str, a: dict, profile: dict) -> None:
+    """Fills what Last.fm didn't from open data (opendata.py); each part fails on its own."""
+    import opendata
+    if not profile["tags"]:
+        profile["tags"] = _mb_tags(a)
+    parts = [("bio", "no bio", lambda: opendata.wikipedia_bio(a.get("url_relations"))),
+             ("listeners", "no listener count", lambda: opendata.listeners(mbid)),
+             ("top", "no top songs", lambda: opendata.top_songs(mbid, _recordings(mbid), TOP_SONGS))]
+    for key, missing, get in parts:
+        if profile[key]:
+            continue
+        try:
+            got = get()
+        except (opendata.Down, opendata.Refused, OSError, ValueError, KeyError, TypeError) as e:
+            profile["problems"].append(f"{missing} ({' '.join(str(e).split())[:120]})")
+            continue
+        if key == "bio":
+            if got:
+                profile["bio"], profile["bio_from"] = got["text"], {"site": "Wikipedia", "title": got["title"]}
+        elif got:
+            profile[key], profile[key + "_from"] = got, "ListenBrainz"
+
+
 def _build_artist(mbid: str) -> dict:
-    a = api()._lookup("artist", mbid, includes=["url-rels"])
+    a = api()._lookup("artist", mbid, includes=["url-rels", "tags", "genres"])
     profile = {
         "id": mbid, "name": a.get("name"), "type": a.get("type") or "", "disambiguation": a.get("disambiguation") or "",
         "area": (a.get("area") or {}).get("name") or "", "from": (a.get("begin_area") or {}).get("name") or "",
         "years": mbsearch.years_active(a.get("life_span")), "photo": None, "bio": "", "listeners": 0, "tags": [],
-        "top": [], "problems": [],
+        "top": [], "problems": [], "bio_from": None, "listeners_from": "", "top_from": "",
     }
     profile.update(_releases(mbid))
-    # The extras are nice to have: a profile still shows when Wikidata or Last.fm can't be reached.
+    # The extras are nice to have: a profile still shows when Wikidata, Last.fm or ListenBrainz can't be reached.
     try:
         profile["photo"] = _photo(a.get("url_relations"))
     except (OSError, ValueError, KeyError, TypeError) as e:
         profile["problems"].append(f"no photo ({type(e).__name__})")
-    try:
-        profile.update(_lastfm_artist(mbid, profile["name"]))
-    except (OSError, ValueError) as e:
-        why = " ".join(str(e).split())[:120]
-        profile["problems"].append(f"no bio or top songs: {why}" if why == core.LASTFM_PRO_NOTE else f"no Last.fm info ({why})")
+    # Last.fm first only with the user's own (Pro) key: beets' shared key is refused since 2026-12-01.
+    if core.own_lastfm_key():
+        try:
+            profile.update(_lastfm_artist(mbid, profile["name"]))
+            profile["bio_from"] = {"site": "Last.fm"} if profile["bio"] else None
+            profile["listeners_from"] = "Last.fm" if profile["listeners"] else ""
+            profile["top_from"] = "Last.fm" if profile["top"] else ""
+        except (OSError, ValueError) as e:
+            profile["problems"].append(f"no Last.fm info ({' '.join(str(e).split())[:120]})")
+    _open_extras(mbid, a, profile)
     return profile
+
+
+PROFILE_VERSION = 2   # bump when a profile's shape or sources change, so week-old cached ones aren't served
 
 
 def artist(mbid: str) -> dict:
     mbid = check_id(mbid)
-    return cached("artists", mbid, lambda: _build_artist(mbid))
+    return cached("artists", f"{mbid}-v{PROFILE_VERSION}", lambda: _build_artist(mbid))
 
 
 # ---------- album page ----------

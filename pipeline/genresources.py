@@ -55,9 +55,14 @@ def _links(entity: dict, kind: str) -> list[str]:
             if r.get("type") == kind and (r.get("url") or {}).get("resource")]
 
 
-def _get_json(url: str, source: str) -> dict | None:
-    """JSON from an open-data service; None when it has no such page (404)."""
-    req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/json"})
+def _get_json(url: str, source: str, body: object = None):
+    """JSON from an open-data service (POSTed `body` as JSON when given); None when it has no such page (404)."""
+    headers = {"User-Agent": AGENT, "Accept": "application/json"}
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(url, data=data, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             return json.load(r)

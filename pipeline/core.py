@@ -105,10 +105,16 @@ LASTFM_PRO_NOTE = "Last.fm now only answers apps with a paid Last.fm Pro key"
 LASTFM_KEY_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
+def own_lastfm_key() -> str:
+    """The user's own Last.fm key from Preferences, or "" when none is set."""
+    own = load_settings().get("lastfm_key") or ""
+    return own if LASTFM_KEY_RE.match(own) else ""
+
+
 def lastfm_key() -> str:
     """The Last.fm API key to use: the user's own from Preferences, else beets' shared one."""
-    own = load_settings().get("lastfm_key") or ""
-    if LASTFM_KEY_RE.match(own):
+    own = own_lastfm_key()
+    if own:
         return own
     from beets import plugins
     return plugins.LASTFM_KEY

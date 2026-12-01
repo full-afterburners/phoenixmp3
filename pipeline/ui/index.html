@@ -1616,7 +1616,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const nowText = [...now].sort((a, b) => b[1] - a[1]).map(([g, n]) => songs.length === 1 ? g : `${g} (${n})`).join(", ");
     const result = h("div", { class: "rf-result", id: "rfResult" }, h("p", { class: "note" }, "Working out what changes…"));
     const unlock = byHand.length ? h("input", { type: "checkbox", id: "rfUnlock" }) : null;
-    const how = { album: "the album's Last.fm tags, then the artist's", artist: "the artist's Last.fm tags", track: "the song's, album's or artist's Last.fm tags" }[prefsState.source] || "Last.fm tags";
+    const how = { album: "the album's tags, then the artist's", artist: "the artist's tags", track: "the song's, album's or artist's tags" }[prefsState.source] || "tags";
     const close = sheet("Re-file genre", h("div", { class: "tagedit" },
       h("h3", {}, "Re-file genre"),
       h("p", { class: "note ed-sub" }, `${al.name} · now ${nowText}`),
@@ -1638,7 +1638,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         moves.length ? h("p", {}, h("b", {}, `${plural(moves.length, "song")} change: `), [...to].map(([g, n]) => songs.length === 1 ? g : `${g} (${n})`).join(", "))
           : h("p", {}, h("b", {}, r.untagged ? "No change from the tags phoenixmp3 has." : "Nothing changes: the genre is already what your settings pick.")),
         same > 0 && moves.length ? h("p", { class: "note" }, `${plural(same, "song")} stay${same === 1 ? "s" : ""} as ${same === 1 ? "it is" : "they are"}.`) : null,
-        r.untagged ? h("p", { class: "note" }, `${plural(r.untagged, "song")} ha${r.untagged === 1 ? "s" : "ve"} no Last.fm tags yet; Re-file looks them up.`) : null,
+        r.untagged ? h("p", { class: "note" }, `${plural(r.untagged, "song")} ha${r.untagged === 1 ? "s" : "ve"} no genre tags yet; Re-file looks them up.`) : null,
         fixed ? h("p", { class: "note" }, `${plural(fixed, "song")} keep${fixed === 1 ? "s" : ""} the genre you set by hand unless you tick the box.`) : null]
         .filter(Boolean));   // replaceChildren would show a null as the word "null"
     }, e => result.replaceChildren(h("p", { class: "note" }, `Couldn't work it out beforehand (${errText(e)}); Re-file still works.`)));
@@ -1859,7 +1859,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
               o.albums[0].cover ? h("img", { src: o.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(o.name, "art-ph"),
               h("span", {}, o.name), h("small", {}, oi.genre)); }))
             : h("p", { class: "note" }, "No other artist in your library sounds close yet."),
-          h("p", { class: "note" }, "From your songs' Last.fm tags and measured sound: the artists whose songs sit nearest theirs on the map.")));
+          h("p", { class: "note" }, "From your songs' genre tags and measured sound: the artists whose songs sit nearest theirs on the map.")));
     };
     drawSound();
     if (!mapReady() && L.songs.length >= 8) builderData().then(() => { if (sound.isConnected) drawSound(); }, () => sound.replaceChildren());
@@ -1940,7 +1940,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   function viewGenres() {
     const how = ({ track: "song, then album, then artist", album: "album, then artist", artist: "artist" })[prefsState.source];
     return h("div", {},
-      head("Genres", `Last.fm tags, looked up by ${how}, climb this tree to the nearest genre on your list`),
+      head("Genres", `Genre tags, looked up by ${how}, climb this tree to the nearest genre on your list`),
       genreExplorer("library", libPath));
   }
   function viewGenre(sl) {   // deep link from "Review genres": open the tree at that genre
@@ -1953,7 +1953,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // ---------- get music ----------
   // artist: {name, id} narrows song and album searches to one artist (set from an artist's profile)
   const getState = { q: "", tab: "albums", pick: null, edition: null, chosen: null, mode: "search", path: [], artist: null };
-  let G = null, gLoading = false;   // genres.json: tree + Last.fm top albums per genre
+  let G = null, gLoading = false;   // genres.json: tree + popular albums per genre (ListenBrainz, or Last.fm with a Pro key)
 
   function modeSwitch() {
     return h("div", { class: "mode-switch" }, h("div", { class: "seg", role: "group", "aria-label": "How to find music" },
@@ -2136,9 +2136,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         ctx === "library" ? h("button", { class: "btn small", type: "button", onclick: () => { getState.mode = "browse"; getState.sel = sel; go("get"); } }, icon("get"), "Find More")
           : h("button", { class: "btn small", type: "button", onclick: () => { libPath.sel = sel; go("genres"); } }, icon("tag"), "In My Library"))),
       ...[toggle, movedNote].filter(Boolean));
-    const popular = [h("h4", { class: "ptitle" }, "Popular on Last.fm"),
+    const popular = [h("h4", { class: "ptitle" }, "Popular in This Genre"),
       node.albums == null ? popularPending(sel, node, () => { if (st.sel === sel && document.body.contains(p)) render(); })
-        : node.albums.length ? h("div", { class: "pop-grid" }, node.albums.map(a => popTile(a))) : h("p", { class: "note" }, "Last.fm has no top albums for this tag.")];
+        : node.albums.length ? h("div", { class: "pop-grid" }, node.albums.map(a => popTile(a))) : h("p", { class: "note" }, "No popular albums found for this genre.")];
     // Albums, newest first. In the library: albums with songs filed here first, then the ones only
     // carrying the tag (an artist tagged "hip hop" whose song is filed under pop shows there, not as filed).
     const albumsOf = idxs => [...new Set(idxs.map(i => L.songs[i].alb))].map(i => L.albums[i]).sort((a, b) => b.added - a.added);
@@ -2284,7 +2284,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         h("span", { class: "nm" }, tc(n)),
         // on your list: songs filed here, like the "Your genres" list; off: songs carrying the tag
         o.discover ? h("span", { class: "ct" }, styles ? plural(styles, "style") : "")
-          : h("span", { class: "ct", title: filed ? "Songs filed under this genre" : cnt ? "Songs with this genre (or one below it) in their Last.fm tags" : "" },
+          : h("span", { class: "ct", title: filed ? "Songs filed under this genre" : cnt ? "Songs with this genre (or one below it) in their tags" : "" },
             filed ? plural(filed, "song") : cnt ? `${cnt} tagged` : "none of yours"),
         isMoved(n) ? h("span", { class: "mv" }, "moved") : null);
       c.addEventListener("click", () => {
@@ -2461,7 +2461,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       const moves = pv.top.map(m => `${m.from} → ${m.to}${m.n > 1 ? ` (${m.n})` : ""}`).join(", ");
       const parts = [pv.edits ? `${plural(pv.edits, "song")} would move: ${moves}${pv.edits > pv.top.reduce((a, m) => a + m.n, 0) ? ", …" : ""}.` : "Your changes move no songs."];
       if (pv.refile > pv.edits) parts.push(`${plural(pv.refile - pv.edits, "more song")} filed under older rules would be updated too.`);
-      if (pv.untagged) parts.push(`${plural(pv.untagged, "song")} have no saved Last.fm tags yet, so they're looked up again (slower).`);
+      if (pv.untagged) parts.push(`${plural(pv.untagged, "song")} have no saved tags yet, so they're looked up again (slower).`);
       parts.push("Genres you set by hand stay.");
       refileDesc.textContent = parts.join(" ");
     }, e => { refileDesc.textContent = `Couldn't count the songs (${errText(e)}). Saving still works.`; });
@@ -2490,9 +2490,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // Last.fm albums for a genre, fetched once per genre when it's opened; redraws only if still selected.
   const albumsAsked = new Map();
   function popularPending(sel, node, redraw) {
-    if (!IN_APP) return h("p", { class: "note" }, "In the app these load from Last.fm when you open the genre. This mockup has them for the genres your library uses most.");
+    if (!IN_APP) return h("p", { class: "note" }, "In the app these load from ListenBrainz when you open the genre. This mockup has them for the genres your library uses most.");
     const failed = albumsAsked.get(sel);
-    if (failed instanceof Error) return h("p", { class: "note" }, `Couldn't reach Last.fm (${errText(failed)}). `,
+    if (failed instanceof Error) return h("p", { class: "note" }, `Couldn't load popular albums (${errText(failed)}). `,
       h("button", { class: "btn small", type: "button", onclick: () => { albumsAsked.delete(sel); redraw(); } }, "Try Again"));
     if (!albumsAsked.has(sel)) {
       albumsAsked.set(sel, true);
@@ -2501,7 +2501,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         .catch(err => { albumsAsked.set(sel, err instanceof Error ? err : new Error(errText(err))); })
         .finally(redraw);
     }
-    return h("p", { class: "note" }, "Asking Last.fm…");
+    return h("p", { class: "note" }, "Finding popular albums…");
   }
   function popTile(a) {
     const own = ownedAlbum(a.title, a.artist);
@@ -2739,12 +2739,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       own ? h("span", { class: "chip ok" }, icon("check"), `${plural(own.songs.length, "song")} in library`) : null,
       () => { mbFocus = null; go("mbalbum-" + r.id); });
   }
-  // Last.fm listeners, short: 7.8M, 83K, 950
-  const listeners = n => !n ? "" : (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n)) + " listeners";
+  // the popular source's count, short: "7.8M plays", "83K monthly listeners" (r.unit: YouTube Music's or Last.fm's)
+  const listeners = (n, unit) => !n ? "" : (n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n)) + " " + (unit || "listeners");
   function songResult(r) {
     const have = libHas(r.title, r.artist_id, r.artist_names);
     return liveRow(remoteArt(r.album_id && caa(r.album_id), r.album || r.title), r.title,
-      sep(artistLink(r.artist, r.artist_id), r.album, r.year, r.length ? mins(r.length) : "", listeners(r.listeners)),
+      sep(artistLink(r.artist, r.artist_id), r.album, r.year, r.length ? mins(r.length) : "", listeners(r.listeners, r.unit)),
       have ? h("span", { class: "chip ok" }, icon("check"), "In library") : r.disambiguation ? h("span", { class: "chip mute" }, r.disambiguation) : null,
       () => {
         if (!r.album_id) { toast("MusicBrainz doesn't list an album for this recording"); return; }
@@ -2754,7 +2754,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   function artistResult(r) {
     const mine = libByMbid.get(r.id);
     const art = mine && mine.albums[0].cover ? h("img", { class: "art round", src: mine.albums[0].cover, alt: "" }) : placeholder(r.name, "art art-ph round");
-    return liveRow(art, r.name, sep(listeners(r.listeners), r.type, r.area, r.years, r.disambiguation),
+    return liveRow(art, r.name, sep(listeners(r.listeners, r.unit), r.type, r.area, r.years, r.disambiguation),
       mine ? h("span", { class: "chip ok" }, icon("check"), `In library · ${plural(mine.songs, "song")}`) : null,
       () => go("mbartist-" + r.id));
   }
@@ -2796,7 +2796,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       h("div", {},
         h("p", { class: "kind" }, p.type || "Artist"),
         h("h1", {}, p.name),
-        h("p", { class: "facts" }, sep(where, years, p.disambiguation, p.listeners ? `${compact(p.listeners)} listeners on Last.fm` : "")),
+        h("p", { class: "facts" }, sep(where, years, p.disambiguation, p.listeners ? `${compact(p.listeners)} listeners on ${p.listeners_from || "Last.fm"}` : "")),
         p.tags.length ? h("div", { class: "tags" }, p.tags.map(t => h("span", { class: "chip mute" }, t))) : null,
         h("div", { class: "row" },
           mine ? h("a", { class: "btn", href: "#artist-" + mine.id }, icon("check"), `In Your Library · ${plural(mine.songs, "song")}`) : null,
@@ -2804,10 +2804,16 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     if (p.bio) {
       const bio = h("div", { class: "bio" }, h("p", {}, p.bio));
       const more = h("button", { type: "button", onclick: () => { bio.classList.toggle("open"); more.textContent = bio.classList.contains("open") ? "Less" : "More"; } }, "More");
-      bio.append(more); frag.append(bio);
+      bio.append(more);
+      // Wikipedia's text is CC BY-SA: say where it's from and link the article
+      const wiki = p.bio_from && p.bio_from.site === "Wikipedia" && p.bio_from.title;
+      if (wiki) bio.append(" · ", h("button", { type: "button", title: "Open the article in your browser",
+        onclick: () => IN_APP && window.pywebview.api.open_wikipedia(wiki).catch(err => toast(`Couldn't open it (${errText(err)})`)) }, "From Wikipedia"));
+      frag.append(bio);
     }
     if (p.top.length) {
-      frag.append(h("h2", { class: "section-title" }, "Top Songs"), h("div", { class: "top-songs" }, p.top.map((t, i) => {
+      const plays = p.top_from ? `Most played on ${p.top_from}` : "";
+      frag.append(h("h2", { class: "section-title", title: plays }, "Top Songs"), h("div", { class: "top-songs" }, p.top.map((t, i) => {
         const have = libHas(t.title, p.id, [p.name]);
         return h("button", { class: "top-song", type: "button", title: "Find this song on MusicBrainz", onclick: () => searchBy(p, "songs", t.title) },
           h("span", { class: "n" }, i + 1), h("span", {}, h("b", {}, t.title), h("small", {}, `${compact(t.plays)} plays`)),
@@ -2935,7 +2941,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // ---------- real downloads (the app: downloadrun.py, polled) ----------
   let dl = null, dlWatching = false, dlLogOpen = false;
   const STEP_VERB = { find: "Finding songs on YouTube Music", download: "Downloading", clean: "Cleaning titles and art",
-    tag: "Matching on MusicBrainz", albums: "Albums and years", genres: "Genres from Last.fm", sound: "Measuring how songs sound" };
+    tag: "Matching on MusicBrainz", albums: "Albums and years", genres: "Looking up genres", sound: "Measuring how songs sound" };
   // A download started while one runs waits in Python's queue; Activity lists it under Up Next.
   function startDownload(job) {
     return apiReady.then(() => window.pywebview.api.start_download(job)).then(st => {
@@ -3174,7 +3180,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     { key: "clean", name: "Clean up", verb: "Cleaning titles and art" },
     { key: "tag", name: "Tag", verb: "Matching on MusicBrainz" },
     { key: "albums", name: "Albums", verb: "Albums and years" },
-    { key: "genres", name: "Genres", verb: "Genres from Last.fm" },
+    { key: "genres", name: "Genres", verb: "Looking up genres" },
     { key: "lists", name: "Playlists", verb: "Writing playlist files" },
   ];
   let run = null;
@@ -3244,7 +3250,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       run.done ? h("button", { class: "btn primary", type: "button", onclick: () => go("genres") }, icon("tag"), "Review Genres")
         : h("button", { class: "btn", type: "button", onclick: () => toast("Stop ends the run; anything downloaded gets tagged next time") }, icon("x"), "Stop")));
     if (run.done) frag.append(h("div", { class: "summary" }, h("div", {}, h("b", {}, `${plural(run.songs.length, "new song")}, no problems`),
-      h("p", { class: "note" }, "Tagged from MusicBrainz, albums and years filled in, genres from Last.fm."))));
+      h("p", { class: "note" }, "Tagged from MusicBrainz, albums and years filled in, genres from MusicBrainz."))));
     frag.append(h("div", { class: "steps" }, STEPS.map((st, i) => {
       const state = run.done || i < run.step ? "done" : i === run.step ? "active" : "";
       const pct = i === 0 ? run.songs.filter(s => s.stage >= 0).length / run.songs.length * 100 : (state === "done" ? 100 : 0);
@@ -3878,7 +3884,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       stars: ["exStars", "Each star is an artist, placed where their songs sit on the map and sized by songs; lines join artists that sound alike. Click a star for its sound and songs."],
       tree: ["exTree", "Genre, then map area, then artist: each box is sized by its songs. Click an artist."],
       sound: ["exSound", "How each genre spreads along one measurement (the line marks its middle). Click a genre to list its songs."],
-      tags: ["exTags", "Your songs' Last.fm tags, sized by how many songs carry them. Click one to light those songs up on the map."] }[which];
+      tags: ["exTags", "Your songs' genre tags, sized by how many songs carry them. Click one to light those songs up on the map."] }[which];
     if (viz) { old.replaceWith(vizCard(...viz)); watchPane(viz[0]); renderPane(); return; }
     old.replaceWith(mapCard());
     const cv = $("blCv"); wireMap(cv); new ResizeObserver(() => sizeMap()).observe(cv); sizeMap(); showSel(MAP.sel);
@@ -4747,7 +4753,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const pref = (title, desc, control) => h("div", { class: "pref" }, h("div", {}, h("b", {}, title), h("small", {}, desc)), control);
     const pauseOut = h("span", { class: "note", style: "width:40px" }, s.pause + " s");
     const confirmRow = h("div", { class: "pref", hidden: true },
-      h("div", {}, h("b", {}, "Re-file every song?"), h("small", {}, "Songs whose genre you set by hand keep it. Nothing downloads; it uses saved Last.fm tags.")),
+      h("div", {}, h("b", {}, "Re-file every song?"), h("small", {}, "Songs whose genre you set by hand keep it. Nothing downloads; it uses saved tags.")),
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = true }, "Cancel"),
         h("button", { class: "btn primary", type: "button", onclick: () => { confirmRow.hidden = true; toast("Would re-file genres for your whole library"); } }, "Re-file")));
     function saved() { toast("Saved"); }

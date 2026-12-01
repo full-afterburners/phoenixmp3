@@ -79,18 +79,19 @@ try {
   check("its albums from your library show",await js(`document.querySelectorAll('.gpanel .tile').length > 0`));
   check("an on-list genre lists the albums filed there first", await js(`document.querySelector('.gpanel .ptitle')?.firstChild.textContent === 'Filed here'`),
     await js(`[...document.querySelectorAll('.gpanel .ptitle')].map(t => t.firstChild.textContent).join(' / ')`));
-  check("popular albums arrive from Last.fm", await waitFor(`document.querySelectorAll('.gpanel .pop').length > 0 || /Couldn't reach|no top albums/.test(document.querySelector('.gpanel').innerText)`, 20000),
-    (await js(`document.querySelectorAll('.gpanel .pop').length`)) + " albums");
+  check("popular albums arrive (ListenBrainz, or Last.fm with a Pro key)", await waitFor(`document.querySelectorAll('.gpanel .pop').length > 0`, 45000),
+    (await js(`[...document.querySelectorAll('.gpanel .pop')].map(p => p.getAttribute('aria-label')).slice(0, 3).join(' / ') || document.querySelector('.gpanel').innerText.slice(-160)`)));
   await js(`document.querySelector('.gpanel .pop img')?.scrollIntoView({ block: 'center' })`);   // covers load lazily, when seen
-  check("Last.fm covers are real images", await waitFor(`[...document.querySelectorAll('.gpanel .pop img')].some(i => i.complete && i.naturalWidth > 0)`, 15000));
+  check("their covers are real images", await waitFor(`[...document.querySelectorAll('.gpanel .pop img')].some(i => i.complete && i.naturalWidth > 0)`, 20000));
+  check("the section is called Popular in This Genre", await js(`[...document.querySelectorAll('.gpanel .ptitle')].some(t => t.textContent.startsWith('Popular in This Genre'))`));
 
-  // Get Music > Browse by Genre: a genre the library doesn't have asks Last.fm on click
+  // Get Music > Browse by Genre: a genre the library doesn't have asks for popular albums on click
   await js(`location.hash = 'get'`);
   await waitFor(`!!document.querySelector('.mode-switch')`);
   await js(`[...document.querySelectorAll('.mode-switch button')].find(b => b.textContent === 'Browse by Genre').click()`);
   check("Browse by Genre shows the tree", await waitFor(`!!document.querySelector('.ochart .ocard[data-name]')`));
   await js(`document.querySelector('.ochart .ocard[data-name]').click()`);
-  check("clicking a genre fetches its popular albums", await waitFor(`document.querySelectorAll('.gpanel .pop').length > 0`, 20000),
+  check("clicking a genre fetches its popular albums", await waitFor(`document.querySelectorAll('.gpanel .pop').length > 0`, 45000),
     await js(`document.querySelector('.gpanel h3')?.textContent`));
 
   // ---- live search (real MusicBrainz/Last.fm lookups, read-only), artist profile, album page
@@ -106,7 +107,10 @@ try {
   check("clicking an artist opens their profile", await waitFor(`document.querySelector('#profile h1')?.textContent === 'Mazzy Star'`, 60000),
     await js(`document.getElementById('view').innerText.slice(0, 160)`));
   check("the profile lists their albums", await js(`[...document.querySelectorAll('#profile .section-title')].some(h => h.textContent.startsWith('Albums')) && document.querySelectorAll('#profile .tile').length >= 3`));
-  check("the profile has top songs from Last.fm", await js(`document.querySelectorAll('#profile .top-song').length > 0 || /Last\\.fm/.test(document.querySelector('#profile .note')?.textContent || '')`));
+  check("the profile has top songs, a bio from Wikipedia and a listener count", await js(`document.querySelectorAll('#profile .top-song').length >= 5
+    && [...document.querySelectorAll('#profile .bio button')].some(b => b.textContent === 'From Wikipedia')
+    && /listeners on (ListenBrainz|Last\\.fm)/.test(document.querySelector('#profile .facts')?.textContent || '')`),
+    await js(`(document.querySelector('#profile .top-song b')?.textContent || 'no top songs') + ' | ' + (document.querySelector('#profile .facts')?.textContent || '')`));
   await js(`document.querySelector('#profile .tile').click()`);
   check("an album on the profile opens its page with the track list", await waitFor(`document.querySelectorAll('#albumPage tbody tr').length >= 3`, 60000),
     await js(`document.getElementById('view').innerText.slice(0, 160)`));
@@ -116,6 +120,9 @@ try {
   await waitFor(`!!document.getElementById('getQ')`);
   await type("fade into you", "Songs");
   check("song search shows results with clickable artists", await waitFor(`document.querySelectorAll('#liveResults .res.live small a[href^="#mbartist-"]').length > 0`, 30000));
+  check("the most played version comes first, with its plays (YouTube Music order)",
+    await js(`/Mazzy Star/.test(document.querySelector('#liveResults .res.live small')?.textContent || '') && /plays|listeners/.test(document.querySelector('#liveResults .res.live small')?.textContent || '')`),
+    await js(`document.querySelector('#liveResults .res.live small')?.textContent || 'no results'`));
   await js(`document.querySelector('#liveResults .res-main').click()`);
   check("a song opens its album with that song picked", await waitFor(`!!document.querySelector('#albumPage tr.focus')`, 60000),
     await js(`document.getElementById('view').innerText.slice(0, 160)`));
