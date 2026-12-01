@@ -2528,7 +2528,16 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     document.addEventListener("keydown", onKey);
     back.querySelector(".btn.primary").focus();
   }
-  const isLink = q => /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(q.trim());
+  const isYouTube = q => /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(q.trim());
+  // Spotify / Apple Music links: their song list is read and each song found on YouTube Music (servicelinks.py)
+  function serviceLink(q) {
+    const m = q.trim().match(/^(?:https?:\/\/)?(open\.spotify\.com|music\.apple\.com)\/(?:[a-z]{2}(?:-[a-z]{2})?\/|intl-[a-z]{2}(?:-[a-z]{2})?\/)?(playlist|album|track|song)\//i);
+    if (!m) return null;
+    const what = /^(track|song)$/i.test(m[2]) || /[?&]i=\d/.test(q) ? "song" : m[2].toLowerCase();
+    return { service: /spotify/i.test(m[1]) ? "Spotify" : "Apple Music", what };
+  }
+  const serviceHost = q => (q.trim().match(/^(?:https?:\/\/)?(open\.spotify\.com|music\.apple\.com)(?:\/|$)/i) || [])[1];
+  const isLink = q => isYouTube(q) || !!serviceHost(q);
   const isDemo = q => norm(q).includes("tickets to my downfall") || norm(q).includes("tickets to my");
   function viewGet() {
     if (getState.mode === "browse") {   // same layout as the Genres tab: chart left, music panel right
@@ -2537,7 +2546,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     }
     const wrap = h("div", {});
     const input = h("input", { id: "getQ", type: "search", value: getState.q, autocomplete: "off",
-      placeholder: "Search for an album, song or artist — or paste a YouTube link", "aria-label": "Search or paste a YouTube link" });
+      placeholder: "Search for an album, song or artist — or paste a YouTube, Spotify or Apple Music link", "aria-label": "Search or paste a link" });
     const out = h("div", {});
     const tabs = h("div", { class: "seg", role: "group", "aria-label": "Result type" },
       ["albums", "songs", "artists"].map(t => h("button", { type: "button", "aria-pressed": String(getState.tab === t),
@@ -2880,7 +2889,28 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     return box;
   }
 
+  const fullUrl = q => /^https?:\/\//i.test(q.trim()) ? q.trim() : "https://" + q.trim();
+  function serviceCard(q, sv) {
+    const about = sv.what === "song" ? "The song is looked for on YouTube Music: the same artist, the same version and about the same length. Then it's downloaded and tagged from MusicBrainz."
+      : `Every song ${sv.what === "album" ? "on the album" : "in the playlist"} is looked for on YouTube Music: the same artist, the same version and about the same length. `
+        + "Songs with no safe match are listed, never swapped for something else. Then they're downloaded and tagged from MusicBrainz.";
+    const limits = sv.what === "playlist" ? `The playlist has to be public${sv.service === "Apple Music" ? " (shared)" : ""}. `
+      + `${sv.service} shows only the first 100 songs of a playlist to someone who isn't signed in, so that's all that can be read.` : "";
+    return h("div", { class: "linkcard" }, h("div", { class: "yt" }, icon(sv.what === "song" ? "play" : "list")),
+      h("div", {}, h("b", {}, `${sv.service} ${sv.what}`),
+        h("p", { class: "note" }, about), limits ? h("p", { class: "note" }, limits) : null,
+        h("div", { class: "row", style: "margin-top:10px" },
+          h("button", { class: "btn primary", type: "button", id: "linkDownload",
+            onclick: () => IN_APP ? startDownload({ kind: "service", url: fullUrl(q) }) : toast("The app reads the song list, then finds each song on YouTube Music") },
+            icon("get"), "Download"))));
+  }
   function linkCard(q) {
+    const sv = serviceLink(q);
+    if (sv) return serviceCard(q, sv);
+    const host = serviceHost(q);
+    if (host) return h("div", { class: "linkcard" }, h("div", { class: "yt" }, icon("list")),
+      h("div", {}, h("b", {}, `${/spotify/i.test(host) ? "Spotify" : "Apple Music"} link`),
+        h("p", { class: "note" }, "Paste the link of a playlist, album or song. In the app: Share, then Copy Link.")));
     const isList = /list=/.test(q);
     return h("div", { class: "linkcard" }, h("div", { class: "yt" }, icon(isList ? "list" : "play")),
       h("div", {}, h("b", {}, isList ? "YouTube playlist" : "YouTube video"),
@@ -2889,7 +2919,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           : isList ? "Preview shows every song in the playlist and which ones you already have." : "One song. It's tagged from MusicBrainz after it downloads."),
         IN_APP ? h("div", { class: "row", style: "margin-top:10px" },
           h("button", { class: "btn primary", type: "button", id: "linkDownload",
-            onclick: () => startDownload({ kind: "links", urls: [/^https?:\/\//i.test(q.trim()) ? q.trim() : "https://" + q.trim()] }) }, icon("get"), "Download"))
+            onclick: () => startDownload({ kind: "links", urls: [fullUrl(q)] }) }, icon("get"), "Download"))
         : h("div", { class: "row", style: "margin-top:10px" },
           h("button", { class: "btn", type: "button", onclick: () => toast("Preview lists the songs before anything downloads") }, "Preview"),
           h("button", { class: "btn primary", type: "button", onclick: () => startRun([{ t: "Holocene", a: "Bon Iver", al: "Bon Iver, Bon Iver" }, { t: "White Winter Hymnal", a: "Fleet Foxes", al: "Fleet Foxes" }, { t: "Stick Season", a: "Noah Kahan", al: "Stick Season" }], "YouTube playlist") }, icon("get"), "Download"),
@@ -2962,9 +2992,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   };
   function runSong(s) {
     const [cls, text] = SONG_CHIP[s.state] || ["mute", s.state];
-    const anyway = s.state === "unsure" && dl.release_id ? h("button", { class: "btn small", type: "button",
-      title: "MusicBrainz has no length for this song, so only the title and artist were matched",
-      onclick: () => startDownload({ kind: "album", release_id: dl.release_id, picks: [{ i: s.i, video: s.video }] }) }, "Download Anyway") : null;
+    // an album's song goes back through its album (tags); a Spotify / Apple Music song is just that YouTube video
+    const anyway = s.state === "unsure" && s.video ? h("button", { class: "btn small", type: "button",
+      title: "There's no length for this song, so only the title and artist were matched",
+      onclick: () => startDownload(dl.release_id ? { kind: "album", release_id: dl.release_id, picks: [{ i: s.i, video: s.video }] }
+        : { kind: "links", urls: ["https://music.youtube.com/watch?v=" + s.video] }) }, "Download Anyway") : null;
     // the YouTube match is only worth showing when it isn't simply "artist - title" again
     const note = norm(s.note) === norm(`${s.artist} ${s.title}`) ? "" : s.note;
     return h("div", { class: "runrow" }, placeholder(s.title),
@@ -3004,9 +3036,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     })));
     if (dl.running && dl.now) kids.push(h("p", { class: "note", style: "margin:-10px 0 14px" }, dl.now));
     kids.push(h("div", { class: "runlist", id: "runSongs" }, dl.songs.map(runSong)));
-    const KIND = { album: "Album", links: "YouTube link", playlists: "Playlist update", import: "Import", rematch: "Match check", scan: "Folder scan" };
+    const KIND = { album: "Album", links: "YouTube link", service: "Spotify / Apple Music link", playlists: "Playlist update", import: "Import", rematch: "Match check", scan: "Folder scan" };
     if (queue.length) kids.push(h("h2", { class: "section-title" }, "Up Next"), h("div", { class: "runlist", id: "runQueue" },
-      queue.map(q => h("div", { class: "runrow" }, placeholder(q.label), h("div", {}, h("b", {}, q.label), h("small", {}, q.kind === "links" && q.urls.length ? q.urls.join(" · ") : KIND[q.kind] || "")),
+      queue.map(q => h("div", { class: "runrow" }, placeholder(q.label), h("div", {}, h("b", {}, q.label), h("small", {}, (q.kind === "links" || q.kind === "service") && q.urls.length ? q.urls.join(" · ") : KIND[q.kind] || "")),
         h("div", { class: "act" }, h("button", { class: "btn ghost small", type: "button", title: "Take it out of the queue",
           onclick: () => window.pywebview.api.unqueue_download(q.qid).then(gone => {
             toast(gone ? "Removed from the queue" : "It already started");

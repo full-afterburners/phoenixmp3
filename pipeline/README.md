@@ -116,6 +116,31 @@ Albums and songs can be found by name instead of a YouTube link:
    MusicBrainz ID (and for albums the album, track numbers, year and release
    IDs) into the files, so `identify.py` takes that exact recording.
 
+### Spotify and Apple Music links
+
+A pasted Spotify or Apple Music playlist, album or song link is a `service` download:
+
+1. `servicelinks.py` reads the song list (title, artist, length; the album too on
+   Apple Music) with one reader per service, since these are the parts that break
+   when a service changes its page: `spotifylist.py` reads the public embed player
+   page (`open.spotify.com/embed/...`), `applemusiclist.py` the public
+   `music.apple.com` page. Neither needs an account: Spotify's Web API needs a
+   Premium developer account and only shows the signed-in user's own playlists
+   (since February 2026), and Apple's needs a paid developer membership. Both
+   pages show only the first 100 songs of a playlist; the run says so when a
+   playlist was cut. Spotify's " - 2009 Remaster" title notes are dropped and
+   " - Live" becomes "(Live)", so the version check compares like with like.
+   `python servicelinks.py <link>` prints what a link reads as.
+2. `findtracks.py` finds each song like an album's songs found one by one
+   (same artist, same version, length within 10 s); songs with no match are
+   listed as not found.
+3. The found videos download, are tagged as usual (no `presettags`: there's no
+   MusicBrainz id yet, `identify.py` finds it), and a playlist gets an .m3u8 in
+   its own order when playlist files are on.
+
+Test: `dev/service-links/service_test.py` (a sandbox: a Spotify playlist cut to
+3 songs and an Apple Music song link, really downloaded and tagged).
+
 Downloading too much at once gets you blocked by YouTube for a while (HTTP 403).
 The "pause between songs" setting spaces downloads out to avoid that, and if
 YouTube refuses 3 songs in a row the app stops downloading and tags what it got.
@@ -165,7 +190,7 @@ what the steps share with the window is in `core.py`.)
   opens their profile: MusicBrainz facts and releases, a Wikimedia Commons photo,
   and Last.fm bio, tags and top songs. Albums open with their editions and track
   list. Profiles and album pages are cached for a week in `cache/`.
-- Download on an album page or a pasted YouTube link runs `downloadrun.py` in
+- Download on an album page or a pasted YouTube, Spotify or Apple Music link runs `downloadrun.py` in
   the background, with progress in Activity and the status capsule. Album
   songs are found with `findtracks.py` first; "found" ones download, "unsure"
   ones wait for "Download Anyway", and `presettags.py` writes the picked album

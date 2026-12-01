@@ -6,6 +6,9 @@
 #    has no length, so only title and artist matched) wait for the user to say
 #    "download anyway", which sends the video id back. presettags.py then writes the
 #    picked album and recording into the files before beets sees them.
+#  - "service": a Spotify or Apple Music playlist, album or song link. servicelinks.py reads its song
+#    list (title, artist, length; the first 100 songs of a longer playlist), then findtracks.py finds
+#    each on YouTube Music like an album's songs, and a playlist gets its .m3u8 in the same order.
 #  - "rematch": Preferences > Songs without a match: identify.py --library on the unmatched songs (or
 #    every song, with the current rules), then the album, genre and sound steps. Nothing is downloaded.
 #  - "edit": the Edit sheet (Edit Metadata): tageditor.py changes fields or covers by hand (or undoes the
@@ -51,6 +54,7 @@ import librarymove
 import musicinfo
 import myplaylists
 import playlistrun
+import servicelinks
 import tageditor
 
 PIPELINE = core.PIPELINE
@@ -126,6 +130,12 @@ def parse_job(job) -> dict:
         if len(urls) != len(job["urls"]) or not all(core.is_youtube_link(u) for u in urls):
             raise ValueError("that isn't a YouTube link")
         return {"kind": "links", "urls": urls, "label": "YouTube playlist" if any("list=" in u for u in urls) else "YouTube link"}
+    if job.get("kind") == "service":   # a Spotify or Apple Music link: its song list is read when the job runs
+        url = job.get("url").strip() if isinstance(job.get("url"), str) else ""
+        found = servicelinks.describe(url)
+        if not found:
+            raise ValueError("that isn't a Spotify or Apple Music playlist, album or song link")
+        return {"kind": "service", "urls": [url], "service": found[0], "what": found[1], "label": f"{found[0]} {found[1]}"}
     if job.get("kind") == "album":
         data = musicinfo.release(job.get("release_id"))
         picks = _picks(job.get("picks"), len(data["tracks"]))
@@ -292,7 +302,7 @@ class DownloadRun:
         with self._lock:
             st = json.loads(json.dumps(self._state))
             st["queue"] = [{"qid": q["qid"], "label": q["job"]["label"], "kind": q["job"]["kind"],
-                            "urls": q["job"]["urls"] if q["job"]["kind"] == "links" else []} for q in self._queue]
+                            "urls": q["job"]["urls"] if q["job"]["kind"] in ("links", "service") else []} for q in self._queue]
             st["finished"] = [dict(f) for f in self._finished]
         if "steps" in st:
             st["progress"] = _progress(st["steps"])
@@ -599,6 +609,32 @@ class DownloadRun:
             out.append((i, v))
         return out
 
+    def _service(self, job: dict) -> tuple[dict, list[tuple[int, str]], list[dict] | None]:
+        """A Spotify / Apple Music link: read its song list, then find the songs on YouTube Music the way
+        an album's are found (_find: same title, version and artist, length within 10 s). Returns the job
+        with its "tracks"/"picks" filled in (for _find and _retry_age_gated), [(track index, video id)]
+        to download, and the playlist for its .m3u8 (only for playlists)."""
+        self._step("find", "active")
+        self._set(now=f"Reading the {job['service']} {job['what']}")
+        try:
+            data = servicelinks.read(job["urls"][0])
+        except servicelinks.ReadError as e:
+            raise RuntimeError(f"couldn't read the {job['service']} {job['what']}: {e}") from e
+        tracks = data["tracks"][:MAX_TRACKS]
+        self._set(label=f"{data['title']} · {data['service']}")
+        self._log(f"  {data['service']} {data['kind']} “{data['title']}”: {core.plural(len(tracks), 'song')}")
+        if data["cut"]:
+            self._log(f"  Only the first {len(tracks)} songs could be read: {data['service']} shows no more of a playlist "
+                      "to someone who isn't signed in")
+        for i, t in enumerate(tracks):
+            self._add_song(i=i, title=t["title"], artist=t["credit"], state="queued", note=t["album"])
+        job = {**job, "release": None, "tracks": tracks, "picks": {i: None for i in range(len(tracks))}}
+        get = self._one_track_per_video(self._find(job), tracks)
+        for i, v in get:
+            self._song(lambda x, i=i: x["i"] == i, video=v)
+        plists = [{"title": data["title"], "ids": [v for _, v in get]}] if data["kind"] == "playlist" and get else None
+        return job, get, plists
+
     def _settle_retries(self) -> None:
         """Songs still waiting to be retried when the run moves on without trying them (Stop, YouTube
         blocking the run, the search stopping early) get their final state; they weren't searched."""
@@ -689,7 +725,7 @@ class DownloadRun:
                 state = "agegated" if why.startswith("age-restricted") else "failed"
                 # album tracks: only age-restricted ones are looked for again (_retry_age_gated); a pasted
                 # playlist's unavailable songs too (Update's swap)
-                if retry and (state == "agegated" or (why == "not available on YouTube" and not self._state.get("release_id"))):
+                if retry and (state == "agegated" or (why == "not available on YouTube" and self._state.get("kind") == "links")):
                     state, why = "retry", f"{why}; looking for another upload next"
                 # A line naming no video is about the song in progress: never flip one that already finished
                 unfinished = ("queued", "found", "downloading")
@@ -1081,12 +1117,17 @@ class DownloadRun:
                 targets = [f"https://music.youtube.com/watch?v={v}" for _, v in get]
                 for i, v in get:
                     self._song(lambda x, i=i: x["i"] == i, video=v)
+            if job["kind"] == "service":   # Spotify / Apple Music: from here on like an album's songs
+                job, get, plists = self._service(job)
+                targets = [f"https://music.youtube.com/watch?v={v}" for _, v in get]
             yt = {"songs": 0, "blocked": False, "dead": 0}
             if targets:
                 yt = self._download(targets, s, known_only=job["kind"] == "playlists",
-                                    retry=job["kind"] == "album" or (job["kind"] == "links" and bool(plists)))
-                if job["kind"] == "album" and not yt["blocked"]:
+                                    retry=job["kind"] in ("album", "service") or (job["kind"] == "links" and bool(plists)))
+                if job["kind"] in ("album", "service") and not yt["blocked"]:
                     get = self._retry_age_gated(job, s, get, yt)
+                    if job["kind"] == "service" and plists:   # re-uploads take the age-restricted songs' places
+                        plists = [{**plists[0], "ids": [v for _, v in get]}]
                 if job["kind"] == "links" and plists and not yt["blocked"]:   # Update My Playlists swaps before downloading (check)
                     self._swap_pasted(s, plists, listed, yt)
                 self._settle_retries()
@@ -1154,7 +1195,8 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
     """A step as a job starts: "Find" is "Check" for playlists, links don't search, and only
     playlist updates and pasted playlist links write playlist files (when Preferences say so)."""
     playlists = job["kind"] == "playlists"
-    has_lists = playlists or (job["kind"] == "links" and any("list=" in u for u in job.get("urls") or []))
+    has_lists = (playlists or (job["kind"] == "links" and any("list=" in u for u in job.get("urls") or []))
+                 or (job["kind"] == "service" and job["what"] == "playlist"))
     skipped = ((key == "find" and job["kind"] == "links")
                or (key == "lists" and not (has_lists and s.get("playlist_files")))
                or (key == "download" and job["kind"] in ("import", "scan"))

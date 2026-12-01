@@ -20,11 +20,18 @@ music_library folder next to the app. The app itself lives in a hidden pipeline 
 
 ## Using it
 
-Go to Get Music and search for an album, song or artist, or paste a YouTube link.
-Pick the album (and the edition, if there's more than one), tick the songs you want and
+Go to Get Music and search for an album, song or artist, or paste a YouTube, Spotify or
+Apple Music link. Pick the album (and the edition, if there's more than one), tick the songs you want and
 hit Download. Click an artist's name to see their profile with all their albums. You can
 watch it work in Activity. Downloads go into your music folder (or the downloads folder inside
 it). Show in Folder on an album opens it at that album.
+
+A Spotify or Apple Music link (a playlist, album or song) downloads its songs from YouTube Music:
+each song is looked for there by artist, version and length, and songs without a safe match are
+listed instead of swapped for something else. A playlist also gets a playlist file in the same order.
+The playlist has to be public (on Apple Music: shared), and only its first 100 songs can be read,
+because that's all either service shows without signing in. Liked Songs has no link, so copy those
+songs into a playlist first.
 
 Music Folders, at the bottom of the sidebar, shows each music folder as a card:
 - **Scan for New Songs** brings in music you put in that folder yourself (a CD collection, an old

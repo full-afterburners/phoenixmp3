@@ -101,8 +101,9 @@ class Api:
             return _logged("saving genre settings", genrerules.save, rules, self._refile, refile is True)
 
     def start_download(self, job: dict) -> dict:
-        """job: {"kind": "links", "urls": [...]}, {"kind": "album", "release_id", "picks": [...]} or
-        {"kind": "playlists", "urls": [...]}. Queued behind a running download ("queued": true)."""
+        """job: {"kind": "links", "urls": [...]}, {"kind": "service", "url"} (Spotify / Apple Music),
+        {"kind": "album", "release_id", "picks": [...]}, {"kind": "playlists", "urls": [...]} and the
+        other kinds in downloadrun.py. Queued behind a running download ("queued": true)."""
         checked = _logged("checking a download", downloadrun.parse_job, job)   # may ask MusicBrainz: not under the lock
         with self._busy:
             if self._refile.running():
