@@ -91,6 +91,9 @@ class Api:
         self._look = missedsongs.LookAgain()   # "look again" for songs without a YouTube match
         self._busy = threading.Lock()   # a download and a re-file both change the library: one at a time
         self._picked: Path | None = None   # the folder picked in Change…, until use_picked_folder
+        self._full = threading.Lock()   # the Wall Show's full screen: one switch at a time
+        self._full_on = False
+        self._was_maximized = False
 
     def preview_genres(self, rules: dict) -> dict:
         """Exactly how many songs these (unsaved) genre settings would move."""
@@ -329,6 +332,26 @@ class Api:
 
     def set_wall_speed(self, speed: int) -> dict:
         return _logged("saving the Wall Show speed", appsettings.set_wall_speed, speed)
+
+    def wall_fullscreen(self, on: bool) -> bool:
+        """The Wall Show fills the screen (on) and gives the window back afterwards (off). Python's full
+        screen, not the page's: the page's needs a click or key press, and an idle show starts without one.
+        Only switches when the state differs, so a repeated call never flips it the wrong way."""
+        return _logged("switching full screen for the Wall Show", self._fullscreen, on is True)
+
+    def _fullscreen(self, on: bool) -> bool:
+        with self._full:
+            if on == self._full_on:
+                return on
+            w = webview.windows[0]
+            form = w.native   # pywebview's WinForms form; its own restore always comes back un-maximised
+            if on:
+                self._was_maximized = form is not None and str(form.WindowState) == "Maximized"
+            w.toggle_fullscreen()
+            self._full_on = on
+            if not on and self._was_maximized:
+                w.maximize()
+            return on
 
     def scan_import_folder(self) -> dict | None:
         """Pick a folder of music you already have and see what importing it would do (reads only;

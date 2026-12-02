@@ -832,14 +832,16 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   background: linear-gradient(transparent, rgba(0, 0, 0, .82)); opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; pointer-events: none;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .al-wtile:hover .al-wlabel, .al-wtile:focus-visible .al-wlabel { opacity: 1; transform: none; }
-/* Wall Show (startShow): the page fades out over 1.5 s while the big wall fades in over a near-black
-   background; waking up brings the page back in 0.3 s. Soft top and bottom edges, like film credits. */
+/* Wall Show (startShow): the page fades out over 1.5 s under near-black (.on), the window goes full
+   screen, then the big wall fades in (.ready); waking up brings the page back in 0.3 s. Soft top and
+   bottom edges, like film credits. */
 .app { transition: opacity .3s ease; }
 body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
-.al-show { position: fixed; inset: 0; z-index: 90; overflow: hidden; background: #050506; cursor: none; opacity: 0; transform: scale(.97);
-  transition: opacity 1.5s ease, transform 2.4s cubic-bezier(.16, 1, .3, 1);
+.al-show { position: fixed; inset: 0; z-index: 90; overflow: hidden; background: #050506; cursor: none; opacity: 0; transition: opacity 1.5s ease; }
+.al-show.on { opacity: 1; }
+.al-sin { position: absolute; inset: 0; opacity: 0; transform: scale(.97); transition: opacity 1.5s ease, transform 2.4s cubic-bezier(.16, 1, .3, 1);
   -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
-.al-show.on { opacity: 1; transform: none; }
+.al-show.ready .al-sin { opacity: 1; transform: none; }
 .al-srow { position: absolute; left: 0; right: 0; top: 0; display: flex; will-change: transform; }
 .al-srow img { flex: none; height: 100%; object-fit: cover; display: block; }
 .al-wtile.cur::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); pointer-events: none; }
@@ -1377,11 +1379,14 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
     // again (opening the side panel only narrows the tiles, so the clicked cover stays where it is)
     const body = h("div", { class: "ex-body al-body" }, main, side);
     // (not disconnected when the page is left: route() keeps this page and puts it back)
-    const resized = new ResizeObserver(() => { if (!body.isConnected) return;
+    // held while the Wall Show has the window full screen: it comes back to the same size, so the wall
+    // shouldn't be laid out twice for nothing (wallRefit checks once it's back)
+    const refit = () => { if (!body.isConnected || wallHeld) return;
       // with some slack (tiles stretch or shrink up to ~30%), so a scrollbar coming and going can't flip it
       const fit = wallSpace() / WALL_TILE;
-      if (albumView === "wall" && wallCols && (fit < wallCols - .3 || fit >= wallCols + 1.3)) fill(); });
-    resized.observe(body);
+      if (albumView === "wall" && wallCols && (fit < wallCols - .3 || fit >= wallCols + 1.3)) fill(); };
+    wallRefit = refit;
+    new ResizeObserver(refit).observe(body);
     fill();
     const al0 = albumSideId != null && L.albums[albumSideId];
     if (al0) albumSide(al0, side);
@@ -1407,7 +1412,7 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
   }
   // Wall Show (dev/brainstorm/idle-wall.md): left alone on the colour wall for the Preferences time
   // (wallShowMin minutes; 0 = never), or started with the Wall Show button, the sidebar and header fade
-  // away and the wall fills the window with big covers, starting at the row that was in the middle of the
+  // away, the window goes full screen (showFullscreen) and the wall fills it with big covers, starting at the row that was in the middle of the
   // screen and drifting up at wallSpeed px a second (Preferences: Slow / Medium / Fast). After the neutrals it fades through black and
   // comes back in at the reds. Any mouse move, key, click or wheel ends it; that first input does nothing
   // else, and the wall underneath is left scrolled to the cover the show was on. Only the rows near the
@@ -1429,6 +1434,31 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
   try { const v = localStorage.getItem("phx-wall-speed"); if (v in WALL_SPEED_CHOICES) wallSpeed = +v; } catch (e) {}
   let wallShown = null;   // {albums, colours} of the wall last drawn
   let show = null;        // the running show: {stop(wake)}
+  let wallHeld = false, wallRefit = null;   // the wall's resize layout, paused while the show is full screen
+  // The show fills the screen: Python switches the window (app.pyw wall_fullscreen; the page's own full
+  // screen needs a click, and an idle show has none). Resolves once Python has switched (or, given `size`,
+  // the window is back at that [width, height]: quicker than Python's answer, so waking feels instant) and
+  // the window has stopped resizing (SHOW_SETTLE_MS without a resize event), and after SHOW_SWITCH_MAX_MS
+  // whatever happens, so waking can never leave a black screen; never rejects. Chained, so leaving always
+  // comes after entering. The mockup has no window to switch.
+  const SHOW_SETTLE_MS = 250, SHOW_SWITCH_MAX_MS = 4000;
+  let fullChain = Promise.resolve();
+  function showFullscreen(on, size) {
+    const api = IN_APP && window.pywebview && window.pywebview.api;
+    if (!api || !api.wall_fullscreen) return fullChain;
+    return fullChain = fullChain.then(() => new Promise(done => {
+      let quiet = 0, switched = false;
+      const there = () => switched || (!!size && innerWidth === size[0] && innerHeight === size[1]);
+      const finish = () => { clearTimeout(quiet); clearTimeout(most); removeEventListener("resize", wait); done(); };
+      const wait = () => { clearTimeout(quiet); if (there()) quiet = setTimeout(finish, size && !switched ? SHOW_SETTLE_MS / 2 : SHOW_SETTLE_MS); };
+      const most = setTimeout(finish, SHOW_SWITCH_MAX_MS);
+      addEventListener("resize", wait);
+      // a failed switch is in app.log; the show then runs in the window
+      api.wall_fullscreen(on).then(() => { switched = true; wait(); }, finish);
+    }));
+  }
+  // a window left full screen (the page reloaded mid-show) gets its frame back
+  if (IN_APP) apiReady.then(() => window.pywebview.api.wall_fullscreen && window.pywebview.api.wall_fullscreen(false)).catch(() => {});
   const canShow = () => albumView === "wall" && !!wallShown && !!$("alWall")?.isConnected && !show
     && document.visibilityState === "visible" && !document.querySelector(".sheet-back");
   // the album on the wall in the middle of the page (where the show starts)
@@ -1437,36 +1467,81 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
     const tile = el && el.closest(".al-wtile");
     return tile ? +tile.dataset.al : null;
   }
+  // Black first (the page fades out under it), then full screen, then the covers fade in at the screen's
+  // size. Waking reverses it: the window gets its frame back behind the black, the wall underneath is
+  // scrolled to the show's middle cover, then the black fades away.
+  const SHOW_BLACK_MS = 1500;   // .al-show's fade in
   function startShow() {
     if (!canShow()) return;
     const { albums, colours } = wallShown, keep = albums.map((al, i) => i).filter(i => albums[i].cover && colours[i]);
     if (!keep.length) return;
+    const from = L.albums[wallMiddle()], windowSize = [innerWidth, innerHeight];
+    const el = h("div", { class: "al-show", "aria-hidden": "true" }), inner = h("div", { class: "al-sin" });
+    el.append(inner);
+    document.body.append(el);
+    document.body.classList.add("wall-show");
+    wallHeld = true;
+    requestAnimationFrame(() => el.classList.add("on"));
+    let rolling = null, full = false, ended = false;
+    const timer = setTimeout(() => {
+      full = true; show.switching = true;
+      showFullscreen(true).then(() => {
+        if (ended) return;
+        // the window moved under a still mouse: that wasn't someone moving it (wakeShow ignores pointer
+        // moves while switching), and "moved" counts from where the pointer is now
+        show.switching = false; showFrom = null;
+        rolling = showRows(el, inner, keep.map(i => albums[i]), keep.map(i => colours[i]), from);
+      });
+    }, SHOW_BLACK_MS);
+    show = { switching: false, stop: () => {
+      ended = true; show = null; clearTimeout(timer);
+      if (rolling) rolling.stop();
+      // the cover in the middle of the show, so the wall comes back at the same place
+      const c = document.elementFromPoint(innerWidth / 2, innerHeight / 2), id = c && c.dataset && c.dataset.al;
+      const back = () => {
+        wallHeld = false; if (wallRefit) wallRefit();
+        const t = id != null && document.querySelector(`#alWall [data-al="${id}"]`);
+        if (t) view.scrollTop += t.getBoundingClientRect().top - view.getBoundingClientRect().top - (view.clientHeight - t.offsetHeight) / 2;
+        el.style.transitionDuration = `${SHOW_FADE_OUT_MS}ms`; el.classList.remove("on");
+        document.body.classList.remove("wall-show");
+        setTimeout(() => el.remove(), SHOW_FADE_OUT_MS);
+      };
+      if (full) showFullscreen(false, windowSize).then(back); else back();
+    } };
+  }
+  // the drifting rows inside the show (sized for the window as it is now); {stop}
+  function showRows(el, inner, list, colours, from) {
     const cols = wallAcross || Math.max(3, Math.floor(innerWidth / WALL_TILE)), tile = innerWidth / cols;
-    const seq = wallOrder(keep.map(i => albums[i]), keep.map(i => colours[i]), cols);
+    const seq = wallOrder(list, colours, cols);
     const rowsN = Math.ceil(seq.length / cols), cycle = rowsN + SHOW_GAP_ROWS;   // the wall, then black rows
     const size = SHOW_SIZES.find(([px]) => tile * (devicePixelRatio || 1) <= px)[1];
     const src = al => al.art && size !== "s" ? `art/${al.art}/${size}.jpg` : al.cover;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const el = h("div", { class: "al-show", "aria-hidden": "true" }), rows = new Map();
+    const rows = new Map(), loading = new Map();   // row box -> its sharp copies still on the way
     const at = al => { const k = seq.indexOf(al); return k < 0 ? 0 : Math.floor(k / cols); };
-    const mid = wallMiddle();
-    let offset = Math.max(0, at(L.albums[mid]) * tile - (innerHeight - tile) / 2), last = 0, frame = 0, timer = 0;
+    let offset = Math.max(0, at(from) * tile - (innerHeight - tile) / 2), last = 0, frame = 0, timer = 0;
+    // a row that drifted off (or a show that ended) drops its unfinished requests: the window only opens a
+    // few connections at a time, and a full screen of covers asks for hundreds, so leftovers would hold up
+    // the rows on screen (the server still finishes and keeps each copy, so the work isn't lost)
+    const cancel = box => { (loading.get(box) || new Set()).forEach(s => { s.src = ""; }); loading.delete(box); };
     const makeRow = r => {
       const k = ((r % cycle) + cycle) % cycle, box = h("div", { class: "al-srow", style: `height:${tile}px` });
+      const wait = new Set();
       if (k < rowsN) seq.slice(k * cols, k * cols + cols).forEach(al => {
         // the thumbnail (already decoded for the wall) at once, the sharp copy once it's there: a 480 px
         // copy is made from the full-size cover the first time it's asked for, which takes a moment
         const img = h("img", { src: al.cover, alt: "", decoding: "async", style: `width:${tile}px` });
         img.dataset.al = al.id;
-        if (src(al) !== al.cover) { const sharp = new Image(); sharp.decoding = "async"; sharp.src = src(al);
-          sharp.decode().then(() => { img.src = sharp.src; }, () => {}); }
+        if (src(al) !== al.cover) { const sharp = new Image(); sharp.decoding = "async"; sharp.src = src(al); wait.add(sharp);
+          sharp.decode().then(() => { img.src = sharp.src; }, () => {}).finally(() => wait.delete(sharp)); }
         box.append(img);
       });
-      el.append(box); return box;
+      loading.set(box, wait);
+      inner.append(box); return box;
     };
     const place = () => {
       const first = Math.floor(offset / tile), lastRow = Math.floor((offset + innerHeight) / tile);
-      rows.forEach((box, r) => { if (r < first || r > lastRow) { box.remove(); rows.delete(r); } });
+      rows.forEach((box, r) => { if (r < first || r > lastRow) { cancel(box); box.remove(); rows.delete(r); } });
       for (let r = first; r <= lastRow; r++) (rows.get(r) || rows.set(r, makeRow(r)).get(r)).style.transform = `translate3d(0, ${(r * tile - offset).toFixed(2)}px, 0)`;
     };
     const drift = now => {
@@ -1474,30 +1549,19 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
       last = now; place(); frame = requestAnimationFrame(drift);
     };
     const flip = () => {   // reduced motion: the next screenful, crossfaded
-      el.classList.remove("on");
-      timer = setTimeout(() => { offset += Math.floor(innerHeight / tile) * tile; place(); el.classList.add("on"); timer = setTimeout(flip, SHOW_STILL_SECS * 1000); }, 1600);
+      el.classList.remove("ready");
+      timer = setTimeout(() => { offset += Math.floor(innerHeight / tile) * tile; place(); el.classList.add("ready"); timer = setTimeout(flip, SHOW_STILL_SECS * 1000); }, 1600);
     };
-    document.body.append(el);
     place();
-    document.body.classList.add("wall-show");
-    requestAnimationFrame(() => { el.classList.add("on"); if (still) timer = setTimeout(flip, SHOW_STILL_SECS * 1000); else frame = requestAnimationFrame(drift); });
-    show = { stop: () => {
-      cancelAnimationFrame(frame); clearTimeout(timer);
-      // the cover in the middle of the show, so the wall comes back at the same place
-      const c = document.elementFromPoint(innerWidth / 2, innerHeight / 2), id = c && c.dataset && c.dataset.al;
-      el.style.transitionDuration = `${SHOW_FADE_OUT_MS}ms`; el.classList.remove("on");
-      document.body.classList.remove("wall-show");
-      setTimeout(() => el.remove(), SHOW_FADE_OUT_MS);
-      show = null;
-      const t = id != null && document.querySelector(`#alWall [data-al="${id}"]`);
-      if (t) view.scrollTop += t.getBoundingClientRect().top - view.getBoundingClientRect().top - (view.clientHeight - t.offsetHeight) / 2;
-    } };
+    requestAnimationFrame(() => { el.classList.add("ready"); if (still) timer = setTimeout(flip, SHOW_STILL_SECS * 1000); else frame = requestAnimationFrame(drift); });
+    return { stop: () => { cancelAnimationFrame(frame); clearTimeout(timer); [...loading.keys()].forEach(cancel); } };
   }
   let showTimer = 0, showFrom = null;
   const armShow = () => { clearTimeout(showTimer); if (wallShowMin) showTimer = setTimeout(() => { if (canShow()) { showFrom = null; startShow(); } else armShow(); }, wallShowMin * 60000); };
   const wakeShow = e => {
     if (show) {
       if (e.type === "pointermove") {   // a nudged desk or a jittery mouse doesn't count
+        if (show.switching) return;
         if (!showFrom) { showFrom = [e.clientX, e.clientY]; return; }
         if (Math.hypot(e.clientX - showFrom[0], e.clientY - showFrom[1]) < SHOW_WAKE_PX) return;
       } else if (e.cancelable) { e.preventDefault(); e.stopPropagation(); }   // waking up isn't also a click or a key
