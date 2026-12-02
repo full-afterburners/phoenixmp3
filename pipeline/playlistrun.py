@@ -1,5 +1,4 @@
-# The My Playlists parts of a download (downloadrun.py runs them), ported from the old
-# tkinter window's Update My Playlists:
+# The My Playlists parts of a download (downloadrun.py runs them), i.e. Update My Playlists:
 #  1. list each saved playlist with yt-dlp; songs not in downloaded.txt or
 #     unavailable.txt are new.
 #  2. songs YouTube won't serve (unavailable.txt) get findcopy.py's search for another

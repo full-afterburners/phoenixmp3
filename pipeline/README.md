@@ -26,7 +26,7 @@ hidden `.phoenixmp3` marker tells the library's folder apart from another one at
 ## How a download works
 
 Every way in (a pasted link, a search, Import a Folder) puts files in `newdownloads\` and then
-runs the same steps (Scan Music Folder is different: see "Music you put in a folder" below):
+runs the same steps (Scan Music Folder is different: see "Music you put in a folder" above):
 
 1. The files arrive. yt-dlp downloads the audio with the YouTube thumbnail and basic tags
    embedded (for AAC it keeps YouTube's own ~128 kbps stream; MP3 is converted at LAME V2).
@@ -52,7 +52,7 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
      name ("07 - Basket Case"), and a file with no usable name at all can be named by the
      fingerprint alone, when AcoustID is near-certain and its recordings agree on one song;
    - the home album: the artist's own album, else EP, else single that has the song (never a
-     compilation; no later than a year after the song came out), its track number and the
+     compilation; no later than three years after the song came out), its track number and the
      year the album first came out. Remixes keep their own single;
    - credits: the first credited artist, everyone else as "(feat. X)" in the title.
    A MusicBrainz or AcoustID that doesn't answer is asked again (10, 30, 90 s); a song still
@@ -67,8 +67,9 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    fields go into the song's `phx_locked`, so albums.py, fillgenres and later Preferences checks
    leave them alone.
 6. beets imports the files as they are now (`import -A`): it checks for duplicates and moves
-   them into the music folder (or its downloads folder). The extra copy of a song you already
-   have is deleted.
+   them into the music folder (or its downloads folder). A downloaded or imported copy of a
+   song you already have is deleted (the original is still on YouTube or in the folder you
+   imported from); files you put in the music folder yourself are never moved or deleted.
 7. `albums.py` makes the album-wide decisions for the albums that got a song: the edition
    (the release holding the most of your songs of the album, so 13 standard songs plus 2 bonus
    tracks file all 15 under "Midnights (3am Edition)"), MusicBrainz's label for two albums of
@@ -205,8 +206,7 @@ files belonging to My Playlists open as a copy, since Update rewrites them.
 ## The app window
 
 `app.pyw` is the app: an Apple Music-style window. Run it with
-`.\python\pythonw.exe app.pyw`. (The old tkinter window, `gui.pyw`, was removed;
-what the steps share with the window is in `core.py`.)
+`.\python\pythonw.exe app.pyw`. What the steps share with the window is in `core.py`.
 
 - It's a web page, `ui/index.html`, shown in a native window by pywebview
   (in `libs/`), which uses Microsoft Edge WebView2. WebView2 is built into
@@ -217,20 +217,25 @@ what the steps share with the window is in `core.py`.)
   `appdata.py` reads `library.db` read-only (sqlite `mode=ro`) and supplies:
   - the library and album covers,
   - the genre tree, with which songs fall under each genre,
-  - Last.fm's popular albums per genre, fetched when a genre is opened.
-- Cover thumbnails, Last.fm answers and the WebView2 profile are cached in `cache/`.
+  - popular albums per genre (ListenBrainz's listeners, or Last.fm with your own
+    Pro key), fetched when a genre is opened and kept for 30 days.
+- Cover thumbnails, answers from outside services and the WebView2 profile are
+  cached in `cache/`.
 - Genre changes are saved for real (`genrerules.py`). Saving shows the exact
   number of songs that would move, and "Also re-file my library" runs
   `fillgenres.py --refile` in the background, with its progress in the status
   capsule.
 - Get Music searches MusicBrainz live (`musicinfo.py`, using `mbsearch.py`).
-  Last.fm is asked first, because its search is ordered by listeners and
+  YouTube Music's search is asked first (`ytmsearch.py`, through yt-dlp, or
+  Last.fm with your own Pro key), because it's ordered by popularity and
   MusicBrainz free text can miss the famous song entirely. Artists are ranked
-  yours first, then exact name matches, then by Last.fm listeners (matched by
+  yours first, then exact name matches, then by popularity (matched by
   MusicBrainz id, so a famous band's numbers don't rub off on lookalikes). Clicking an artist
-  opens their profile: MusicBrainz facts and releases, a Wikimedia Commons photo,
-  and Last.fm bio, tags and top songs. Albums open with their editions and track
-  list. Profiles and album pages are cached for a week in `cache/`.
+  opens their profile (`opendata.py`): MusicBrainz facts, releases and tags, a
+  Wikimedia Commons photo, the English Wikipedia intro as a bio, and ListenBrainz
+  listeners and top songs. Albums open with their editions and track list.
+  Profiles and album pages are cached for a week in `cache/`. Where each outside
+  source is used, and what to do if one closes: `dev/lastfm-replacement/PLAN.md`.
 - Download on an album page or a pasted YouTube, Spotify or Apple Music link runs `downloadrun.py` in
   the background, with progress in Activity and the status capsule. Album
   songs are found with `findtracks.py` first; "found" ones download, "unsure"
@@ -300,8 +305,9 @@ Top folder:
 
 - `phoenixmp3.exe` starts the app with the bundled Python. It's built from
   `pipeline\launcher.cs` by `build-release.ps1`, so it isn't in git.
-- `music_library\` is the default output folder (called `downloadswithmeta\` before;
-  `installdir.py` renames it once, when either window opens).
+- `music_library\` is the default music folder; it can be moved anywhere from the
+  Music Folders page. (Older releases called it `downloadswithmeta\`; `installdir.py`
+  renames it once at start.)
 
 Everything else is in `pipeline\`, which the app hides so the top folder is just
 the exe and the music. Show hidden items in File Explorer to see it.
@@ -357,9 +363,9 @@ over GitHub's 100 MB limit) and personal files are excluded in `.gitignore`.
 
 To make a release zip, run this in the `pipeline` folder:
 
-    .\build-release.ps1 -Version 1.1
+    .\build-release.ps1 -Version 1.4
 
-It writes `dist\phoenixmp3-v1.1.zip` with everything bundled, and stops if any
+It writes `dist\phoenixmp3-v1.4.zip` with everything bundled, and stops if any
 personal file or your Windows user path ends up in it. Upload the zip as a new
 release on GitHub.
 

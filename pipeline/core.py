@@ -2,7 +2,7 @@
 # yt-dlp's download archive and the songs YouTube won't serve, the environment every
 # step runs in, and small helpers (reading a link with yt-dlp, the run log). The app
 # window (app.pyw), downloadrun.py, playlistrun.py, myplaylists.py, appsettings.py and
-# genrerules.py use it. It used to be the top of gui.pyw, the old tkinter window.
+# genrerules.py use it, along with most pipeline steps.
 import collections
 import json
 import os
