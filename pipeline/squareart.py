@@ -1,5 +1,7 @@
 # Crops the embedded cover art of every .m4a/.mp3 in a folder to a centred
 # square and shrinks it. YouTube thumbnails are 16:9 and players show art square.
+# The thumbnail as YouTube gave it is kept first (coverart.keep_youtube, by the [video id] in the file
+# name): coverart.py makes the app's full-size cover from it instead of the shrunk copy.
 #
 #   python squareart.py <folder> [size]     (size defaults to 500 px)
 import os
@@ -12,32 +14,18 @@ from pathlib import Path
 from mutagen.id3 import APIC, ID3, ID3NoHeaderError
 from mutagen.mp4 import MP4, MP4Cover
 
+import coverart
+from coverart import jpeg_size
+
 SIZE = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 500
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+ID_IN_NAME = re.compile(r"\[([0-9A-Za-z_-]{11})\]")
 
 HERE = Path(__file__).resolve().parent
 FFMPEG = shutil.which("ffmpeg") or str(HERE / "bin" / "ffmpeg.exe")
 
 # Crop to the shorter side, then scale down (never up).
 VF = f"crop='min(iw,ih)':'min(iw,ih)',scale='min({SIZE},iw)':'min({SIZE},ih)'"
-
-
-def jpeg_size(data):
-    """Width and height of a JPEG, read from its header. None if not a JPEG."""
-    if data[:2] != b"\xff\xd8":
-        return None
-    i = 2
-    while i + 9 < len(data):
-        if data[i] != 0xFF:
-            return None
-        marker = data[i + 1]
-        seglen = int.from_bytes(data[i + 2:i + 4], "big")
-        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
-            h = int.from_bytes(data[i + 5:i + 7], "big")
-            w = int.from_bytes(data[i + 7:i + 9], "big")
-            return w, h
-        i += 2 + seglen
-    return None
 
 
 def letterbox(data):
@@ -82,6 +70,17 @@ def needs_fix(data):
     return not (size and size[0] == size[1] and size[0] <= SIZE)
 
 
+def keep_original(path, data):
+    """The thumbnail before it's shrunk, for the app's full-size cover. Losing it only means coverart.py
+    asks YouTube for it again."""
+    m = ID_IN_NAME.search(path.name)
+    if m:
+        try:
+            coverart.keep_youtube(m.group(1), data)
+        except OSError:
+            pass
+
+
 def process_m4a(path):
     mp4 = MP4(path)
     covers = (mp4.tags or {}).get("covr") or []
@@ -89,6 +88,7 @@ def process_m4a(path):
         return "no art"
     if not any(needs_fix(bytes(c)) for c in covers):
         return "ok already"
+    keep_original(path, bytes(covers[0]))
     mp4.tags["covr"] = [
         MP4Cover(fix_image(bytes(c)) if needs_fix(bytes(c)) else bytes(c),
                  imageformat=MP4Cover.FORMAT_JPEG)
@@ -110,6 +110,8 @@ def process_mp3(path):
     for f in frames:
         if not needs_fix(f.data):
             continue
+        if not changed:
+            keep_original(path, f.data)
         new = fix_image(f.data)
         tags.delall(f"APIC:{f.desc}")
         tags.add(APIC(encoding=f.encoding, mime="image/jpeg", type=f.type, desc=f.desc, data=new))

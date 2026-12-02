@@ -22,7 +22,8 @@ THEMES = ("dark", "light", "system")
 START_PAGES = ("albums", "recent", "artists", "songs", "explore", "builder", "genres", "playlists", "get")
 DEFAULT_START = "albums"
 CHOICES = {"format": ("aac", "mp3"), "layout": ("flat", "folders")}
-SWITCHES = ("square_art", "small_art", "playlist_files", "replaygain", "keep_tags", "sound_listen")
+SIZES = {"file_art_size": core.FILE_ART_SIZES, "art_keep": core.ART_KEEP_SIZES}   # cover sizes in px (coverart.py)
+SWITCHES = ("square_art", "playlist_files", "replaygain", "keep_tags", "sound_listen")
 MAX_PAUSE = 30
 NEW_DOWNLOADS = "Downloads"   # a new library's downloads folder, inside the music folder
 MAX_SUBFOLDERS = 200          # top-level folders listed in Preferences with their own matching mode
@@ -63,6 +64,8 @@ def save(changes) -> dict:
     s = core.load_settings()
     for key, value in changes.items():
         if key in CHOICES and value in CHOICES[key]:
+            s[key] = value
+        elif key in SIZES and isinstance(value, int) and not isinstance(value, bool) and value in SIZES[key]:
             s[key] = value
         elif key in SWITCHES and isinstance(value, bool):
             s[key] = value

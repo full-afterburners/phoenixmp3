@@ -67,7 +67,13 @@ try {
     [...document.fonts].some(f => f.family.includes('InterApp') && f.status === 'loaded') && !document.querySelector('link[href*="fonts.googleapis"]'))`, 10000));
   await js(`location.hash = 'albums'`);
   check("Albums shows the library's albums (colour wall)", await waitFor(`document.querySelectorAll('#view .al-wtile').length > 50`, 20000), (await js(`document.querySelectorAll('#view .al-wtile').length`)) + " covers");
-  check("album covers come through", await js(`[...document.querySelectorAll('#view img')].filter(i => i.src.startsWith('data:image/jpeg')).length > 50`));
+  // covers come by address from the local server (/art/...), loaded as they show, never inside the data
+  check("album covers come through", await waitFor(`[...document.querySelectorAll('#view img')].filter(i => i.src.includes('/art/') && i.complete && i.naturalWidth > 0).length > 50`, 20000));
+  check("no cover comes as a data URI", await js(`![...document.querySelectorAll('#view img')].some(i => i.src.startsWith('data:image/jpeg'))`));
+  await js(`location.hash = 'album-0'`);
+  check("an album page's cover settles sharp (full-size cover) or stays as the file's", await waitFor(`(() => { const i = document.querySelector('.album-hero img');
+    return !!i && i.complete && !i.classList.contains('soft'); })()`, 10000), await js(`document.querySelector('.album-hero img')?.src || 'no cover'`));
+  await js(`location.hash = 'albums'`);
 
   await js(`location.hash = 'genres'`);
   check("genre tree loads from Python", await waitFor(`!!document.querySelector('.ochart .ocard[data-name]')`, 20000));

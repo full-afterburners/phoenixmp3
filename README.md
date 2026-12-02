@@ -125,8 +125,21 @@ Genre come from ListenBrainz.
 
 Everything phoenixmp3 keeps is ordinary files in your music folder: tagged songs with their covers
 and .m3u8 playlists, so any player or sync tool can use them. Downloads are made to work on older
-players too: MP3s get ID3v2.3 tags, which old iPods need, and Preferences > Small cover art makes
-the covers smaller.
+players too: MP3s get ID3v2.3 tags, which old iPods need.
+
+**Covers** come in two sizes. phoenixmp3 keeps a big copy of every album's cover for itself
+(Preferences > Cover size in the app: up to 1200 px, the original size, or the same as the files' if
+you want the app as small as possible), so covers look sharp in the app. Nothing is ever enlarged. The cover inside each song file is
+a smaller copy, at the size Preferences > Cover size in files picks: Small (300 px) for older players
+like iPods, Rockbox or SanDisk players, Medium (500 px, the default), or Large (1000 px) for phones,
+car screens and Plex. Sync tools such as iTunes and iOpenPod make their own small copies for an iPod,
+so any size works with them. Preferences > Find Better Covers finds big covers for the albums you
+already have (your files' own art first, then the Cover Art Archive, then YouTube) and updates their
+files to the chosen size.
+
+The full-size covers are in a hidden `.phoenixmp3-art` folder inside your music folder, so they move
+with it. If you copy music onto a player by hand, copy the artist folders (or the Downloads folder),
+not the whole music folder: the hidden folders would only take up space there.
 
 ## Staying up to date
 

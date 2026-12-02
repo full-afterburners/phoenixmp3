@@ -14,8 +14,8 @@
 #    rename an album you already have; its files move and the playlists follow.
 #  - Same name, two albums. One artist, two albums with one name (Weezer's Green and Red): MusicBrainz's
 #    label goes in the name, "Weezer (Green Album)", else the year.
-#  - Cover. A song filed under another album than the one YouTube named gets that album's cover: from a
-#    library song of the same album, else the Cover Art Archive. A file without any cover gets its album's.
+#  - Covers are coverart.py's (the step after dedupe.py): songs moved to another album, new songs and
+#    files without art get their album's cover there.
 #  - Fields named in a song's phx_locked (set by hand, or kept from an imported file: identify.py
 #    --keep-tags, stored here first) are never changed here.
 #  - Music you put in the music folder yourself (core.is_yours) is never moved; when its folder's
@@ -23,7 +23,6 @@
 # Each album needs one track-list lookup per edition looked at (EDITIONS_TRIED at most).
 import os
 import re
-import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -37,10 +36,6 @@ SETTINGS = core.load_settings()   # music you put in the folder: never moved, no
 EDITIONS_TRIED = 8           # releases of an album whose track lists are compared
 EDITION_NOTE = re.compile(r"\b(deluxe|expanded|anniversary|bonus|special|complete|tour|collector'?s|extended|"
                           r"edition|remaster(ed)?|reissue)\b", re.I)
-COVER_AGENT = "phoenixmp3 (https://github.com/full-afterburners/phoenixmp3)"   # generic, no personal details
-COVER_GAP = 1.0               # seconds between Cover Art Archive downloads
-COVER_RETRY = 5               # seconds to wait when it says "too many requests", once
-_last_cover = [0.0]
 
 
 # --- decisions (no library needed: songs are anything with title, length, mb_trackid) ---------------
@@ -111,72 +106,6 @@ def labels(albums: dict) -> dict:
         for gid, (label, year) in groups.items():
             out[(artist, base, gid)] = f"{base} ({label or year})" if (label or year) else base
     return out
-
-
-# --- covers ---------------------------------------------------------------------------------------
-
-def fetch_cover(group_id: str) -> bytes | None:
-    """The album's front cover from the Cover Art Archive, squared and sized like the app's other art
-    (500 px, or 300 with "smaller cover art"). None if it has none."""
-    import time
-
-    import requests
-
-    for wait in (COVER_RETRY, None):   # the Cover Art Archive answers 429 when asked too fast
-        time.sleep(max(0.0, _last_cover[0] + COVER_GAP - time.time()))
-        _last_cover[0] = time.time()
-        r = requests.get(f"https://coverartarchive.org/release-group/{group_id}/front-500",
-                         headers={"User-Agent": COVER_AGENT}, timeout=30)
-        if r.status_code != 429 or wait is None:
-            break
-        time.sleep(wait)
-    if r.status_code == 404:
-        return None
-    r.raise_for_status()
-    return square_jpeg(r.content)
-
-
-def square_jpeg(data: bytes) -> bytes:
-    """Any picture ffmpeg can read, cropped to a centred square and shrunk (never enlarged) to the app's
-    cover size (500 px, or 300 with "smaller cover art"), as JPEG. RuntimeError if it isn't a picture."""
-    import core
-    size = 300 if core.load_settings().get("small_art") else 500
-    p = subprocess.run([str(core.BIN / "ffmpeg.exe"), "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-                        "-vf", f"crop='min(iw,ih)':'min(iw,ih)',scale='min({size},iw)':'min({size},ih)'",
-                        "-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3", "-f", "image2pipe", "pipe:1"],
-                       input=data, capture_output=True, creationflags=core.NO_WINDOW, timeout=60, check=False)
-    if p.returncode or not p.stdout:
-        raise RuntimeError(p.stderr.decode(errors="replace").strip() or "ffmpeg couldn't read the cover")
-    return p.stdout
-
-
-def file_art(item) -> bytes | None:
-    from mediafile import MediaFile
-    try:
-        return MediaFile(os.fsdecode(item.path)).art
-    except Exception:   # noqa: BLE001 - unreadable file: no art to copy
-        return None
-
-
-def give_cover(item, others: list) -> str:
-    """The album's cover for one song: from a song of the same release group that has art, else the
-    Cover Art Archive. Returns what happened ("" when nothing changed)."""
-    from mediafile import MediaFile
-    art = next((a for o in others if o.id != item.id and (a := file_art(o))), None)
-    source = "from the album's other songs"
-    if not art and item.mb_releasegroupid:
-        art, source = fetch_cover(item.mb_releasegroupid), "from the Cover Art Archive"
-    if not art:
-        return ""
-    mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for older players (iPods)
-    mf.art = art
-    mf.save()
-    try:   # the window caches thumbnails by path: drop this file's, so the new cover shows
-        import appdata
-        appdata.cover_cache_file(Path(os.fsdecode(item.path))).unlink(missing_ok=True)
-    except Exception:   # noqa: BLE001
-        pass
-    return f"cover {source}"
 
 
 # --- the library ----------------------------------------------------------------------------------
@@ -335,22 +264,12 @@ def main() -> int:
     touched = {it.mb_releasegroupid for it in new if it.mb_releasegroupid}
     svc, moves = idf.Services(), {}
     try:
-        changed = do_editions(svc, lib, touched, moves, pretend)
+        do_editions(svc, lib, touched, moves, pretend)
     except idf.NoAnswer as e:
         print(f"  albums: couldn't reach MusicBrainz ({e}), albums are checked again next run", flush=True)
         return 1
     do_labels(lib, {n for it in new for n in (it.albumartist, it.artist) if n}, moves, pretend)
     store_status(new, run, pretend)
-    for it in new if not pretend else []:
-        moved = decided(run, it).get("moved")
-        if not core.may_write(it, SETTINGS) or locked(it, "art") or (it.id not in changed and file_art(it) and not moved):
-            continue
-        try:
-            said = give_cover(it, list(lib.items(f"mb_releasegroupid:{it.mb_releasegroupid}")) if it.mb_releasegroupid else [])
-        except Exception as e:   # noqa: BLE001 - the song keeps its cover; tried again when its album changes
-            said = f"couldn't get the album's cover ({e})"
-        if said:
-            print(f"  albums: {it.artist} - {it.title}: {said}", flush=True)
     if moves:
         writeplaylists.relink(moves, out_root)
     return 0

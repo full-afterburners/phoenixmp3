@@ -2,11 +2,12 @@
 # genre tree in both groupings with which songs fall under each genre, and Last.fm's
 # popular albums per genre. library.db is opened read-only (sqlite mode=ro), never
 # through beets' Library, so the window can't change the library while it's showing it.
-# Cover thumbnails and Last.fm answers are cached in pipeline/cache/.
-import base64
+# Cover thumbnails and Last.fm answers are cached in pipeline/cache/; covers are served by address
+# (art_bytes, for app.pyw's /art/ route), not sent inside the library data.
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import threading
@@ -19,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import core
+import coverart
 import installdir
 
 PIPELINE = Path(__file__).resolve().parent
@@ -28,6 +30,14 @@ COVERS = CACHE / "covers"
 ALBUMS_CACHE = CACHE / "genre-albums.json"   # was lastfm-albums.json (Last.fm only) until 2026-12-01
 FFMPEG = PIPELINE / "bin" / "ffmpeg.exe"
 THUMB = 168             # px; grid tiles are 84 css px, so this is sharp at 2x
+# Covers go to the window by address (app.pyw serves /art/...), never inside the library data: the
+# browser loads only those on screen and caches them. Full-size covers (coverart.py) come in sizes:
+# s for tiles and rows, m for album pages and side panels (about 230-345 screen px at 125-150%).
+ART = CACHE / "art"
+ART_SIZES = {"s": THUMB, "m": 480}
+SMALL_SHARPEN = ",unsharp=3:3:0.5"   # shrinking a big cover this far softens it
+ART_PATH = re.compile(r"^/art/([0-9a-f]{16})/([sm])\.jpg$")
+FILE_THUMB_PATH = re.compile(r"^/art/file/([0-9a-f]{40})\.jpg$")
 ALBUMS_PER_GENRE = 6
 ALBUMS_MAX_AGE = 30 * 24 * 3600
 # kept by fillgenres: Last.fm's lists (songs from before 2026-12-01) and the open-data ones (genresources.py,
@@ -174,9 +184,62 @@ def cover_cache_file(path: Path) -> Path:
     return COVERS / (hashlib.sha1(str(path).encode("utf-8")).hexdigest() + ".jpg")
 
 
+def parse_art_path(path: str) -> tuple[str, str, str] | None:
+    """A cover address the window asks the local server for -> ("master", name, size) for a full-size
+    cover's size, ("file", thumbnail name, "s") for a file's own thumbnail; None for anything else."""
+    path = path.split("?", 1)[0]
+    m = ART_PATH.match(path)
+    if m:
+        return "master", m.group(1), m.group(2)
+    m = FILE_THUMB_PATH.match(path)
+    return ("file", m.group(1), "s") if m else None
+
+
+def art_bytes(kind: str, key: str, size: str) -> bytes | None:
+    """The JPEG behind a cover address (parse_art_path), made from the full-size cover on first use and
+    kept in cache/art. None when there's no such cover."""
+    if kind == "file":
+        p = COVERS / f"{key}.jpg"
+        return (p.read_bytes() or None) if p.is_file() else None
+    out = ART / f"{key}-{size}.jpg"
+    if out.is_file():
+        return out.read_bytes()
+    master = coverart.read_master(output_dir(load_settings()), key)
+    if not master:
+        return None
+    px = ART_SIZES[size]
+    vf = f"scale='min({px},iw)':'min({px},ih)':flags=lanczos" + (SMALL_SHARPEN if size == "s" else "")
+    try:
+        jpg = subprocess.run([str(FFMPEG), "-loglevel", "error", "-i", "pipe:0", "-vf", vf, "-q:v", "3",
+                              "-f", "image2", "-c:v", "mjpeg", "pipe:1"], input=master,
+                             capture_output=True, timeout=20, creationflags=CREATE_NO_WINDOW, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if not jpg:
+        return None
+    ART.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_bytes(jpg)
+    try:
+        os.replace(tmp, out)
+    except OSError:   # another thread made the same size at the same time; theirs will do
+        tmp.unlink(missing_ok=True)
+    return jpg
+
+
+def master_of(song_id: int) -> bytes | None:
+    """A library song's full-size cover (coverart.py), None when it has none yet."""
+    if not has_library():
+        return None
+    with closing(open_db()) as db:
+        row = db.execute("select value from item_attributes where key = 'phx_art' and entity_id = ?", (song_id,)).fetchone()
+    return coverart.read_master(output_dir(load_settings()), as_text(row[0])) if row else None
+
+
 def cover_for(path: Path) -> str | None:
-    """A square JPEG thumbnail of the file's embedded art as a data URI, cached by path. (Not by
-    modified time: re-filing genres rewrites every file's tags, which would redo every thumbnail.)"""
+    """The address of a square JPEG thumbnail of the file's embedded art, for songs without a full-size
+    cover yet, cached by path. (Not by modified time: re-filing genres rewrites every file's tags, which
+    would redo every thumbnail.) The thumbnail's own time goes in the address, so a new one shows."""
     if not path.exists():
         return None
     COVERS.mkdir(parents=True, exist_ok=True)
@@ -197,9 +260,11 @@ def cover_for(path: Path) -> str | None:
             os.replace(tmp, cached)
         except OSError:   # Windows: someone else is writing or reading the same picture; theirs will do
             tmp.unlink(missing_ok=True)
-            return "data:image/jpeg;base64," + base64.b64encode(jpg).decode() if jpg else None
-    data = cached.read_bytes()
-    return "data:image/jpeg;base64," + base64.b64encode(data).decode() if data else None
+    try:
+        st = cached.stat()
+    except OSError:
+        return None
+    return f"art/file/{cached.stem}.jpg?v={st.st_mtime_ns}" if st.st_size else None
 
 
 def read_playlists() -> list[dict]:
@@ -234,8 +299,9 @@ def _library() -> dict:
                               "mb_artistid, disc, disctotal, tracktotal, mb_releasegroupid, format, bitrate, samplerate, bitdepth "
                               "from items order by added, id").fetchall()
             locks = dict(db.execute("select entity_id, value from item_attributes where key = 'phx_locked'").fetchall())
+            arts = {i: as_text(v) for i, v in db.execute("select entity_id, value from item_attributes where key = 'phx_art'")}
     else:
-        locks = {}
+        locks, arts = {}, {}
     songs, paths, groups = [], [], defaultdict(list)
     discs = defaultdict(dict)        # album key -> {disc: its track count}, where MusicBrainz gave one
     disc_count = defaultdict(int)    # album key -> how many discs the album has
@@ -265,10 +331,20 @@ def _library() -> dict:
         # album's own art; one moved onto the album later may still have a compilation's or a video's picture.
         return next((i for i in idxs if songs[i]["rg"] and songs[i]["n"]), idxs[0])
 
+    def album_art(idxs: list[int]) -> tuple[str | None, str]:
+        """(small cover address, full-size cover name or "") for an album: its full-size cover when one
+        of its songs has one (coverart.py), else a thumbnail of the cover song's file art."""
+        first = cover_song(idxs)
+        for i in [first] + idxs:
+            h = arts.get(songs[i]["id"], "")
+            if coverart.is_hash(h) and coverart.master_path(out_dir, h).is_file():
+                return f"art/{h}/s.jpg", h
+        return cover_for(paths[first]), ""
+
     with ThreadPoolExecutor(max_workers=4) as pool:
-        covers = list(pool.map(lambda k: cover_for(paths[cover_song(groups[k])]), keys))
+        covers = list(pool.map(lambda k: album_art(groups[k]), keys))
     albums = []
-    for (artist, name), cover in zip(keys, covers, strict=True):
+    for (artist, name), (cover, art) in zip(keys, covers, strict=True):
         idxs = groups[(artist, name)]
         years = [songs[i]["y"] for i in idxs if songs[i]["y"]]
         for i in idxs:
@@ -276,6 +352,7 @@ def _library() -> dict:
         albums.append({"id": len(albums), "name": name, "artist": artist, "songs": idxs,
                        "year": min(years) if years else None, "genre": songs[idxs[0]]["g"],
                        "added": max(songs[i]["add"] for i in idxs), "cover": cover,
+                       "art": art,   # full-size cover's name: the page asks for art/<name>/m.jpg where it's drawn big
                        # tracks on the whole album, None when unknown: MusicBrainz never said, or you
                        # have songs from only some of its discs (their counts don't cover the others)
                        "total": sum(discs[(artist, name)].values())

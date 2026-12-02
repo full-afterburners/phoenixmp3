@@ -225,6 +225,10 @@ def parse_job(job) -> dict:
         name = " ".join(name.split())[:80] or core.plural(len(raw.get("ids") or []), "song")
         req = {"ids": tageditor.song_ids(raw.get("ids")), "unlock": raw["unlock"]}
         return {"kind": "regenre", "request": req, "label": f"Re-file genre · {name}"}
+    if job.get("kind") == "covers":   # Preferences: full-size covers for the whole library, or files at the new size
+        files_only = job.get("files_only") is True
+        return {"kind": "covers", "files_only": files_only,
+                "label": "Update covers in your files" if files_only else "Find Better Covers"}
     raise ValueError("unknown kind of download")
 
 
@@ -239,7 +243,7 @@ def _root_arg(job: dict, s: dict) -> int:
 def _job_key(job: dict) -> str:
     """What makes two checked jobs the same download, to refuse queueing one twice."""
     return json.dumps({"kind": job["kind"], "urls": job.get("urls"), "picks": job.get("picks"), "token": job.get("token"), "dest": job.get("dest"),
-                       "folder": job.get("folder"), "every": job.get("every"), "root": job.get("root"),
+                       "folder": job.get("folder"), "every": job.get("every"), "root": job.get("root"), "files_only": job.get("files_only"),
                        "release": (job.get("release") or {}).get("id"), "request": job.get("request")}, sort_keys=True)
 
 
@@ -840,7 +844,7 @@ class DownloadRun:
         self._step("clean", "active", 0, n_files)
         self._set(now="Fixing cover art and titles")
         if s["square_art"] and not keep:   # a file you already had keeps its own cover as it is
-            self._stream([core.PY, str(PIPELINE / "squareart.py"), str(RAW), "300" if s["small_art"] else "500"],
+            self._stream([core.PY, str(PIPELINE / "squareart.py"), str(RAW), str(s["file_art_size"])],
                          self._counted("clean", ("art:",)))
         self._stream([core.PY, str(PIPELINE / "cleantitles.py"), str(RAW)])
         if preset:
@@ -986,6 +990,9 @@ class DownloadRun:
         if dupes_gone:
             self._log(f"  {core.plural(len(dupes_gone), 'song')} turned out to be in your library already: the extra "
                       f"cop{'y' if len(dupes_gone) == 1 else 'ies'} went to the Recycle Bin")
+        # covers for new songs and songs moved to another album (older songs: Find Better Covers)
+        self._set(now="Album covers")
+        self._stream([core.PY, str(PIPELINE / "coverart.py"), run_cfg] + (["--since", str(since)] if since else []))
         self._step("albums", "done", n_matched)
 
         self._step("genres", "active", 0, n_new)
@@ -1006,6 +1013,29 @@ class DownloadRun:
         self._stream([core.PY, str(PIPELINE / "soundfeatures.py"), run_cfg], self._sound_progress)
         self._step("sound", "done")
         return album_log
+
+    def _covers(self, job: dict, run_cfg: str) -> str:
+        """Preferences > Find Better Covers (coverart.py --all: a bigger cover for every album, files
+        rewritten at the file cover size) or, after that size changed, --files-only. Returns the summary."""
+        self._step("albums", "active")
+        self._set(now="Updating covers in your files" if job["files_only"] else "Looking for full-size covers")
+        said: list[str] = []
+        count = self._counted("albums", ("cover:",))
+
+        def on_line(line: str):
+            text = line.strip()
+            m = re.match(r"covers: to check (\d+)$", text)
+            if m:
+                self._step("albums", done=0, total=int(m.group(1)))
+            elif text.startswith("covers: "):
+                said.append(text[len("covers: "):])
+            return count(line)
+
+        code = self._stream([core.PY, str(PIPELINE / "coverart.py"), run_cfg, "--files-only" if job["files_only"] else "--all"], on_line)
+        self._step("albums", "done")
+        if code:
+            return "Covers stopped with a problem (see the log)"
+        return f"Covers: {said[-1]}" if said else "Covers checked"
 
     def _rematch(self, job: dict, s: dict, run_cfg: str) -> str:
         """Preferences > Songs without a match: identify.py --library on the unmatched songs (or every
@@ -1167,6 +1197,10 @@ class DownloadRun:
                 self._set(summary=self._rematch(job, s, run_cfg))
                 result = "done"
                 return
+            if job["kind"] == "covers":
+                self._set(summary=self._covers(job, run_cfg))
+                result = "done"
+                return
             imported = None
             if job["kind"] == "import":   # music you already have: copied (or converted) in, then tagged like downloads
                 self._step("find", "active")
@@ -1274,13 +1308,18 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
                or (job["kind"] in ("rematch", "auto", "fix") and key in ("find", "download", "clean", "lists"))
                or (job["kind"] == "edit" and key != "tag")
                or (job["kind"] == "regenre" and key != "genres")
-               or (job["kind"] in ("move", "forget") and key != "find"))
+               or (job["kind"] in ("move", "forget") and key != "find")
+               or (job["kind"] == "covers" and key != "albums"))
+    name = "Covers" if key == "albums" and job["kind"] == "covers" else name
     name = "Remove" if key == "find" and job["kind"] == "forget" else name
     name = ("Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] in ("import", "move")
             else "Scan" if key == "find" and job["kind"] == "scan" else name)
     name = "Match" if key == "tag" and job["kind"] in ("rematch", "auto", "fix") else name
     name = "Save" if key == "tag" and job["kind"] == "edit" else name
-    return {"key": key, "name": name,
+    # what the step's "N of M" counts, for Activity ("12 of 718 albums")
+    unit = ("file" if key == "find" and job["kind"] == "move" else "playlist" if key == "lists" or (key == "find" and playlists)
+            else "album" if job["kind"] == "covers" else "song")
+    return {"key": key, "name": name, "unit": unit,
             "state": "skipped" if skipped else "waiting", "done": 0, "total": 0}
 
 

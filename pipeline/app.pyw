@@ -626,12 +626,41 @@ class ExclusiveServer(http.server.ThreadingHTTPServer):
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    caching = "no-store"   # always show the current page after an update
+    # keep-alive: a page of covers is a hundred small requests, and HTTP/1.0 opened a connection for each
+    protocol_version = "HTTP/1.1"
+
     def log_message(self, format, *args):   # pythonw has no console to log to
         pass
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")   # always show the current page after an update
+        self.send_header("Cache-Control", self.caching)
         super().end_headers()
+
+    def do_GET(self):
+        if self.path.startswith("/art/"):
+            self._art()
+        else:
+            super().do_GET()
+
+    def _art(self):
+        """A cover (appdata.parse_art_path). Its address changes whenever the picture does (a full-size
+        cover's name is its picture's hash; a thumbnail's carries its time), so the browser may keep it."""
+        found = appdata.parse_art_path(self.path)
+        try:
+            data = appdata.art_bytes(*found) if found else None
+        except OSError as e:
+            log.warning("couldn't read a cover (%s): %s", self.path, e)
+            data = None
+        if not data:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(data)))
+        self.caching = "max-age=31536000, immutable"
+        self.end_headers()
+        self.wfile.write(data)
 
 
 def serve_ui() -> int:

@@ -5,10 +5,11 @@
 #    name follows from an edited field (the path layout setting); playlist files follow it.
 #  - "cover": {"ids": [...], "source": {"kind": "file", "token"} | {"kind": "caa"} | {"kind": "song", "id"}}:
 #    a picture you chose (squared by the window first), the album's front cover from the Cover Art
-#    Archive, or another song's cover goes into every song's file, and "art" is locked.
+#    Archive, or another song's cover becomes the songs' full-size cover (coverart.py), each file gets the
+#    copy at the file cover size, and "art" is locked.
 #  - "unlock": {"ids": [...], "fields": [...] or ["all"]}: back to automatic. The locks go, an unlocked
-#    genre is cleared (fillgenres picks it again) and an unlocked cover is fetched again from the Cover
-#    Art Archive. downloadrun.py's "auto" job then has identify.py decide the songs again.
+#    genre is cleared (fillgenres picks it again) and an unlocked cover goes back to its album's
+#    (coverart.cover_album). downloadrun.py's "auto" job then has identify.py decide the songs again.
 #  - "undo": the last "fields" or "cover" edit put back (values, locks and covers) from cache/edit-undo.json.
 # check() validates a request without opening the library: the window calls it before queueing the job.
 #
@@ -27,7 +28,7 @@ PIPELINE = Path(__file__).resolve().parent
 CACHE = PIPELINE / "cache"
 UNDO_FILE = CACHE / "edit-undo.json"
 UNDO_DIR = CACHE / "edit-undo"         # covers the last edit replaced, one file per song
-COVERS_DIR = CACHE / "edit-covers"     # pictures picked in the window (Api.choose_cover), already squared
+COVERS_DIR = CACHE / "edit-covers"     # pictures picked in the window (Api.choose_cover), squared at full size
 MAX_SONGS = 20000
 MAX_TEXT = 500
 TOKEN = re.compile(r"^[0-9a-f]{32}$")
@@ -183,6 +184,7 @@ def unlocked_identity(req: dict) -> bool:
 
 MAX_PICTURE = 20 * 1024 * 1024
 COVER_KEEP = 24 * 3600   # seconds a picked picture waits to be used
+PREVIEW_PX = 300         # the sheet shows a choice this big
 
 
 def data_uri(jpg: bytes | None) -> str | None:
@@ -190,18 +192,24 @@ def data_uri(jpg: bytes | None) -> str | None:
     return "data:image/jpeg;base64," + base64.b64encode(jpg).decode() if jpg else None
 
 
+def small(jpg: bytes | None) -> str | None:
+    """A choice as the sheet shows it."""
+    import coverart
+    return data_uri(coverart.square(jpg, PREVIEW_PX)) if jpg else None
+
+
 def prepare_cover(path: str) -> dict:
-    """A picture picked in the window's file dialog, squared and sized like every other cover and kept
+    """A picture picked in the window's file dialog, squared at the full-size cover setting and kept
     under a token for the "cover" edit: {"token", "preview"}. The page never sends a path itself."""
     import secrets
     import time
 
-    import albums
+    import coverart
     p = Path(path)
     if not p.is_file() or p.stat().st_size > MAX_PICTURE:
         raise ValueError("that picture is missing or bigger than 20 MB")
     try:
-        jpg = albums.square_jpeg(p.read_bytes())
+        jpg = coverart.square(p.read_bytes(), coverart.keep_px(core.load_settings()), quality=coverart.MASTER_Q)
     except (RuntimeError, OSError) as e:
         raise ValueError("that file isn't a picture phoenixmp3 can read") from e
     COVERS_DIR.mkdir(parents=True, exist_ok=True)
@@ -210,24 +218,24 @@ def prepare_cover(path: str) -> dict:
             old.unlink(missing_ok=True)
     token = secrets.token_hex(16)
     (COVERS_DIR / f"{token}.jpg").write_bytes(jpg)
-    return {"token": token, "preview": data_uri(jpg)}
+    return {"token": token, "preview": small(jpg)}
 
 
 def preview(kind: str, ref) -> dict:
     """What a cover choice would look like before it's applied: {"preview": data URI or None}.
     kind "caa": ref is a MusicBrainz release group; "song": ref is a library song id."""
-    import albums
+    import coverart
     if kind == "caa":
         import musicinfo
-        return {"preview": data_uri(albums.fetch_cover(musicinfo.check_id(ref)))}
+        return {"preview": small(coverart.caa("release-group", musicinfo.check_id(ref), coverart.GOOD_PX))}
     if kind == "song":
         import appdata
         from mediafile import MediaFile
         try:
-            art = MediaFile(str(appdata.song_file(song_id(ref)))).art
+            art = appdata.master_of(song_id(ref)) or MediaFile(str(appdata.song_file(song_id(ref)))).art
         except (OSError, ValueError) as e:
             raise ValueError(f"couldn't read that song's cover ({e})") from e
-        return {"preview": data_uri(albums.square_jpeg(art)) if art else None}
+        return {"preview": small(art)}
     raise ValueError("unknown cover choice")
 
 
@@ -292,19 +300,16 @@ def read_art(item) -> bytes | None:
         return None
 
 
-def put_art(item, art: bytes | None) -> None:
-    """The file's cover replaced (None: removed). The window's thumbnail of it is dropped."""
-    from beets import config
-    from mediafile import MediaFile
-
-    import appdata
-    mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for older players (iPods)
-    if art:
-        mf.art = art
-    else:
-        del mf.art
-    mf.save()
-    appdata.cover_cache_file(Path(os.fsdecode(item.path))).unlink(missing_ok=True)
+def put_back_art(item, art: bytes | None, entry: dict) -> None:
+    """Undo: the file's old cover exactly as it was (None: none), and the song's pointers to its
+    full-size cover (coverart.py) as they were."""
+    import coverart
+    coverart.write_file_art(item, art)
+    for f in ("phx_art", "phx_art_file"):
+        if entry.get(f):
+            item[f] = entry[f]
+        elif f in item:
+            del item[f]
 
 
 class Undo:
@@ -326,6 +331,8 @@ class Undo:
                 UNDO_DIR.mkdir(parents=True, exist_ok=True)
                 (UNDO_DIR / f"{item.id}.img").write_bytes(pic)
             entry["art"] = bool(pic)
+            entry["phx_art"] = str(item.get("phx_art") or "")   # coverart.tidy keeps this cover while Undo may need it
+            entry["phx_art_file"] = str(item.get("phx_art_file") or "")
 
     def drop(self, item) -> None:   # a song that couldn't be changed has nothing to put back
         self.data["songs"].pop(str(item.id), None)
@@ -370,25 +377,31 @@ def do_fields(lib, req: dict, moves: dict) -> int:
 
 
 def cover_bytes(lib, src: dict, item, kept: dict) -> bytes | None:
+    """The chosen picture at full size: a picked file, another song's full-size cover (else its file's),
+    or the Cover Art Archive's front cover of the song's album."""
+    import coverart
     if src["kind"] == "file":
         return (COVERS_DIR / f"{src['token']}.jpg").read_bytes()
     if src["kind"] == "song":
         if "song" not in kept:
             other = lib.get_item(src["id"])
-            kept["song"] = read_art(other) if other else None
+            root = core.out_dir(core.load_settings())
+            kept["song"] = (coverart.read_master(root, other.get("phx_art")) or read_art(other)) if other else None
         return kept["song"]
     gid = item.mb_releasegroupid
     if not gid:
         return None
     if gid not in kept:
-        import albums
-        kept[gid] = albums.fetch_cover(gid)
+        kept[gid] = coverart.caa("release-group", gid, coverart.keep_px(core.load_settings()))
     return kept[gid]
 
 
 def do_cover(lib, req: dict, moves: dict) -> int:
+    import coverart
     from core import plural
     undo, kept, done = Undo(f"new cover for {plural(len(req['ids']), 'song')}"), {}, 0
+    s = core.load_settings()
+    root = core.out_dir(s)
     for item in items(lib, req["ids"]):
         try:
             art = cover_bytes(lib, req["source"], item, kept)
@@ -402,7 +415,7 @@ def do_cover(lib, req: dict, moves: dict) -> int:
             continue
         undo.keep(item, art=True)
         try:
-            put_art(item, art)
+            coverart.set_cover(item, art, root, s)
         except Exception as e:   # noqa: BLE001 - open in a player, read-only...: keeps its cover
             print(f"  edit: couldn't write the cover ({e}) - {name(item)}", flush=True)
             undo.drop(item)
@@ -416,9 +429,12 @@ def do_cover(lib, req: dict, moves: dict) -> int:
 
 
 def do_unlock(lib, req: dict, moves: dict) -> int:
+    import coverart
     every = "all" in req["fields"]
     drop = {r for f in req["fields"] if f != "all" for r in LOCKS[f]}
-    kept, done = {}, 0
+    done = 0
+    s = core.load_settings()
+    root = core.out_dir(s)
     for item in items(lib, req["ids"]):
         had = locks_of(item)
         gone = had if every else had & drop
@@ -427,13 +443,11 @@ def do_unlock(lib, req: dict, moves: dict) -> int:
             item.genres = []
             if "genre_filed" in item:
                 del item["genre_filed"]
-        if "art" in gone and item.mb_releasegroupid:
-            try:
-                art = cover_bytes(lib, {"kind": "caa"}, item, kept)
-                if art:
-                    put_art(item, art)
-            except Exception as e:   # noqa: BLE001 - the cover stays; it's no longer locked
-                print(f"  edit: couldn't get the album's cover ({e}) - {name(item)}", flush=True)
+        if "art" in gone:   # back to its album's cover (the one it has stays when there's none)
+            if "phx_art" in item:
+                del item["phx_art"]   # its own picked cover mustn't count as the album's
+            others = [o for o in coverart.members(lib, item) if o.id != item.id]
+            coverart.cover_album([item], root, s, fresh=False, pool=[item] + others)
         if "genres" in gone:
             if not save(item, moves):
                 continue
@@ -457,7 +471,7 @@ def do_undo(lib, req: dict, moves: dict) -> int:
         if "art" in entry:
             pic = UNDO_DIR / f"{item.id}.img"
             try:
-                put_art(item, pic.read_bytes() if entry["art"] else None)
+                put_back_art(item, pic.read_bytes() if entry["art"] else None, entry)
             except Exception as e:   # noqa: BLE001
                 print(f"  edit: couldn't put the old cover back ({e}) - {name(item)}", flush=True)
         item.store()

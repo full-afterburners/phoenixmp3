@@ -196,6 +196,9 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 /* album page */
 .album-hero { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: end; margin-bottom: 26px; }
 .album-hero .art { box-shadow: var(--shadow-pop); }
+/* a big cover shows the small one softened until its sharp size has loaded (cover(al, cls, true)) */
+img.soft { filter: blur(3px); }
+img.sharp { transition: filter .25s ease; }
 .album-hero h1 { font-size: 30px; font-weight: 800; }
 .album-hero .by { font-size: 20px; font-weight: 600; color: var(--accent); text-decoration: none; display: inline-block; margin: 2px 0 6px; }
 .album-hero .meta { color: var(--ink-2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
@@ -1141,7 +1144,24 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     return h("div", { class: cls, style: `background: linear-gradient(135deg, hsl(${hue} 70% 58%), hsl(${(hue + 40) % 360} 75% 45%))`, "aria-hidden": "true" },
       (text || "?").replace(/^the /i, "").slice(0, 1).toUpperCase());
   }
-  const cover = (al, cls = "art") => al && al.cover ? h("img", { class: cls, src: al.cover, alt: "", loading: "lazy" }) : placeholder(al ? al.name : "?", cls + " art-ph");
+  // An album's cover. Tiles and rows use the small size; big (album pages, side panels) swaps in the
+  // full-size cover's medium size (appdata ART_SIZES) once it has loaded. Mockup data (data URIs, no
+  // "art") only has the small one.
+  const cover = (al, cls = "art", big = false) => {
+    if (!(al && al.cover)) return placeholder(al ? al.name : "?", cls + " art-ph");
+    const img = h("img", { class: cls, src: al.cover, alt: "", loading: big ? "eager" : "lazy" });
+    if (big && al.art) {
+      const sharp = new Image(), url = `art/${al.art}/m.jpg`;
+      sharp.src = url;
+      if (sharp.complete && sharp.naturalWidth) img.src = url;   // seen before: straight from the browser's cache
+      else {
+        img.classList.add("soft", "sharp");
+        sharp.onload = () => { img.src = url; img.classList.remove("soft"); };
+        sharp.onerror = () => img.classList.remove("soft");
+      }
+    }
+    return img;
+  };
   let toastTimer;
   function openMusicFolder() {   // sidebar "Music Folder" and the Music Folders page's Open
     if (!IN_APP) { toast(`Would open the ${L ? L.folder : "music"} folder`); return; }
@@ -1352,7 +1372,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     box.hidden = false; box.dataset.al = al.id;
     box.replaceChildren(
       sideTop(() => { box.hidden = true; albumSideId = null; document.querySelectorAll("[data-al].cur").forEach(el => el.classList.remove("cur")); }),
-      cover(al),
+      cover(al, "art", true),
       h("div", { class: "ex-atitle" }, h("b", {}, al.name),
         h("span", {}, a ? h("a", { href: "#artist-" + a.id }, al.artist) : al.artist, [al.year, al.genre].filter(Boolean).map(x => ` · ${x}`).join(""))),
       h("p", { class: "note al-have" }, st === "unknown" ? plural(songs.length, "song") : st === "complete" ? `All ${plural(al.total, "song")}` : `You have ${songs.length} of ${al.total} songs`),
@@ -1785,7 +1805,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const a = artistOf(al.artist);
     const tickets = norm(al.name).includes("tickets to my downfall");
     const frag = h("div", {});
-    frag.append(h("div", { class: "album-hero" }, cover(al),
+    frag.append(h("div", { class: "album-hero" }, cover(al, "art", true),
       h("div", {},
         h("h1", {}, al.name),
         a ? h("a", { class: "by", href: "#artist-" + a.id }, al.artist) : h("span", { class: "by" }, al.artist),
@@ -3123,7 +3143,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     if (dl.waiting_folder && (!folderState || folderState.state === "ok")) checkFolder();   // show the banner
     $("lcdTitle").textContent = dl.waiting_folder ? "Waiting for your music folder" : dl.kind === "move" && step ? "Moving your music"
       : !step ? "Starting" : step.key === "download" && step.total
-      ? `Downloading ${Math.min(step.done + 1, step.total)} of ${step.total}` : STEP_VERB[step.key];
+      ? `Downloading ${Math.min(step.done + 1, step.total)} of ${plural(step.total, "song")}` : STEP_VERB[step.key];
     const waiting = (dl.queue || []).length;
     $("lcdSub").textContent = (dl.now || dl.label) + (waiting ? ` · ${waiting} up next` : "");
     $("lcdBar").style.width = Math.round((dl.progress || 0) * 100) + "%";
@@ -3281,7 +3301,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           } }, icon("refresh"), "Update yt-dlp") : null));
     kids.push(h("div", { class: "steps" }, dl.steps.map(st => {
       const pct = st.state === "done" ? 100 : st.total ? Math.round(st.done / st.total * 100) : 0;
-      const sub = { done: "Done", active: st.total ? `${Math.min(st.done, st.total)} of ${st.total}` : STEP_VERB[st.key], skipped: "Not needed", stopped: "Stopped", waiting: "Waiting", notrun: "Didn't run" }[st.state];
+      // "12 of 718 albums": each step says what it counts (downloadrun._first_step's unit)
+      const sub = { done: "Done", active: st.total ? `${Math.min(st.done, st.total)} of ${st.unit ? plural(st.total, st.unit) : st.total}` : STEP_VERB[st.key], skipped: "Not needed", stopped: "Stopped", waiting: "Waiting", notrun: "Didn't run" }[st.state];
       return h("div", { class: "step " + st.state }, h("b", {}, st.name), h("small", {}, sub), h("div", { class: "pb" }, h("i", { style: `width:${pct}%` })));
     })));
     if (dl.running && dl.now) kids.push(h("p", { class: "note", style: "margin:-10px 0 14px" }, dl.now));
@@ -4072,7 +4093,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     box.hidden = false;
     box.replaceChildren(
       sideTop(() => { box.hidden = true; exAlbum = null; }),
-      cover(al),
+      cover(al, "art", true),
       h("div", { class: "ex-atitle" }, h("b", {}, al.name), h("span", {}, [al.artist, al.year].filter(Boolean).join(" · "))),
       fingerprintBlock(songs.map(x => BX.byId.get(x.id)).filter(Boolean), "this album"),
       h("div", { class: "row" },
@@ -4313,8 +4334,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // Hue is the main colour's; a cover mainColour calls grey takes its tint instead (the chroma-weighted
   // direction of its pixels: a beige photo is warm, a blue-grey one cool). Chroma and lightness are the
   // whole cover's mean, which is how the tile looks at a glance.
-  try { localStorage.removeItem("phx-cover-hsl"); localStorage.removeItem("phx-cover-hsl2"); } catch (e) {}   // older colour caches
-  const COVER_COL = (() => { try { return new Map(JSON.parse(localStorage.getItem("phx-cover-col3") || "[]")); } catch (e) { return new Map(); } })();
+  // older colour caches (col3 was keyed by whole data URIs; covers are addresses since 2026-12-02)
+  try { ["phx-cover-hsl", "phx-cover-hsl2", "phx-cover-col3"].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  const COVER_COL = (() => { try { return new Map(JSON.parse(localStorage.getItem("phx-cover-col4") || "[]")); } catch (e) { return new Map(); } })();
   const toLinear = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
   function oklab(r, g, b) {   // sRGB 0..1 -> OKLab
     r = toLinear(r); g = toLinear(g); b = toLinear(b);
@@ -4377,7 +4399,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const worker = () => { if (next >= albums.length) return Promise.resolve(); const k = next++;
       return coverColour(albums[k]).then(c => { out[k] = c; done++; if (done % 50 === 0) progress(done, albums.length); }).then(worker); };
     return Promise.all(Array.from({ length: 16 }, worker)).then(() => {
-      if (COVER_COL.size !== before) try { localStorage.setItem("phx-cover-col3", JSON.stringify([...COVER_COL].slice(-COVER_CACHE_MAX))); } catch (e) {}
+      if (COVER_COL.size !== before) try { localStorage.setItem("phx-cover-col4", JSON.stringify([...COVER_COL].slice(-COVER_CACHE_MAX))); } catch (e) {}
       return out;
     });
   }
@@ -4706,7 +4728,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
 
   // ---------- preferences ----------
-  const prefsState = { format: "aac", layout: "flat", pause: 10, square_art: true, small_art: false, playlist_files: false, replaygain: false, sound_listen: true, source: "album", family: "sound" };
+  const prefsState = { format: "aac", layout: "flat", pause: 10, square_art: true, file_art_size: "500", playlist_files: false, replaygain: false, sound_listen: true, source: "album", family: "sound" };
   // In the app, settings are read from and saved to settings.json through Python (appsettings.py)
   function viewPrefsApp() {
     return later(apiReady.then(() => window.pywebview.api.get_settings()), prefsPage, "Loading your preferences…");
@@ -4831,7 +4853,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const save = changes => window.pywebview.api.save_settings(changes)
       .then(n => { Object.assign(s, n.settings); toast("Saved"); return n; }, e => { toast(`Couldn't save (${errText(e)})`); throw e; });
     const pref = (title, desc, control) => h("div", { class: "pref" }, h("div", {}, h("b", {}, title), h("small", {}, desc)), control);
-    const seg = (key, opts, after) => h("div", { class: "seg", role: "group", "aria-label": key }, Object.entries(opts).map(([v, t]) => h("button", {
+    // opts: {value: text}, or [[value, text], ...] for numbers (an object would sort them and make them text)
+    const seg = (key, opts, after) => h("div", { class: "seg", role: "group", "aria-label": key }, (Array.isArray(opts) ? opts : Object.entries(opts)).map(([v, t]) => h("button", {
       type: "button", "aria-pressed": String(s[key] === v),
       onclick: e => { const btn = e.currentTarget; save({ [key]: v }).then(() => { [...btn.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === btn))); after && after(); }, () => {}); } }, t)));
     const sw = (key, id, after) => {
@@ -4841,9 +4864,6 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     };
     const pauseText = v => v ? `about ${Math.round(v * 1.5)} s` : "no wait";
     const pauseOut = h("span", { class: "note", style: "width:70px" }, pauseText(s.pause));
-    const small = sw("small_art", "smArt");
-    const syncSmall = () => { small.querySelector("input").disabled = !s.square_art; };
-    syncSmall();
     const confirmRow = h("div", { class: "pref", hidden: true },
       h("div", {}, h("b", {}, "Re-file every song?"), h("small", {}, "Songs whose genre you set by hand keep it. Nothing downloads; it uses saved tags, and looks up songs that have none yet.")),
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = true }, "Cancel"),
@@ -4859,8 +4879,17 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         h("div", { class: "group" }, h("h3", {}, "Library"), h("div", { class: "card" },
           pref("Music folders", "Where your music lives, where downloads go and how they're named, matching, importing a folder and backups have their own page.",
             h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "manageFolder", onclick: () => go("folder") }, icon("folder"), "Open Music Folders"))),
-          pref("Square cover art", "Crops YouTube's widescreen thumbnails to square.", sw("square_art", "sqArt", syncSmall)),
-          pref("Small cover art", "300 px instead of 500, for players that struggle with big images.", small),
+          pref("Square cover art", "Crops YouTube's widescreen thumbnails to square.", sw("square_art", "sqArt")),
+          pref("Cover size in files", "The cover copied into each song's file. Small suits older players (iPods, Rockbox, SanDisk); Large suits phones, car screens and Plex. The app always shows its own sharp copy.",
+            seg("file_art_size", [[300, "Small 300"], [500, "Medium 500"], [1000, "Large 1000"]], () => toast("New songs get covers this size. Your other songs' files change when you update them.",
+              { label: "Update Files", run: () => startDownload({ kind: "covers", files_only: true }) }))),
+          pref("Cover size in the app", "The covers phoenixmp3 keeps for itself, in a hidden folder inside your music folder. Original size can be several MB an album. "
+            + "Same as files is only recommended if you're trying to keep the app tiny: big covers will look soft.",
+            seg("art_keep", [[1200, "Up to 1200 px"], [0, "Original size"], [-1, "Same as files"]], () => toast("New covers are kept at this size. Covers you already have change when you find better covers.",
+              { label: "Find Better Covers", run: () => startDownload({ kind: "covers" }) }))),
+          pref("Better covers", "Looks for a bigger cover for every album (your files' own art first, then the Cover Art Archive and YouTube), shows it sharp here and updates each file's cover to the size above. "
+            + "It asks the Cover Art Archive one album a second, so a big library takes a while.",
+            h("button", { class: "btn", type: "button", id: "getCovers", onclick: () => startDownload({ kind: "covers" }) }, icon("refresh"), "Find Better Covers")),
           pref("Even out loudness", "ReplayGain tags (and iTunes Sound Check), so songs play at the same volume. Tagging gets a bit slower.", sw("replaygain", "rg")),
           pref("Playlist files", "Writes an .m3u8 for each synced playlist when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf")),
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
@@ -4912,7 +4941,10 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Music folders", "Where your music lives, where downloads go and how they're named, and backups have their own page.",
             h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => go("folder") }, icon("folder"), "Open Music Folders"))),
           pref("Square cover art", "Crops YouTube's wide thumbnails to square.", sw("square_art", "sqArt")),
-          pref("Small cover art", "Smaller covers for older players like iPods.", sw("small_art", "smArt")),
+          pref("Cover size in files", "Small for older players, Large for phones and Plex. The app shows its own sharp copy.",
+            seg("file_art_size", { 300: "Small 300", 500: "Medium 500", 1000: "Large 1000" })),
+          pref("Better covers", "A bigger cover for every album, shown sharp here.", h("button", { class: "btn", type: "button",
+            onclick: () => toast("Would look for better covers") }, icon("refresh"), "Find Better Covers")),
           pref("Even out loudness", "ReplayGain, so songs play at the same volume.", sw("replaygain", "rg")),
           pref("Playlist files", "Writes an .m3u8 for each synced playlist.", sw("playlist_files", "plf")),
           pref("Listen for vocals and instruments", "Hears singing, rapping, acoustic or electronic instruments and a dance beat, on your computer.", sw("sound_listen", "sndListen")))),

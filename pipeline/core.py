@@ -68,13 +68,17 @@ DEFAULTS = {
     "extra_folders": [],      # other music folders: [{"path", "matching", "label"}], music added where it is (see roots)
     "folder_label": "",       # the main music folder's name on the Music Folders page ("" = its path)
     "square_art": True,
-    "small_art": False,
+    "file_art_size": 500,     # px of the cover copied into music files (FILE_ART_SIZES; coverart.py)
+    "art_keep": 1200,         # px of the full-size covers the app keeps (ART_KEEP_SIZES; 0 = the original)
     "playlist_files": False,
     "replaygain": False,
     "keep_tags": True,        # Import a Folder / Scan Music Folder: the files' own tags stay, gaps get filled
     "sound_listen": True,     # soundfeatures.py also hears vocals/instruments/dance (soundtags.py, ~1 s a song)
     "pause": 10,              # seconds between songs, so YouTube doesn't block us
 }
+FILE_ART_SIZES = (300, 500, 1000)   # Small (older players), Medium, Large (phones, Plex)
+ART_SAME_AS_FILES = -1              # art_keep: the app keeps covers only as big as the files' (a tiny app)
+ART_KEEP_SIZES = (1200, 0, ART_SAME_AS_FILES)   # 1200 = up to 1200 px, 0 = as big as the source
 LAYOUTS = {
     "flat": "$artist - $title",
     "folders": "$artist/%if{$album,$album,Singles}/$title",
@@ -162,11 +166,13 @@ def store_dir(path):
 
 def load_settings():
     s = dict(DEFAULTS)
+    saved = {}
     try:
         saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
         s.update({k: v for k, v in saved.items() if k in DEFAULTS})
     except (OSError, ValueError):
         pass
+    s.update(art_settings(saved if isinstance(saved, dict) else {}))
     # Older versions saved a full path. Reset it if it's the default folder or
     # points into a folder that has since been renamed.
     p = Path(s["output_dir"]) if s["output_dir"] else None
@@ -181,6 +187,18 @@ def load_settings():
     if not s["folder_set"] and LIBRARY_DB.exists():   # an install from before the first-start screen: it has its folder
         s["folder_set"] = True
     return s
+
+
+def _size_in(value, sizes: tuple, default: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value in sizes else default
+
+
+def art_settings(saved: dict) -> dict:
+    """The two cover sizes from saved settings. Before 2026-12-02 a "small_art" switch chose 300 px
+    instead of 500 for files; a saved one still counts until the new setting is saved."""
+    old = 300 if saved.get("small_art") is True else DEFAULTS["file_art_size"]
+    return {"file_art_size": _size_in(saved.get("file_art_size", old), FILE_ART_SIZES, DEFAULTS["file_art_size"]),
+            "art_keep": _size_in(saved.get("art_keep"), ART_KEEP_SIZES, DEFAULTS["art_keep"])}
 
 
 def clean_subdir(value) -> str:

@@ -97,3 +97,8 @@ def test_sound_features_step():
 def test_download_retry_rows():
     # it reports "n/m passed" and always exits 0: the FAIL lines decide
     _run("pipeline-tests/retry_test.py", check_exit=False)
+
+
+def test_full_size_covers():
+    # a sandbox library of 7 live songs (only read); Cover Art Archive + YouTube thumbnails
+    _run("cover-art/art_test.py")

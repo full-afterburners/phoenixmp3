@@ -6,7 +6,7 @@ phoenixmp3 is a music library: one place for the music you already have (any fol
 scanned in place) and for music you download (YouTube, Spotify / Apple Music links, search), tagged
 from MusicBrainz, browsable (albums, artists, genres, the Explore map), with a playlist builder and
 plain files (tagged songs, .m3u8 playlists) any player or device can use. It started as a YouTube
-downloader for an iPod; the ID3v2.3 and small-cover settings remain from that, for older players.
+downloader for an iPod; ID3v2.3 tags and the "Cover size in files" setting remain from that, for older players.
 
 ## Music you put in a folder
 
@@ -32,7 +32,8 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    embedded (for AAC it keeps YouTube's own ~128 kbps stream; MP3 is converted at LAME V2).
    Import a Folder copies your files in their own format (converting FLAC/WAV/OGG/Opus/WMA/AIFF to
    the format setting only when the import sheet's "Convert" box is ticked).
-2. `squareart.py` crops the thumbnail to a square (500 px, or 300 with the smaller art setting).
+2. `squareart.py` crops the thumbnail to a square at the "Cover size in files" setting (300, 500
+   or 1000 px), keeping YouTube's untouched thumbnail in `cache/yt-art/` for step 8's covers.
 3. `cleantitles.py` tidies the tags, e.g. "Caamp - Moonsmoke (Official Audio)" becomes
    "Moonsmoke". It only removes repeated artist names and things like "(Official Video)",
    never version info like "(Live)" or "(Remix)". For a search pick, `presettags.py` then
@@ -73,8 +74,7 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
 7. `albums.py` makes the album-wide decisions for the albums that got a song: the edition
    (the release holding the most of your songs of the album, so 13 standard songs plus 2 bonus
    tracks file all 15 under "Midnights (3am Edition)"), MusicBrainz's label for two albums of
-   one artist with the same name ("Weezer (Green Album)"), and the album's cover for songs
-   that moved to another album. It also stores each song's status (identified, unmatched,
+   one artist with the same name ("Weezer (Green Album)"). It also stores each song's status (identified, unmatched,
    pending) and the fields an imported file kept. Fields named in a song's `phx_locked` (set by hand
    in the Edit sheet, or kept from an imported file) are
    never changed.
@@ -83,6 +83,15 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    same version words), checked by comparing the audio all the way through, so a duet
    version or a live take is never taken for a duplicate. The better-quality copy
    stays; the other goes to the Recycle Bin, and playlist files point at the one kept.
+   Then `coverart.py` gives covers to new songs, songs moved to another album and files
+   without art. Each album has one full-size "master" cover, kept by the app in the music
+   folder's hidden `.phoenixmp3-art/` (named by its picture's hash, `.phxart` so players and
+   galleries ignore it): the album's existing one, else the biggest of the files' own art,
+   the Cover Art Archive (by release, then release group, 1200 px or the original) and
+   YouTube's thumbnail. Each file gets a copy at the "Cover size in files" setting (baseline
+   JPEG); `phx_art` / `phx_art_file` on the song say which master and size. Older songs keep
+   their covers until Preferences > Find Better Covers (`coverart.py --all`) runs; a size
+   change offers `--files-only`. Locked covers kept from imported files stay in their files.
 9. `fillgenres.py` gives each song one broad genre from tags, from the short
    list in `genres.txt`. Since 2026-12-01 Last.fm answers only paid (Pro) keys, so the
    tags come from songs' kept Last.fm tags, Last.fm itself when a Pro key is set in
@@ -219,6 +228,12 @@ files belonging to Synced Playlists open as a copy, since Update rewrites them.
   - the genre tree, with which songs fall under each genre,
   - popular albums per genre (ListenBrainz's listeners, or Last.fm with your own
     Pro key), fetched when a genre is opened and kept for 30 days.
+- Covers aren't sent inside the library data: each album carries an address the local
+  server answers (`/art/<master>/s.jpg` 168 px for tiles and rows, `m.jpg` 480 px for album
+  pages and side panels, made from the full-size cover on first use and kept in
+  `cache/art/`; `/art/file/<id>.jpg` is a thumbnail of the file's own art for songs with no
+  full-size cover yet). The browser loads only covers on screen and keeps them, since an
+  address changes whenever its picture does.
 - Cover thumbnails, answers from outside services and the WebView2 profile are
   cached in `cache/`.
 - Genre changes are saved for real (`genrerules.py`). Saving shows the exact
@@ -257,8 +272,9 @@ files belonging to Synced Playlists open as a copy, since Update rewrites them.
   one sheet. The page reads the songs with `song_details` and saves through download jobs,
   so an edit queues behind a running download instead of being refused:
   - `edit` runs `tageditor.py`. It covers fields (title, artist, album, album artist, year,
-    track, track count, disc, genre), covers (a picked picture squared by `albums.square_jpeg`,
-    the Cover Art Archive's front cover, or another library song's cover) and undo.
+    track, track count, disc, genre), covers (a picked picture squared at full size by
+    `coverart.square`, the Cover Art Archive's front cover, or another library song's cover;
+    each becomes the song's full-size cover and its file gets the smaller copy) and undo.
     Changed fields are written to the file, the file moves and playlists follow. The beets
     fields behind each one go into `phx_locked` (`tageditor.LOCKS`), which identify,
     albums.py and fillgenres already respect. Before each edit, the old values, locks and
