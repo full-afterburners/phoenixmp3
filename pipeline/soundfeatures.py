@@ -16,10 +16,10 @@
 # the top sounds heard (sound_vocal/speech/acoustic/electronic/dance, sound_heard), stamped
 # separately in sound_heard_of, so switching it on doesn't re-measure the rest. A missing or broken
 # model says "couldn't" once a run and the other measurements carry on.
-# New songs are measured first; older unmeasured ones follow, at most MAX_PER_RUN a run
-# (LISTEN_PER_RUN when listening, which takes about 1 s a song), so a big library gets measured over
-# several downloads. A song is measured again when its file is replaced (the path or length
-# changes). A song that can't be decoded prints a "couldn't measure" line and is skipped; the step
+# Every song that needs it is measured in the same run, newest first (a whole imported library too:
+# about 0.25 s a song, 1.1 s with listening, so the step's progress lines count it down rather than
+# leaving the rest for later downloads). A song is measured again when its file is replaced (the
+# path or length changes). A song that can't be decoded prints a "couldn't measure" line and is skipped; the step
 # only exits non-zero if it crashes.
 import json
 import subprocess
@@ -35,8 +35,6 @@ import core
 import soundtags
 
 VERSION = 1            # bump when the measurements change, so every song is measured again
-MAX_PER_RUN = 1000     # ~7 minutes at most per download
-LISTEN_PER_RUN = 500   # with listening on: ~0.85 s a song more (4 threads), so about the same time
 WORKERS = 4
 SR, HOP, N = 22050, 512, 2048
 FPS = SR / HOP
@@ -115,9 +113,8 @@ def main():
     needs_basic = lambda i: i.get(STAMP) != stamp(i)
     needs_heard = lambda i: model is not None and i.get(HEARD_STAMP) != stamp(i, soundtags.VERSION)
     todo = sorted((i for i in lib.items() if needs_basic(i) or needs_heard(i)), key=lambda i: -(i.added or 0))
-    cap = LISTEN_PER_RUN if model is not None else MAX_PER_RUN
-    later = max(0, len(todo) - cap)
-    todo = todo[:cap]
+    if todo:   # the window's step counter reads this and the "measured N of M" lines (downloadrun._sound_progress)
+        print(f"  sound: to measure {len(todo)}", flush=True)
 
     def work(item):
         path = item.path.decode() if isinstance(item.path, bytes) else item.path
@@ -148,10 +145,9 @@ def main():
                 item[k] = v
             item.store()   # library only: nothing is written into the file
             done += 1
-            if done % 25 == 0:
+            if done % 10 == 0:
                 print(f"  sound: measured {done} of {len(todo)}", flush=True)
-    print(f"  sound: measured {done} song{'' if done == 1 else 's'}"
-          + (f", {later} more next time" if later else ""), flush=True)
+    print(f"  sound: measured {done} song{'' if done == 1 else 's'}", flush=True)
 
 
 if __name__ == "__main__":

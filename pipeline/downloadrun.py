@@ -80,6 +80,8 @@ MAX_QUEUE = 20           # downloads waiting behind the running one
 FINISHED_KEEP = 10       # finished downloads listed in Activity
 FORGET_BATCH = 200       # songs per "beets remove" when an extra music folder is removed
 FOLDER_RECHECK = 30      # seconds between looks for a music folder that isn't there
+SOUND_TOTAL = re.compile(r"\s*sound: to measure (?P<total>\d+)$")            # soundfeatures.py's progress lines
+SOUND_DONE = re.compile(r"\s*sound: measured (?P<done>\d+) of (?P<total>\d+)$")
 VIDEO_ID = re.compile(r"^[0-9A-Za-z_-]{11}$")
 ID_IN_NAME = re.compile(r"\[([0-9A-Za-z_-]{11})\]")
 AGE_NOTE, REUPLOAD_NOTE = core.AGE_NOTE, core.REUPLOAD_NOTE
@@ -515,6 +517,14 @@ class DownloadRun:
             errs = [ln for ln in tail if core.only_problems(ln) and "traceback" not in ln.lower()]
             self._problem(f"{name} crashed: {(errs or list(tail) or [f'exit code {p.returncode}'])[-1]}")
         return p.returncode
+
+    def _sound_progress(self, line: str):
+        """soundfeatures.py's "sound: to measure M" / "sound: measured N of M" lines -> the sound step's
+        counter, so measuring a whole imported library shows how far it is."""
+        m = SOUND_TOTAL.match(line) or SOUND_DONE.match(line)
+        if m:
+            self._step("sound", done=int(m["done"]) if "done" in m.groupdict() else 0, total=int(m["total"]))
+        return core.only_problems(line)
 
     def _counted(self, key: str, prefixes: tuple[str, ...]):
         """A line handler counting songs done in a step (lines starting with prefixes)."""
@@ -989,10 +999,10 @@ class DownloadRun:
             self._stream([core.PY, "-m", "beets", "-c", run_cfg, "write", f"added:{added}..", f"^phx_origin:{core.ORIGIN_YOURS}"])
         self._step("genres", "done")
 
-        # how each song sounds, for the Playlist Builder (library only; older songs catch up a batch a run)
+        # how each song sounds, for the Playlist Builder (library only; every song that needs it, in this run)
         self._step("sound", "active", 0, n_new)
         self._set(now="Measuring how the songs sound")
-        self._stream([core.PY, str(PIPELINE / "soundfeatures.py"), run_cfg])
+        self._stream([core.PY, str(PIPELINE / "soundfeatures.py"), run_cfg], self._sound_progress)
         self._step("sound", "done")
         return album_log
 

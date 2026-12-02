@@ -4748,9 +4748,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
           pref("Deleting songs", "Delete (on a song's row or an album page) sends the files to the Recycle Bin, so you can put them back from there.", h("span", {})),
           pref("Set by hand", "Fields you change in Edit (the pencil on a song's row, or Edit on an album) stay as you set them, and so do the tags of music you imported. Unlock them and phoenixmp3 works them out again.", handEdits()),
-          pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after downloads, up to 1,000 songs a run.", soundStatus()),
+          pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after each download or import, every new song at once.", soundStatus()),
           pref("Listen for vocals and instruments", "Also hears whether a song has singing or rapping, acoustic or electronic instruments, and a dance beat, "
-            + "for the builder's moods and Explore. Done on your computer after downloads and imports, about a second a song (500 a run). "
+            + "for the builder's moods and Explore. Done on your computer after downloads and imports, about a second a song. "
             + "Off: new songs skip it; what was already heard stays.", sw("sound_listen", "sndListen")))),
         h("div", { class: "group" }, h("h3", {}, "Genres"), h("div", { class: "card" },
           pref("Genre settings", "Which genres to use, where tags come from and how sub-genres group are set in the Genres tab, which shows how many songs a change moves.",

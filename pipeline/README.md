@@ -97,15 +97,16 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
 10. `soundfeatures.py` measures how each song sounds for the Playlist Builder:
    tempo, loudness, brightness, beat strength and a major/minor leaning, from 45 s
    of audio (ffmpeg + numpy, about 0.25 s a song). The numbers go into the library
-   only (`sound_*` fields), never into the files. New songs first, then older
-   ones, at most 1000 a run; a replaced file is measured again.
+   only (`sound_*` fields), never into the files. Every song that needs it is
+   measured in the same run, newest first (a whole imported library too); a
+   replaced file is measured again.
    With "Listen for vocals and instruments" on (Preferences > Library, the default)
    it also runs `soundtags.py`: Google's YAMNet sound classifier (Apache-2.0),
    ported to plain numpy, with its weights in `models\`. It scores how much singing,
    rapping, acoustic instruments, electronic sounds and dance music it hears, and keeps
    the top sounds heard (`sound_vocal`, `sound_speech`, `sound_acoustic`,
-   `sound_electronic`, `sound_dance`, `sound_heard`). About 0.85 s a song, at most
-   500 a run. A missing model file is reported once and the rest still runs.
+   `sound_electronic`, `sound_dance`, `sound_heard`). About 0.85 s a song more.
+   A missing model file is reported once and the rest still runs.
 11. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
    saved playlist into `Playlists\` in the output folder.
 
