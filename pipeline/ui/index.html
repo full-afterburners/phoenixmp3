@@ -815,7 +815,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 .ex-eras { cursor: pointer; display: block; }
 /* Albums: the colour wall (edge to edge, no text until hovered) and the side panel */
 .al-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 0; border-radius: 10px; overflow: hidden; }
-.al-wtile { position: relative; border: 0; padding: 0; background: var(--line); aspect-ratio: 1; cursor: pointer; overflow: hidden; display: block; }
+.al-wtile { position: relative; border: 0; padding: 0; background: var(--line); aspect-ratio: 1; cursor: pointer; overflow: hidden; display: block; contain: layout paint; }
 .al-wtile .art { width: 100%; height: 100%; border-radius: 0; box-shadow: none; font-size: 22px; transition: transform .14s ease; }
 .al-wtile:hover, .al-wtile:focus-visible { z-index: 2; outline: none; }
 .al-wtile:hover .art, .al-wtile:focus-visible .art { transform: scale(1.1); }
@@ -1149,7 +1149,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // "art") only has the small one.
   const cover = (al, cls = "art", big = false) => {
     if (!(al && al.cover)) return placeholder(al ? al.name : "?", cls + " art-ph");
-    const img = h("img", { class: cls, src: al.cover, alt: "", loading: big ? "eager" : "lazy" });
+    const img = h("img", { class: cls, src: al.cover, alt: "", loading: big ? "eager" : "lazy", decoding: "async" });
     if (big && al.art) {
       const sharp = new Image(), url = `art/${al.art}/m.jpg`;
       sharp.src = url;
@@ -1198,7 +1198,17 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     drawNavPlaylists();
     setIdle();
   }
-  const artistOf = name => artists.find(a => norm(a.name) === norm(name));
+  // An artist by name, through an index rebuilt whenever the library (artists) is: the Songs table asks
+  // this for 600 rows, and scanning every artist name each time took most of its drawing time.
+  let artistIndex = new Map(), artistIndexOf = null;
+  const artistOf = name => {
+    if (artistIndexOf !== artists) {
+      artistIndex = new Map();
+      artists.forEach(a => { const k = norm(a.name); if (!artistIndex.has(k)) artistIndex.set(k, a); });   // first one wins, as find() did
+      artistIndexOf = artists;
+    }
+    return artistIndex.get(norm(name));
+  };
   const albumSongs = al => al.songs.map(i => L.songs[i]);
 
   // ---------- views ----------
@@ -1312,6 +1322,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         main.replaceChildren(h("div", { class: "al-wall", id: "alWall", style: `grid-template-columns: repeat(${wallCols}, minmax(0, 1fr))` }, tiles),
           ...(order.length > wallLimit ? [h("div", { style: "text-align:center;padding:12px" }, h("button", { type: "button", class: "btn small",
             onclick: () => { wallLimit += WALL_STEP; fill(); } }, `Show more (${(order.length - wallLimit).toLocaleString()} left)`))] : []));
+        // The covers on screen load first (lazy); once the page is idle every other cover of the wall loads
+        // too, so scrolling never waits for a row of covers to be fetched and decoded (that made the
+        // first scroll stutter). At most WALL_STEP covers.
+        const rest = () => tiles.forEach(t => { const img = t.firstChild; if (img.tagName === "IMG") img.loading = "eager"; });
+        if (window.requestIdleCallback) requestIdleCallback(rest, { timeout: 1500 }); else setTimeout(rest, 300);
       });
     };
     const find = filterBox("albumFilter", "Filter albums", albumFilter, v => { albumFilter = v; wallLimit = WALL_STEP; fill(); });
@@ -1968,6 +1983,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     if (n.size <= 1) return h("span", {}, [...n.keys()][0] || "");
     return h("span", { title: [...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${c} × ${k}`).join("\n") }, "Mixed quality");
   }
+  // Song tables list up to ROWS_MAX rows; ROWS_FIRST are drawn at once and the rest ROWS_STEP at a time
+  // as you scroll (drawing all 600 at once took most of the Songs page's ~0.8 s)
+  const ROWS_FIRST = 120, ROWS_STEP = 160, ROWS_MAX = 600;
   function songTable(idxs, opts = {}) {
     const cols = [
       { key: "t", label: "Title" },
@@ -1987,24 +2005,44 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       const k = songSort.key, d = songSort.dir;
       const val = s => k === "qr" ? qRank(s) : s[k];
       rows.sort((x, y) => { const a = val(x) ?? "", b = val(y) ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
-      const order = () => rows.slice(0, 600).map(s => s.id);
+      order = () => rows.slice(0, ROWS_MAX).map(s => s.id);   // select-all and shift-click work on every listed row, drawn yet or not
       thead.replaceChildren(h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "delcol" }), cols.map(c => h("th", {
         class: "sortable " + (c.cls || ""), scope: "col", tabindex: "0",
         "aria-sort": songSort.key === c.key ? (songSort.dir > 0 ? "ascending" : "descending") : "none",
         onclick: () => { songSort = { key: c.key, dir: songSort.key === c.key ? -songSort.dir : 1 }; draw(); },
         onkeydown: e => { if (e.key === "Enter") e.target.click(); },
       }, c.label + (songSort.key === c.key ? (songSort.dir > 0 ? " ↑" : " ↓") : ""))).concat([])));
-      tbody.replaceChildren(...rows.slice(0, 600).map(s => {
-        const al = L.albums[s.alb], ar = artistOf(s.a);
-        return h("tr", { class: "r", ondblclick: playOnDouble(s) }, h("td", { class: "selcol" }, selBox(s, order)), h("td", { class: "delcol" }, rowBtns(s)), cols.map(c => {
-          if (c.key === "t") return h("td", {}, h("div", { class: "ttl" }, h("span", { class: "thumb" }, cover(al, ""), playBtn(s)), h("span", {}, s.t), lockBadge(s)));
-          if (c.key === "a") return h("td", { class: "dim" }, ar ? h("a", { href: "#artist-" + ar.id }, s.a) : s.a);
-          if (c.key === "al") return h("td", { class: "dim" }, h("a", { href: "#album-" + s.alb }, s.al || al.name));
-          if (c.key === "g") return h("td", { class: "dim" }, s.g ? h("a", { href: "#genre-" + slug(s.g) }, s.g) : h("span", { class: "chip warn" }, "None"));
-          if (c.key === "len") return h("td", { class: "time" }, mins(s.len));
-          if (c.key === "qr") return h("td", { class: "dim qual" }, qualityCell(s));
-          return h("td", { class: "dim" }, s[c.key] ?? "");
-        }));
+      const list = rows.slice(0, ROWS_MAX);
+      let drawn = Math.min(ROWS_FIRST, list.length);
+      if (more) more.disconnect();
+      more = null;   // a new one for this order (a re-sort or filter mustn't append rows of the old one)
+      // the first rows at once, the rest in batches as the last drawn row scrolls into view
+      const grow = () => {
+        if (drawn >= list.length) return;
+        more = more || new IntersectionObserver(seen => {
+          if (!seen.some(e => e.isIntersecting)) return;
+          more.disconnect();
+          const next = list.slice(drawn, drawn + ROWS_STEP);
+          drawn += next.length;
+          tbody.append(...next.map(row));
+          grow();
+        }, { rootMargin: "600px" });
+        more.observe(tbody.lastElementChild);
+      };
+      tbody.replaceChildren(...list.slice(0, drawn).map(row));
+      grow();
+    }
+    let more = null, order = () => [];
+    function row(s) {
+      const al = L.albums[s.alb], ar = artistOf(s.a);
+      return h("tr", { class: "r", ondblclick: playOnDouble(s) }, h("td", { class: "selcol" }, selBox(s, () => order())), h("td", { class: "delcol" }, rowBtns(s)), cols.map(c => {
+        if (c.key === "t") return h("td", {}, h("div", { class: "ttl" }, h("span", { class: "thumb" }, cover(al, ""), playBtn(s)), h("span", {}, s.t), lockBadge(s)));
+        if (c.key === "a") return h("td", { class: "dim" }, ar ? h("a", { href: "#artist-" + ar.id }, s.a) : s.a);
+        if (c.key === "al") return h("td", { class: "dim" }, h("a", { href: "#album-" + s.alb }, s.al || al.name));
+        if (c.key === "g") return h("td", { class: "dim" }, s.g ? h("a", { href: "#genre-" + slug(s.g) }, s.g) : h("span", { class: "chip warn" }, "None"));
+        if (c.key === "len") return h("td", { class: "time" }, mins(s.len));
+        if (c.key === "qr") return h("td", { class: "dim qual" }, qualityCell(s));
+        return h("td", { class: "dim" }, s[c.key] ?? "");
       }));
     }
     draw();
