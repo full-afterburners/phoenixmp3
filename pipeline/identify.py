@@ -76,7 +76,7 @@ from versionguard import versions  # noqa: E402  (the one list of version words)
 from tagnames import ID_IN_NAME, from_name, real  # noqa: E402  (what counts as a real tag)
 import core  # noqa: E402  (music you put in the folder: matching mode, never moved)
 
-AUDIO = {".m4a", ".mp3"}
+AUDIO = core.SONG_EXTS   # downloads, plus imported files kept in their own format
 # {song key: {"status", "moved", "locked"}} for albums.py, which stores the status (and kept fields) on
 # the library entry once the song is imported (files can't carry them) and gives moved songs their new
 # album's cover. The key is the YouTube id, else the file's tags (tag_key; beets renames the file).

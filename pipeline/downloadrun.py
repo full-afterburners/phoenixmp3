@@ -166,9 +166,11 @@ def parse_job(job) -> dict:
                 "label": saved[urls[0]] if len(urls) == 1 else f"Synced Playlists ({len(urls)})"}
     if job.get("kind") == "import":
         plan = importfolder.load(job.get("token"))   # the folder's songs, as the last scan found them
-        if not isinstance(job.get("better"), bool) or not isinstance(job.get("covers"), bool):
+        if not all(isinstance(job.get(k), bool) for k in ("better", "covers")) \
+                or not isinstance(job.get("convert", False), bool):   # convert: optional, off by default
             raise ValueError("bad import request")
         return {"kind": "import", "token": plan["token"], "better": job["better"], "covers": job["covers"],
+                "convert": job.get("convert", False),
                 "label": f"Import · {Path(plan['folder']).name or plan['folder']}"}
     if job.get("kind") == "rematch":
         if not isinstance(job.get("every"), bool) or not isinstance(job.get("redo_edited"), bool):
@@ -1169,7 +1171,8 @@ class DownloadRun:
             if job["kind"] == "import":   # music you already have: copied (or converted) in, then tagged like downloads
                 self._step("find", "active")
                 self._set(now="Copying songs from the folder")
-                imported = importfolder.stage(importfolder.load(job["token"]), job["better"], job["covers"], RAW, self._log)
+                imported = importfolder.stage(importfolder.load(job["token"]), job["better"], job["covers"], RAW, self._log,
+                                              convert=job.get("convert", False))
                 self._step("find", "done", imported["copied"], imported["copied"])
                 self._log(f"  Copied {core.plural(imported['copied'], 'song')}" + (f", {imported['converted']} converted" if imported["converted"] else "")
                           + (f", {imported['replaced']} replacing lower-quality copies" if imported["replaced"] else "")

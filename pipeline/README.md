@@ -30,8 +30,8 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
 
 1. The files arrive. yt-dlp downloads the audio with the YouTube thumbnail and basic tags
    embedded (for AAC it keeps YouTube's own ~128 kbps stream; MP3 is converted at LAME V2).
-   Import a Folder copies your files (for now converting FLAC/WAV/OGG/Opus/WMA/AIFF to the format
-   setting; planned: music you didn't download keeps its own format unless you ask to convert).
+   Import a Folder copies your files in their own format (converting FLAC/WAV/OGG/Opus/WMA/AIFF to
+   the format setting only when the import sheet's "Convert" box is ticked).
 2. `squareart.py` crops the thumbnail to a square (500 px, or 300 with the smaller art setting).
 3. `cleantitles.py` tidies the tags, e.g. "Caamp - Moonsmoke (Official Audio)" becomes
    "Moonsmoke". It only removes repeated artist names and things like "(Official Video)",

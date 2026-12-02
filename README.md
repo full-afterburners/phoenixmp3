@@ -46,10 +46,10 @@ Music Folders, at the bottom of the sidebar, shows each music folder as a card:
 music from somewhere else (a USB stick, an old library) into your music folder, and skips songs you
 already have unless the folder's copy is better quality. It keeps the tags and cover the files
 already have; MusicBrainz only fills in what's missing (untick "Keep the tags these files already
-have" on the import sheet to turn this off). Right now Import a Folder keeps M4A and MP3 files as
-they are but converts the other formats (FLAC, WAV, OGG, Opus, WMA, AIFF…) to your format setting.
-That's changing: music you didn't download will stay in its own format unless you ask for it to
-be converted. Scan for New Songs already works that way.
+have" on the import sheet to turn this off). Every file keeps its own format (FLAC stays FLAC),
+like Scan for New Songs. If an older player (an iPod) can't play FLAC, WAV, OGG and the like, tick
+"Convert the FLAC, WAV… files" on the import sheet and they're converted to your format setting
+(AAC or MP3); M4A and MP3 files are never re-encoded.
 
 ## Getting more music
 

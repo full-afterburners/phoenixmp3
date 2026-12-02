@@ -23,6 +23,9 @@ MUSIC = PIPELINE.parent
 BIN = PIPELINE / "bin"
 LIBS = PIPELINE / "libs"
 RAW = PIPELINE / "newdownloads"
+# song files newdownloads may hold: downloads are m4a/mp3, Import a Folder keeps other formats as they are
+SONG_EXTS = frozenset({".m4a", ".mp3", ".flac", ".wav", ".ogg", ".oga", ".opus", ".wma",
+                       ".aif", ".aiff", ".ape", ".wv"})
 FINAL = installdir.FINAL                     # music_library (installdir.py: the old name, moving it)
 YTDLP = PIPELINE / "yt-dlp-master" / "yt_dlp" / "__main__.py"
 RUNLOG = PIPELINE / "last-run.log"
@@ -630,7 +633,7 @@ def clean_raw():
 def raw_songs():
     if not RAW.exists():
         return []
-    return [p for p in RAW.iterdir() if p.suffix.lower() in (".m4a", ".mp3")]
+    return [p for p in RAW.iterdir() if p.suffix.lower() in SONG_EXTS]
 
 
 def start_runlog(what):

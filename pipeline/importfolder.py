@@ -6,10 +6,10 @@
 #    already have (same artist, title and version: a live take isn't a copy of the studio one); songs
 #    in the folder twice (the best copy is kept); tribute / karaoke / cover-band tracks; copy-protected
 #    .m4p files (can't be played outside iTunes: skipped); files that can't be read.
-#  - stage(plan, ...): copies (never moves) the chosen files into newdownloads. m4a and mp3 are copied
-#    as they are; FLAC, WAV, OGG, Opus, WMA and AIFF are converted to the format setting (AAC 256 kbps
-#    or MP3 V0) so every player can play them (planned: keep their own format by default and convert
-#    only when asked, like Scan Music Folder already does). A song you already have is replaced only when
+#  - stage(plan, ...): copies (never moves) the chosen files into newdownloads, each in its own format
+#    (FLAC stays FLAC, like Scan Music Folder). Only when the user ticks "convert" (an older player)
+#    are FLAC, WAV, OGG, Opus, WMA, AIFF, APE and WavPack converted to the format setting (AAC 256 kbps
+#    or MP3 V0); m4a and mp3 are never re-encoded. A song you already have is replaced only when
 #    the folder's copy has a higher bitrate (with "keep the better copy"); the old file goes to the
 #    Recycle Bin and its YouTube link moves into the new file, so Synced Playlists still find it.
 #  - relink(): playlist files that listed a replaced song point at its new file.
@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 import mutagen
+from mediafile import MediaFile
 from mutagen.id3 import COMM, ID3
 
 import appdata
@@ -39,7 +40,7 @@ from versionguard import versions  # noqa: E402  (the same version words the tag
 
 PLAN_FILE = core.PIPELINE / "cache" / "import-plan.json"
 KEEP = {".m4a", ".mp3"}
-CONVERT = {".flac", ".wav", ".ogg", ".oga", ".opus", ".wma", ".aif", ".aiff", ".ape", ".wv"}
+CONVERT = core.SONG_EXTS - KEEP   # kept as they are unless the user asks to convert them
 PROTECTED = {".m4p"}
 MAX_FILES = 100000
 SOFT_DEPTH = 6        # folders down from a music folder before Scan asks (Artist/Album/CD1 is 3)
@@ -174,16 +175,21 @@ def _carry_link(dst: Path, link: str) -> None:
         m = mutagen.File(dst)
         m.tags["\xa9cmt"] = [link]
         m.save()
-    else:
+    elif dst.suffix == ".mp3":
         t = ID3(dst)
         t.delall("COMM")
         t.add(COMM(encoding=3, lang="eng", desc="", text=[link]))
         t.save(v2_version=3)
+    else:   # FLAC, OGG, WMA, ...: beets' own comment field, which writeplaylists reads
+        f = MediaFile(str(dst))
+        f.comments = link
+        f.save()
 
 
-def stage(plan: dict, better: bool, covers: bool, raw: Path, log) -> dict:
-    """Copy (or convert) the chosen songs into raw for tagging. better: replace songs you have when the
-    folder's copy has a higher bitrate (else they're skipped); covers: bring in tribute/karaoke tracks too.
+def stage(plan: dict, better: bool, covers: bool, raw: Path, log, convert: bool = False) -> dict:
+    """Copy the chosen songs into raw for tagging. better: replace songs you have when the folder's copy
+    has a higher bitrate (else they're skipped); covers: bring in tribute/karaoke tracks too; convert:
+    turn formats other than m4a/mp3 into the format setting (else each file keeps its own format).
     Returns counts and {YouTube link: old path} for relink()."""
     fmt = "mp3" if core.load_settings().get("format") == "mp3" else "m4a"
     raw.mkdir(exist_ok=True)
@@ -194,13 +200,14 @@ def stage(plan: dict, better: bool, covers: bool, raw: Path, log) -> dict:
     replaced, links = [], {}
     for s in picked:
         src = Path(s["path"])
-        ext = f".{fmt}" if s["convert"] else src.suffix.lower()
+        recode = convert and s["convert"]
+        ext = f".{fmt}" if recode else src.suffix.lower()
         base = f"{_safe(s['artist'])} - {_safe(s['title'])}" if s["artist"] else _safe(s["title"])
         dst, n = raw / f"{base}{ext}", 2
         while dst.exists():
             dst, n = raw / f"{base} ({n}){ext}", n + 1
         try:
-            if s["convert"]:
+            if recode:
                 _convert(src, dst, fmt)
                 converted += 1
             else:
