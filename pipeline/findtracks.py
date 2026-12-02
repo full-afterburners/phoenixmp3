@@ -79,7 +79,8 @@ def album_playlist(search, ydl, release: dict, tracks: list) -> tuple[str | None
         time.sleep(PAUSE)
         album = ydl.extract_info(result["url"], download=False)   # album page -> its playlist
         entries = list((album or {}).get("entries") or [])
-        hits = {i: e for i, (t, e) in enumerate(zip(tracks, entries)) if e and matches(t, e, release)}
+        # YouTube's album may have more or fewer songs (bonus tracks, missing ones): pair up what's there
+        hits = {i: e for i, (t, e) in enumerate(zip(tracks, entries, strict=False)) if e and matches(t, e, release)}
         if len(hits) > len(best):
             best_id, best = album.get("id"), hits
         if len(best) == len(tracks):

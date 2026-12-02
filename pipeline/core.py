@@ -603,7 +603,7 @@ def strip_id(name):
 def kill_tree(pid):
     # taskkill /T also ends the ffmpeg/deno processes yt-dlp started.
     subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                   creationflags=NO_WINDOW, capture_output=True)
+                   creationflags=NO_WINDOW, capture_output=True, check=False)
 
 
 def clean_raw():
@@ -648,7 +648,7 @@ def lookup(url):
         [PY, str(YTDLP), "--flat-playlist", "--dump-single-json",
          "--remote-components", "ejs:github", "--", url],
         capture_output=True, text=True, env=child_env(),
-        creationflags=NO_WINDOW, timeout=120,
+        creationflags=NO_WINDOW, timeout=120, check=False
     )
     # On failure yt-dlp prints "null" or nothing, with the reason on stderr.
     data = json.loads(out.stdout) if out.stdout.strip() else None

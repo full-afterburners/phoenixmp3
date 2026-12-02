@@ -62,7 +62,7 @@ def title_key(title: str) -> tuple:
 
 def fingerprint(path: Path) -> list[int]:
     r = subprocess.run([str(core.BIN / "fpcalc.exe") if (core.BIN / "fpcalc.exe").exists() else "fpcalc", "-raw", "-length", "1200", str(path)],
-                       capture_output=True, text=True, creationflags=core.NO_WINDOW)
+                       capture_output=True, text=True, creationflags=core.NO_WINDOW, check=False)
     if r.returncode or "FINGERPRINT=" not in r.stdout:
         raise RuntimeError((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else f"fpcalc exit {r.returncode}")
     return [int(x) for x in r.stdout.split("FINGERPRINT=")[1].strip().split(",") if x]

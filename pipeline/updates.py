@@ -59,7 +59,7 @@ def ytdlp_version(pkg=None) -> str | None:
 def deno_version(exe=None) -> str | None:
     try:
         out = subprocess.run([str(exe or DENO), "--version"], capture_output=True, text=True, timeout=30,
-                             creationflags=core.NO_WINDOW).stdout
+                             creationflags=core.NO_WINDOW, check=False).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     m = re.match(r"deno (\S+)", out or "")
@@ -183,7 +183,7 @@ def _verify(data: bytes, expected: str, what: str) -> None:
 
 def _runs(cmd: list[str]) -> bool:
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=core.child_env(), creationflags=core.NO_WINDOW)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=core.child_env(), creationflags=core.NO_WINDOW, check=False)
     except (OSError, subprocess.SubprocessError):
         return False
     return p.returncode == 0 and bool(re.match(r"\S*\d", (p.stdout or "").strip()))

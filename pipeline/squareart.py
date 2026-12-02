@@ -53,7 +53,7 @@ def letterbox(data):
         # skip=0: cropdetect ignores the first 2 frames by default, and an image only has one
         [FFMPEG, "-hide_banner", "-i", "pipe:0", "-vf", "cropdetect=limit=24:round=2:skip=0",
          "-frames:v", "1", "-f", "null", "-"],
-        input=data, capture_output=True, creationflags=NO_WINDOW,
+        input=data, capture_output=True, creationflags=NO_WINDOW, check=False
     )
     found = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", p.stderr.decode(errors="replace"))
     if not found:
@@ -70,7 +70,7 @@ def fix_image(data):
         [FFMPEG, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
          "-vf", letterbox(data) + VF, "-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3",
          "-f", "image2pipe", "pipe:1"],
-        input=data, capture_output=True, creationflags=NO_WINDOW,
+        input=data, capture_output=True, creationflags=NO_WINDOW, check=False
     )
     if p.returncode != 0 or not p.stdout:
         raise RuntimeError(p.stderr.decode(errors="replace").strip() or "ffmpeg failed")

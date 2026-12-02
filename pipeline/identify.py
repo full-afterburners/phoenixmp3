@@ -573,8 +573,9 @@ def find_home(svc, item, live: bool, hint: str):
     version = bool(versions(item.title) - {"live"})
     groups = candidate_groups(svc, item, rec, hint, live, version)
     first = came_out(rec, groups)
-    in_time = lambda g: not first or not year_of(g.get("first_release_date")) \
-        or year_of(g.get("first_release_date")) <= first + HOME_YEARS
+    def in_time(g):
+        return not first or not year_of(g.get("first_release_date")) \
+            or year_of(g.get("first_release_date")) <= first + HOME_YEARS
     # The best-ranked group with the song; among groups of that type, one whose standard release has it
     # beats one where only a special edition does (the 2011 Icelandic "My Head Is an Animal" has a
     # Japanese reissue listing the international songs; their home is the international album).
@@ -590,7 +591,8 @@ def find_home(svc, item, live: bool, hint: str):
     # The artist's other albums/EPs around the time the song came out (singles also come out up to two
     # years before their album); albums named like the song or its single first (title tracks, and the
     # only clue when MusicBrainz knows no date: "Get Up Offa That Thing").
-    near = lambda g: in_time(g) and (not first or year_of(g.get("first_release_date")) >= first - 2)
+    def near(g):
+        return in_time(g) and (not first or year_of(g.get("first_release_date")) >= first - 2)
     names = {plain(main_title(item.title))} | ({plain(best[0].get("title"))} if best else set())
     known_ids, tried = {x["id"] for x, _ in groups}, 0
     for g in sorted(svc.artist_groups(item.mb_artistid), key=lambda g: (plain(g.get("title")) not in names, rank(g))):

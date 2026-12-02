@@ -63,7 +63,7 @@ def delete(song_ids) -> dict:
             query += [f"id:{rid}", ","]
         r = subprocess.run([core.PY, "-m", "beets", "-c", str(core.write_run_config(core.load_settings())), "remove", "-f", *query[:-1]],
                            cwd=core.PIPELINE, env=core.child_env(), capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", creationflags=core.NO_WINDOW)
+                           errors="replace", creationflags=core.NO_WINDOW, check=False)
         if r.returncode:
             raise RuntimeError("the files are in the Recycle Bin, but the library couldn't forget them: "
                                + ((r.stderr or r.stdout).strip().splitlines() or ["beets failed"])[-1])

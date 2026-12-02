@@ -117,7 +117,7 @@ def _preview(rules_dir: Path | None, ids: Path | None = None) -> tuple[dict, int
     cmd = [str(PYTHON), str(PIPELINE / "fillgenres.py"), "--preview"] + (["--rules", str(rules_dir)] if rules_dir else []) \
         + (["--ids", str(ids)] if ids else [])
     run = subprocess.run(cmd, cwd=PIPELINE, env=child_env(), capture_output=True, text=True, encoding="utf-8",
-                         errors="replace", timeout=300, creationflags=CREATE_NO_WINDOW)
+                         errors="replace", timeout=300, creationflags=CREATE_NO_WINDOW, check=False)
     if run.returncode != 0:
         raise RuntimeError("counting failed: " + (run.stderr.strip().splitlines() or ["no output"])[-1])
     moves, untagged = {}, 0

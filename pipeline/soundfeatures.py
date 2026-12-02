@@ -110,8 +110,10 @@ def main():
         config.set_file(sys.argv[1])
     lib = Library(config["library"].as_filename(), config["directory"].as_filename())
     model = load_model() if core.load_settings()["sound_listen"] else None
-    needs_basic = lambda i: i.get(STAMP) != stamp(i)
-    needs_heard = lambda i: model is not None and i.get(HEARD_STAMP) != stamp(i, soundtags.VERSION)
+    def needs_basic(i):
+        return i.get(STAMP) != stamp(i)
+    def needs_heard(i):
+        return model is not None and i.get(HEARD_STAMP) != stamp(i, soundtags.VERSION)
     todo = sorted((i for i in lib.items() if needs_basic(i) or needs_heard(i)), key=lambda i: -(i.added or 0))
     if todo:   # the window's step counter reads this and the "measured N of M" lines (downloadrun._sound_progress)
         print(f"  sound: to measure {len(todo)}", flush=True)

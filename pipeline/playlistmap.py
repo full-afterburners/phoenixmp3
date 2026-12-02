@@ -133,9 +133,11 @@ def sound_table(songs):
     out = {k: np.full(n, 0.5) for k in ("e", "b", "d", "m")}
     bpm = np.full(n, 0.0)
     if len(have) >= 2:
-        get = lambda k: np.array([songs[i]["snd"][k] for i in have])
+        def get(k):
+            return np.array([songs[i]["snd"][k] for i in have])
         out["e"][have], out["b"][have], out["d"][have] = rank01(get("sound_energy")), rank01(get("sound_bright")), rank01(get("sound_pulse"))
-        z = lambda v: (v - v.mean()) / (v.std() or 1)
+        def z(v):
+            return (v - v.mean()) / (v.std() or 1)
         bp = get("sound_bpm")
         out["m"][have] = rank01(z(get("sound_modality")) + 0.5 * z(get("sound_bright")) + 0.3 * z(np.log2(np.maximum(bp, 1))))
         bpm[have] = bp
@@ -151,8 +153,10 @@ def heard_table(songs, pulse):
     have = [i for i, s in enumerate(songs) if s["heard"]]
     if len(have) < 2:
         return out
-    get = lambda k: np.array([songs[i]["heard"][k] for i in have])
-    z = lambda v: (v - v.mean()) / (v.std() or 1)
+    def get(k):
+        return np.array([songs[i]["heard"][k] for i in have])
+    def z(v):
+        return (v - v.mean()) / (v.std() or 1)
     out["v"][have] = rank_ties(get("sound_vocal"))
     out["r"][have] = rank_ties(get("sound_speech"))
     out["el"][have] = rank_ties(get("sound_electronic") - get("sound_acoustic"))

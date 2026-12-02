@@ -66,7 +66,8 @@ def _tags(path: Path) -> dict:
     m = mutagen.File(path, easy=True)
     if m is None:
         raise ValueError("not an audio file mutagen knows")
-    g = lambda k: ((m.tags or {}).get(k) or [""])[0] if m.tags else ""
+    def g(k):
+        return ((m.tags or {}).get(k) or [""])[0] if m.tags else ""
     artist, title = g("artist"), g("title")
     if not tagnames.real("title", title):
         artist, title = tagnames.from_name(path.stem, artist)
@@ -134,7 +135,8 @@ def summary(plan: dict) -> dict:
     have = [s for s in songs if s["kind"] == "have"]
     better = [s for s in have if s["bitrate"] > (s["old"]["bitrate"] or 0)]
     n_new = len(songs) - len(have)
-    ex = lambda lst: [f"{s['artist']} - {s['title']}" for s in lst[:6]]
+    def ex(lst):
+        return [f"{s['artist']} - {s['title']}" for s in lst[:6]]
     return {"token": plan["token"], "folder": plan["folder"], "new": n_new, "have": len(have), "better": len(better),
             "twice": len(plan["twice"]), "covers": len(plan["covers"]), "protected": len(plan["protected"]),
             "unreadable": len(plan["unreadable"]), "convert": sum(1 for s in songs if s["convert"]),
@@ -160,7 +162,7 @@ def _convert(src: Path, dst: Path, fmt: str) -> None:
     codec = ["-c:a", "aac", "-b:a", "256k"] if fmt == "m4a" else ["-c:a", "libmp3lame", "-q:a", "0", "-id3v2_version", "3"]
     p = subprocess.run([str(core.BIN / "ffmpeg.exe"), "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
                         "-map", "0:a:0", "-map", "0:v?", "-c:v", "copy", "-disposition:v", "attached_pic", "-map_metadata", "0",
-                        *codec, str(dst)], capture_output=True, creationflags=core.NO_WINDOW)
+                        *codec, str(dst)], capture_output=True, creationflags=core.NO_WINDOW, check=False)
     if p.returncode or not dst.exists():
         dst.unlink(missing_ok=True)
         raise RuntimeError((p.stderr.decode(errors="replace").strip().splitlines() or ["ffmpeg failed"])[-1][:200])
@@ -229,7 +231,7 @@ def stage(plan: dict, better: bool, covers: bool, raw: Path, log) -> dict:
                 q += [f"id:{rid}", ","]
             r = subprocess.run([core.PY, "-m", "beets", "-c", str(core.write_run_config(core.load_settings())), "remove", "-f", *q[:-1]],
                                cwd=core.PIPELINE, env=core.child_env(), capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", creationflags=core.NO_WINDOW)
+                               errors="replace", creationflags=core.NO_WINDOW, check=False)
             if r.returncode:
                 raise RuntimeError("couldn't take the replaced songs out of the library: " + ((r.stderr or r.stdout).strip().splitlines() or ["beets failed"])[-1])
     return {"copied": copied, "converted": converted, "replaced": len(replaced), "failed": failed, "links": links}

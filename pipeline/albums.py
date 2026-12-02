@@ -144,7 +144,7 @@ def square_jpeg(data: bytes) -> bytes:
     p = subprocess.run([str(core.BIN / "ffmpeg.exe"), "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
                         "-vf", f"crop='min(iw,ih)':'min(iw,ih)',scale='min({size},iw)':'min({size},ih)'",
                         "-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3", "-f", "image2pipe", "pipe:1"],
-                       input=data, capture_output=True, creationflags=core.NO_WINDOW, timeout=60)
+                       input=data, capture_output=True, creationflags=core.NO_WINDOW, timeout=60, check=False)
     if p.returncode or not p.stdout:
         raise RuntimeError(p.stderr.decode(errors="replace").strip() or "ffmpeg couldn't read the cover")
     return p.stdout

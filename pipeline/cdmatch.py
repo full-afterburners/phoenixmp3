@@ -66,7 +66,7 @@ def groups(svc, artist: str, album: str) -> list[dict]:
 def fits(tracks: list[dict], songs: list) -> bool:
     if len(tracks) != len(songs):
         return False
-    known = [(t["length"], s.length) for t, s in zip(tracks, songs) if t["length"]]
+    known = [(t["length"], s.length) for t, s in zip(tracks, songs, strict=True) if t["length"]]
     return len(known) >= CD_KNOWN * len(songs) and all(abs(a - b) <= CD_GAP for a, b in known)
 
 
@@ -116,7 +116,7 @@ def main() -> int:
             print(f"  cd: {folder.name}: no album with these {len(songs)} tracks, its songs are matched one by one", flush=True)
             continue
         g, r = found
-        for song, track in zip(songs, svc.tracks(r["id"])):
+        for song, track in zip(songs, svc.tracks(r["id"]), strict=True):
             if track["recording"]:
                 pins[str(song.id)] = {"recording": track["recording"], "group": g["id"]}
         print(f"  cd: {folder.name}: {g.get('title')} ({r.get('date') or '?'}, {len(songs)} tracks)", flush=True)

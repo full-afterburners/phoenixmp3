@@ -119,7 +119,7 @@ def song_details(ids) -> list[dict]:
             chunk = ids[start:start + 900]
             marks = ",".join("?" * len(chunk))
             for row in db.execute(f"select id, {', '.join(DETAIL_FIELDS)} from items where id in ({marks})", chunk):
-                d = dict(zip(("id",) + DETAIL_FIELDS, row))
+                d = dict(zip(("id",) + DETAIL_FIELDS, row, strict=True))
                 d["genre"] = as_text(d.pop("genres")).split("\x00")[0]
                 d["file"] = Path(as_text(d.pop("path"))).name
                 d["format"] = as_text(d["format"])
@@ -158,7 +158,7 @@ def cover_for(path: Path) -> str | None:
         try:
             jpg = subprocess.run([str(FFMPEG), "-loglevel", "error", "-i", str(path), "-an", "-frames:v", "1",
                                   "-vf", scale, "-q:v", "6", "-f", "image2", "-c:v", "mjpeg", "pipe:1"],
-                                 capture_output=True, timeout=20, creationflags=CREATE_NO_WINDOW).stdout
+                                 capture_output=True, timeout=20, creationflags=CREATE_NO_WINDOW, check=False).stdout
         except (OSError, subprocess.TimeoutExpired):
             return None
         # Write then rename, so a crash can't leave half a picture. An empty file means "no art",
@@ -237,7 +237,7 @@ def _library() -> dict:
     with ThreadPoolExecutor(max_workers=4) as pool:
         covers = list(pool.map(lambda k: cover_for(paths[cover_song(groups[k])]), keys))
     albums = []
-    for (artist, name), cover in zip(keys, covers):
+    for (artist, name), cover in zip(keys, covers, strict=True):
         idxs = groups[(artist, name)]
         years = [songs[i]["y"] for i in idxs if songs[i]["y"]]
         for i in idxs:
