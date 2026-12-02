@@ -8,7 +8,6 @@
 # A file that can't be moved to the Recycle Bin (open in a player, say) is left alone, and so is its
 # library entry; the others still go.
 import ctypes
-import os
 import subprocess
 from ctypes import wintypes
 from pathlib import Path

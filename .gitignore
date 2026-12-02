@@ -49,3 +49,7 @@ pipeline/app-prefs.json
 todo.txt
 song-fields.txt
 vibe-fields.md
+
+# Dev-only test/lint caches
+.ruff_cache/
+.coverage

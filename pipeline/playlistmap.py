@@ -18,7 +18,6 @@ import hashlib
 import json
 import math
 import re
-import sqlite3
 import threading
 
 import numpy as np
@@ -91,7 +90,7 @@ def _read():
                                         "where key like 'lastfm_%' or key like 'sound_%' or key = 'open_tags'"):
             attrs.setdefault(eid, {})[key] = val
     songs = []
-    for rid, title, artist in rows:
+    for rid, _title, artist in rows:
         a = attrs.get(rid, {})
         bag = {}
         try:

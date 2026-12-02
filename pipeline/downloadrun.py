@@ -51,7 +51,6 @@ from pathlib import Path
 import appsettings
 import core
 import importfolder
-import librarydelete
 import librarymove
 import musicinfo
 import missedsongs
@@ -869,7 +868,7 @@ class DownloadRun:
         for p in dupes:
             self._log(f"  Skipped, already in your library: {core.strip_id(p.stem)}")
             vid = (ID_IN_NAME.search(p.name) or [None, None])[1]
-            self._song(lambda x: x["video"] == vid and vid, state="have", note="Already in your library")
+            self._song(lambda x, vid=vid: x["video"] == vid and vid, state="have", note="Already in your library")
             self._drop_extra(p)
         # songs MusicBrainz/AcoustID didn't answer for on an earlier run: asked again now
         retried = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", "pending"], progress=False)

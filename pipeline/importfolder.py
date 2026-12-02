@@ -146,7 +146,7 @@ def load(token: str) -> dict:
     try:
         plan = json.loads(PLAN_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        raise ValueError("scan the folder again: the list of its songs is gone")
+        raise ValueError("scan the folder again: the list of its songs is gone") from None
     if plan.get("token") != token:
         raise ValueError("scan the folder again: that list is out of date")
     return plan

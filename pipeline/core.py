@@ -3,7 +3,6 @@
 # step runs in, and small helpers (reading a link with yt-dlp, the run log). The app
 # window (app.pyw), downloadrun.py, playlistrun.py, myplaylists.py, appsettings.py and
 # genrerules.py use it, along with most pipeline steps.
-import collections
 import json
 import os
 import re

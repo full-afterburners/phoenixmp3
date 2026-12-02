@@ -1,0 +1,40 @@
+# Runs the unit tests (and lint) on the bundled Python 3.11, with the same environment the app's
+# steps get (core.child_env), plus the dev-only test tools in dev\testlibs (never shipped).
+#
+#   .\tests\run.ps1                 # unit tests
+#   .\tests\run.ps1 -Cov            # unit tests + coverage of the logic modules
+#   .\tests\run.ps1 -Lint           # ruff check pipeline
+#   .\tests\run.ps1 -- -k tagnames  # anything after -- goes to pytest
+#
+# dev\testlibs holds pytest, pytest-cov and ruff. To (re)create it (needs any Python 3.11 with pip):
+#   python -m pip install --no-user --target dev\testlibs --python-version 3.11 --platform win_amd64 `
+#       --only-binary=:all: pytest pytest-cov ruff
+param([switch]$Cov, [switch]$Lint, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest)
+
+$Root = Split-Path -Parent $PSScriptRoot
+$Pipeline = Join-Path $Root "pipeline"
+$TestLibs = Join-Path $Root "dev\testlibs"
+if (-not (Test-Path $TestLibs)) { Write-Error "dev\testlibs is missing: see the top of tests\run.ps1"; exit 2 }
+
+if ($Lint) {
+    & (Join-Path $TestLibs "bin\ruff.exe") check $Pipeline @Rest
+    exit $LASTEXITCODE
+}
+
+$env:PATH = "$Pipeline\bin;$env:PATH"
+$env:PYTHONPATH = "$Pipeline\libs;$TestLibs"   # the app's libraries win over the test tools' copies
+$env:PYTHONNOUSERSITE = "1"
+$env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"
+$env:BEETSDIR = $Pipeline
+$env:FPCALC = "$Pipeline\bin\fpcalc.exe"
+
+$CovArgs = @()
+if ($Cov) {
+    $CovArgs = "--cov=versionguard", "--cov=tagnames", "--cov=cleantitles", "--cov=servicelinks",
+               "--cov=spotifylist", "--cov=applemusiclist", "--cov-report=term-missing"
+}
+Push-Location $Root
+try {
+    & (Join-Path $Pipeline "python\python.exe") -m pytest tests @CovArgs @Rest
+    exit $LASTEXITCODE
+} finally { Pop-Location }
