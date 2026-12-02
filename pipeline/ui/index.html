@@ -1240,9 +1240,21 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     SEL.clear(); selLast = null;   // a selection belongs to the page it was made on
     if ($("selbar")) $("selbar").hidden = true;
     if (!L) { view.replaceChildren(h("div", { class: "empty" }, loadError ? `Couldn't load the library (${loadError}).` : "Loading your library…")); return; }
-    view.replaceChildren(fn(decodeURIComponent(arg)));
+    if (keptPage && keptPage.el.parentNode === view) keptPage.scroll = view.scrollTop;
+    // The Albums page (the start page) is kept built: coming back puts the same page back, scrolled where
+    // it was, instead of drawing and decoding every cover again. A reloaded library builds it afresh.
+    if (fn === viewAlbums && keptPage && keptPage.albums === L.albums) {
+      if (keptPage.el.parentNode !== view) view.replaceChildren(keptPage.el);
+      view.scrollTop = keptPage.scroll;
+      if (keptPage.el.phxShown) keptPage.el.phxShown();
+      return;
+    }
+    const el = fn(decodeURIComponent(arg));
+    view.replaceChildren(el);
     view.scrollTop = 0;
+    if (fn === viewAlbums) keptPage = { el, albums: L.albums, scroll: 0 };
   }
+  let keptPage = null;   // {el, albums, scroll}: the Albums page, kept while L.albums is the same
   const go = hash => { if (location.hash === "#" + hash) route(); else location.hash = hash; };
 
   function head(title, sub, ...actions) {
@@ -1299,7 +1311,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     };
     const main = h("div", { class: "al-main" }), sub = h("span", {});
     const side = h("aside", { class: "ex-album al-side", id: "alSide", hidden: true, "aria-label": "Album" });
-    let wallLimit = WALL_STEP, run = 0, wallCols = 0;
+    let wallLimit = WALL_STEP, run = 0, wallCols = 0, unfinished = false;
     const wallSpace = () => main.parentNode?.clientWidth || main.clientWidth || 1200;   // the side panel's width included
     const wallWidth = () => Math.max(3, Math.floor(wallSpace() / WALL_TILE));
     const open = al => { albumSideId = al.id; albumSide(al, side); main.querySelectorAll("[data-al]").forEach(el => el.classList.toggle("cur", +el.dataset.al === al.id)); };
@@ -1323,7 +1335,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       }
       main.replaceChildren(h("p", { class: "note", id: "alWallNote" }, "Sorting covers by colour…"));
       coverColours(shown, (n, all) => { const p = $("alWallNote"); if (p && my === run) p.textContent = `Sorting covers by colour… ${n} of ${all}`; }).then(cols => {
-        if (my !== run || !main.isConnected) return;
+        if (my !== run) return;
+        if (!main.isConnected) { unfinished = true; return; }   // left before the colours were sorted: drawn on return
         wallCols = wallWidth();
         const order = wallOrder(shown, cols, wallCols);
         const tiles = order.slice(0, wallLimit).map(al => mark(h("button", { type: "button", class: "al-wtile", "aria-label": `${al.name} by ${al.artist}`, onclick: () => open(al) },
@@ -1350,7 +1363,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     // the wall's rows are part of its gradient: a window resize that changes the column count lays it out
     // again (opening the side panel only narrows the tiles, so the clicked cover stays where it is)
     const body = h("div", { class: "ex-body al-body" }, main, side);
-    const resized = new ResizeObserver(() => { if (!body.isConnected) return resized.disconnect();
+    // (not disconnected when the page is left: route() keeps this page and puts it back)
+    const resized = new ResizeObserver(() => { if (!body.isConnected) return;
       // with some slack (tiles stretch or shrink up to ~30%), so a scrollbar coming and going can't flip it
       const fit = wallSpace() / WALL_TILE;
       if (albumView === "wall" && wallCols && (fit < wallCols - .3 || fit >= wallCols + 1.3)) fill(); });
@@ -1358,7 +1372,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     fill();
     const al0 = albumSideId != null && L.albums[albumSideId];
     if (al0) albumSide(al0, side);
-    return h("div", {}, head("Albums", sub, viewSeg, complete, find, sel), body);
+    const page = h("div", {}, head("Albums", sub, viewSeg, complete, find, sel), body);
+    page.phxShown = () => { if (unfinished) { unfinished = false; fill(); } };   // route() put the kept page back
+    return page;
   }
   // One rainbow from top to bottom, then the neutrals white to black. Covers go in hue order (OKLCH,
   // starting just before red so pinks end it), the sequence is cut into rows of the wall's width and

@@ -70,6 +70,15 @@ try {
   // covers come by address from the local server (/art/...), loaded as they show, never inside the data
   check("album covers come through", await waitFor(`[...document.querySelectorAll('#view img')].filter(i => i.src.includes('/art/') && i.complete && i.naturalWidth > 0).length > 50`, 20000));
   check("no cover comes as a data URI", await js(`![...document.querySelectorAll('#view img')].some(i => i.src.startsWith('data:image/jpeg'))`));
+  // the wall is kept built: leaving it and coming back puts the same wall back, scrolled where it was
+  await waitFor(`!!document.getElementById('alWall')`, 20000);
+  await js(`window.__wall = document.getElementById('alWall'); document.querySelector('#view').scrollTop = 600`);
+  await js(`location.hash = 'album-0'`);
+  await waitFor(`!!document.querySelector('.album-hero')`, 10000);
+  await js(`history.back()`);
+  check("coming back to Albums keeps the wall and where you'd scrolled", await waitFor(`document.getElementById('alWall') === window.__wall && document.querySelector('#view').scrollTop === 600`, 5000),
+    await js(`(document.getElementById('alWall') === window.__wall ? 'same wall' : 'rebuilt') + ', scrollTop ' + document.querySelector('#view').scrollTop`));
+  await js(`delete window.__wall`);
   await js(`location.hash = 'album-0'`);
   check("an album page's cover settles sharp (full-size cover) or stays as the file's", await waitFor(`(() => { const i = document.querySelector('.album-hero img');
     return !!i && i.complete && !i.classList.contains('soft'); })()`, 10000), await js(`document.querySelector('.album-hero img')?.src || 'no cover'`));
@@ -151,7 +160,9 @@ try {
   await js(`location.hash = 'get'`);
   await waitFor(`!!document.getElementById('getQ')`);
   await type("fade into you", "Songs");
-  check("song search shows results with clickable artists", await waitFor(`document.querySelectorAll('#liveResults .res.live small a[href^="#mbartist-"]').length > 0`, 30000));
+  // (the Songs tab first shows the previous search's songs until this one answers: wait for this one's)
+  check("song search shows results with clickable artists", await waitFor(`/fade into you/i.test(document.querySelector('#liveResults .res.live b')?.textContent || '')
+    && document.querySelectorAll('#liveResults .res.live small a[href^="#mbartist-"]').length > 0`, 30000));
   check("the most played version comes first, with its plays (YouTube Music order)",
     await js(`/Mazzy Star/.test(document.querySelector('#liveResults .res.live small')?.textContent || '') && /plays|listeners/.test(document.querySelector('#liveResults .res.live small')?.textContent || '')`),
     await js(`document.querySelector('#liveResults .res.live small')?.textContent || 'no results'`));
