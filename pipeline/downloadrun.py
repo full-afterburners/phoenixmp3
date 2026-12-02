@@ -992,7 +992,7 @@ class DownloadRun:
         self._stream([core.PY, str(PIPELINE / "fillgenres.py"), run_cfg], self._counted("genres", ("genre:",)))
         if s["replaygain"] and since:
             # beets doesn't always write the loudness values into files it couldn't match. This run's songs
-            # only: a library-wide write rewrote every MP3 each time, since ID3v2.3 (for iPods) has no
+            # only: a library-wide write rewrote every MP3 each time, since ID3v2.3 (for older players) has no
             # artist-sort frame and the sort name never "matched" the file
             added = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(since))
             # never music you put in the folder (its tags are only written by matching, as its folder allows)

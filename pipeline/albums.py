@@ -168,7 +168,7 @@ def give_cover(item, others: list) -> str:
         art, source = fetch_cover(item.mb_releasegroupid), "from the Cover Art Archive"
     if not art:
         return ""
-    mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for iPods
+    mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for older players (iPods)
     mf.art = art
     mf.save()
     try:   # the window caches thumbnails by path: drop this file's, so the new cover shows

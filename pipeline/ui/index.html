@@ -1959,7 +1959,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     return h("div", { class: "mode-switch" }, h("div", { class: "seg", role: "group", "aria-label": "How to find music" },
       [["search", "Search"], ["browse", "Browse by Genre"]].map(([m, t]) => h("button", { type: "button", "aria-pressed": String(getState.mode === m),
         onclick: () => { getState.mode = m; route(); } }, t))),
-      h("button", { class: "btn", type: "button", id: "importFolder", title: "Bring in music you already have: a folder, an old library, an iPod export", onclick: importFolder }, icon("folder"), "Import a Folder"));
+      h("button", { class: "btn", type: "button", id: "importFolder", title: "Bring in music you already have: a folder, an old library, a device export", onclick: importFolder }, icon("folder"), "Import a Folder"));
   }
   // Import music you already have (importfolder.py): pick a folder, see what would happen, then it runs like a download
   function importFolder() {
@@ -4794,7 +4794,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Music folders", "Where your music lives, where downloads go and how they're named, and backups have their own page.",
             h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => go("folder") }, icon("folder"), "Open Music Folders"))),
           pref("Square cover art", "Crops YouTube's wide thumbnails to square.", sw("square_art", "sqArt")),
-          pref("Small cover art", "Smaller files for old iPods.", sw("small_art", "smArt")),
+          pref("Small cover art", "Smaller covers for older players like iPods.", sw("small_art", "smArt")),
           pref("Even out loudness", "ReplayGain, so songs play at the same volume.", sw("replaygain", "rg")),
           pref("Playlist files", "Writes an .m3u8 for each of My Playlists.", sw("playlist_files", "plf")),
           pref("Listen for vocals and instruments", "Hears singing, rapping, acoustic or electronic instruments and a dance beat, on your computer.", sw("sound_listen", "sndListen")))),

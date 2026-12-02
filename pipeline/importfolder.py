@@ -1,4 +1,4 @@
-# Imports music you already have (a folder, an iPod export, an old library) into the library, so it
+# Imports music you already have (a folder, a device export, an old library) into the library, so it
 # meshes with what phoenixmp3 downloads. app.pyw's scan_import_folder() calls scan(); an "import" job in
 # downloadrun.py calls stage(), then runs the usual tagging steps on the copies (MusicBrainz, albums,
 # genres, sound), then relink().
@@ -8,7 +8,8 @@
 #    .m4p files (can't be played outside iTunes: skipped); files that can't be read.
 #  - stage(plan, ...): copies (never moves) the chosen files into newdownloads. m4a and mp3 are copied
 #    as they are; FLAC, WAV, OGG, Opus, WMA and AIFF are converted to the format setting (AAC 256 kbps
-#    or MP3 V0) so iPods and other players can play them. A song you already have is replaced only when
+#    or MP3 V0) so every player can play them (planned: keep their own format by default and convert
+#    only when asked, like Scan Music Folder already does). A song you already have is replaced only when
 #    the folder's copy has a higher bitrate (with "keep the better copy"); the old file goes to the
 #    Recycle Bin and its YouTube link moves into the new file, so My Playlists still find it.
 #  - relink(): playlist files that listed a replaced song point at its new file.

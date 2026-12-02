@@ -2,6 +2,12 @@
 
 This is the technical side. The README in the top folder covers normal use.
 
+phoenixmp3 is a music library: one place for the music you already have (any folder, any format,
+scanned in place) and for music you download (YouTube, Spotify / Apple Music links, search), tagged
+from MusicBrainz, browsable (albums, artists, genres, the Explore map), with a playlist builder and
+plain files (tagged songs, .m3u8 playlists) any player or device can use. It started as a YouTube
+downloader for an iPod; the ID3v2.3 and small-cover settings remain from that, for older players.
+
 ## Music you put in a folder
 
 Scan Music Folder (a card's Scan for New Songs on the Music Folders page) works in place:
@@ -24,7 +30,8 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
 
 1. The files arrive. yt-dlp downloads the audio with the YouTube thumbnail and basic tags
    embedded (for AAC it keeps YouTube's own ~128 kbps stream; MP3 is converted at LAME V2).
-   Import a Folder copies your files (converting formats the app doesn't keep).
+   Import a Folder copies your files (for now converting FLAC/WAV/OGG/Opus/WMA/AIFF to the format
+   setting; planned: music you didn't download keeps its own format unless you ask to convert).
 2. `squareart.py` crops the thumbnail to a square (500 px, or 300 with the smaller art setting).
 3. `cleantitles.py` tidies the tags, e.g. "Caamp - Moonsmoke (Official Audio)" becomes
    "Moonsmoke". It only removes repeated artist names and things like "(Official Video)",

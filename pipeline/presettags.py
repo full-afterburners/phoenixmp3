@@ -37,7 +37,7 @@ def disc_size(release: dict, disc: int | None, downloaded: Counter) -> int:
 
 
 def preset(path: Path, track: dict, release: dict | None, disc_sizes: Counter) -> None:
-    f = MediaFile(str(path), id3v23=True)   # MP3s stay ID3v2.3 for old iPods
+    f = MediaFile(str(path), id3v23=True)   # MP3s stay ID3v2.3 for older players (iPods)
     f.title = track["title"]
     f.artist = track["artist"]
     f.mb_trackid = track["recording_id"]

@@ -298,7 +298,7 @@ def put_art(item, art: bytes | None) -> None:
     from mediafile import MediaFile
 
     import appdata
-    mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for iPods
+    mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for older players (iPods)
     if art:
         mf.art = art
     else:

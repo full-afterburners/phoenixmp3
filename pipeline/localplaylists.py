@@ -1,5 +1,5 @@
 # Playlist files for the Playlist Builder: the .m3u8 files in <music folder>\Playlists, the same
-# folder writeplaylists.py fills for My Playlists, so every player (and iPod tool) sees them.
+# folder writeplaylists.py fills for My Playlists, so every player and sync tool sees them.
 #  - list(): every playlist file, with how many songs it has and whether it belongs to one of
 #    My Playlists ("synced": Update My Playlists rewrites it, so the builder opens it read-only)
 #  - read(name): its songs as library ids (lines matched to library files; others are counted)

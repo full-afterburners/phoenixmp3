@@ -116,7 +116,7 @@ def process_mp3(path):
         changed = True
     if not changed:
         return "ok already"
-    tags.save(path, v2_version=3)  # older iPods need ID3v2.3
+    tags.save(path, v2_version=3)  # older players (iPods) need ID3v2.3
     return "squared"
 
 

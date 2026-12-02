@@ -1,7 +1,11 @@
 
 #  phoenixmp3
 
-Takes youtube playlists, albums or singles and downloades the audio. Tags them with metadata from musicbraniz so they are ready to use on any device.
+All your music in one place. phoenixmp3 brings in the music you already have, whatever folder
+it's in and whatever format it is, lets you download more (from YouTube, or by pasting a Spotify or
+Apple Music link), and tags everything with MusicBrainz so it all looks right. Then you can look
+through your library by album, artist, genre or sound, build playlists, and take it with you on
+your phone, an iPod or any other player.
 
 
 ## Getting it
@@ -14,17 +18,46 @@ Before you unzip it, right-click the zip, go to Properties and tick "Unblock" at
 bottom. Otherwise Windows complains about every file. Then right-click it again,
 choose Extract All, and put the folder wherever you want to keep it.
 
-Open the folder and double-click phoenixmp3. The first time, it asks where your music should
-live: pick any folder (one that already has your music is fine, on any drive) or let it make a
+Open the folder and double-click phoenixmp3. The first time, it asks where your music
+lives: pick any folder (one that already has your music is fine, on any drive) or let it make a
 music_library folder next to the app. The app itself lives in a hidden pipeline folder.
 
-## Using it
+phoenixmp3 needs Microsoft Edge WebView2, which comes with Windows 11 and with Edge on
+Windows 10. If it's missing, phoenixmp3 says so and offers Microsoft's download page.
+
+## Your music
+
+Music Folders, at the bottom of the sidebar, shows each music folder as a card:
+- **Scan for New Songs** brings in the music in that folder (a CD collection, an old library,
+  whatever you've got). It shows what it found first, and the songs stay exactly where they are,
+  in their own format (FLAC, WAV, OGG and the rest included): nothing is moved, renamed or
+  converted. Songs more than 6 folders down are left out unless you tick them.
+- **Matching** decides how much MusicBrainz may change that music: Off (leaves your files alone),
+  Fill gaps (keeps your tags, fills in what's missing) or Full (sets every tag). Set folder by
+  folder gives any folder inside its own setting. A folder of a whole CD is matched as one album.
+- **Move…** copies your music somewhere else and keeps using the same library; **Use Another
+  Folder…** starts a new library somewhere else or opens one saved there.
+- **Add a Music Folder…** adds another folder, on another drive if you like. If its drive is
+  unplugged, its songs just wait; **Locate…** finds it again if it comes back under another letter.
+- A copy of your library is saved inside the main music folder after every change, so after a
+  reinstall or on another PC, picking that folder offers to restore it. You can name any folder.
+
+**Import a Folder** (on Get Music or the Music Folders page) is the other way in: it *copies*
+music from somewhere else (a USB stick, an old library) into your music folder, and skips songs you
+already have unless the folder's copy is better quality. It keeps the tags and cover the files
+already have; MusicBrainz only fills in what's missing (untick "Keep the tags these files already
+have" on the import sheet to turn this off). Right now Import a Folder keeps M4A and MP3 files as
+they are but converts the other formats (FLAC, WAV, OGG, Opus, WMA, AIFF…) to your format setting.
+That's changing: music you didn't download will stay in its own format unless you ask for it to
+be converted. Scan for New Songs already works that way.
+
+## Getting more music
 
 Go to Get Music and search for an album, song or artist, or paste a YouTube, Spotify or
 Apple Music link. Pick the album (and the edition, if there's more than one), tick the songs you want and
 hit Download. Click an artist's name to see their profile with all their albums. You can
 watch it work in Activity. Downloads go into your music folder (or the downloads folder inside
-it). Show in Folder on an album opens it at that album.
+it), as AAC or MP3 (Preferences).
 
 A Spotify or Apple Music link (a playlist, album or song) downloads its songs from YouTube Music:
 each song is looked for there by artist, version and length, and songs without a safe match are
@@ -39,29 +72,30 @@ closest uploads and why each was turned down ("different version: Classic Versio
 "different artist"). Listen first if you like, then pick one, skip the song, or decide later.
 A pick is downloaded like the rest of its album or playlist. Look Again in Activity opens the list.
 
-Music Folders, at the bottom of the sidebar, shows each music folder as a card:
-- **Scan for New Songs** brings in music you put in that folder yourself (a CD collection, an old
-  library). It shows what it found first, and the songs stay exactly where they are: nothing is
-  moved, renamed or converted. Songs more than 6 folders down are left out unless you tick them.
-- **Matching** decides how much MusicBrainz may change that music: Off (leaves your files alone),
-  Fill gaps (keeps your tags, fills in what's missing) or Full (sets every tag). Set folder by
-  folder gives any folder inside its own setting. A folder of a whole CD is matched as one album.
-- **Move…** copies your music somewhere else and keeps using the same library; **Use Another
-  Folder…** starts a new library somewhere else or opens one saved there.
-- **Add a Music Folder…** adds another folder, on another drive if you like. If its drive is
-  unplugged, its songs just wait; **Locate…** finds it again if it comes back under another letter.
-- A copy of your library is saved inside the main music folder after every change, so after a
-  reinstall or on another PC, picking that folder offers to restore it. You can name any folder.
+If there are YouTube playlists you keep adding songs to, add them in My Playlists. After that,
+Update checks those playlists for new songs and downloads them.
 
-If there are playlists you keep adding songs to, add them in My Playlists. After that,
-Update checks those playlists for new songs that have been added and downloads them.
+## Looking through it
 
-Preferences has the format (AAC or MP3) and the rest of the settings; where songs go and how
-they're named is on the Music Folders page. Songs MusicBrainz couldn't match keep YouTube's
-tags; Preferences > Songs without a match looks them up again (or checks every song again with
-the current rules). Music you import with Import a Folder (Get Music or the Music Folders page)
-keeps the tags and cover it already has; MusicBrainz only fills in what's missing (untick "Keep the
-tags these files already have" on the import sheet to turn this off).
+- **Albums** opens on a wall of every cover, sorted by colour (or switch to a grid). Click one to
+  see it, play it or open the album. Complete Albums lights up the albums you have every song of.
+- **Artists** shows everyone in your library, ringed in their main genre's colour. An artist's page
+  has their albums, their sound compared with the rest of your library, and who they sound like.
+- **Songs** lists every song; **Genres** shows your library as a genre chart, and Browse by Genre on
+  Get Music shows popular albums in any genre.
+- **Explore** puts every song on a map where songs that sound alike sit together, and has a
+  table, a timeline of genres by year, an artist map, a genre treemap and sound comparisons. phoenixmp3
+  listens to each song once (tempo, energy, mood, vocals, rap, acoustic, electronic, dance) to place it.
+
+## Playlists
+
+Circle songs on the Explore map (or pick them from the table) to start a playlist, or open the
+**Playlist Builder**: add songs by search or mood, get suggestions that fit what's already there, and
+save it. Playlists are saved as .m3u8 files in the Playlists folder inside your music folder, so other
+players can use them too. My Playlists lists every playlist file under Playlist Files, and you can
+play or edit any of them.
+
+## Fixing tags
 
 To fix a song's tags yourself, click the pencil on its row (or Edit on an album page, or tick
 several songs and click Edit). You can change the title, artist, album, year, track number,
@@ -73,16 +107,25 @@ you've edited and can unlock them all. Right after saving, Undo puts the last ed
 Re-file Genre on an album page picks the album's genre again with your genre settings,
 showing what would change first.
 
+Songs MusicBrainz couldn't match keep the tags they came with; Preferences > Songs without a
+match looks them up again (or checks every song again with the current rules).
+
 Genres come from MusicBrainz (and Discogs and Wikidata when MusicBrainz has nothing). Last.fm
 used to supply them, but since December 2026 it only answers apps with a paid Last.fm Pro key.
 Songs you already had keep the genres Last.fm gave them. If you have Last.fm Pro, paste your
-own API key in Preferences > Genres and Last.fm is used again. Artist pages now get their
+own API key in Preferences > Genres and Last.fm is used again. Artist pages get their
 bio from Wikipedia, tags from MusicBrainz, and listeners and top songs from ListenBrainz, and
 search puts the most played first by asking YouTube Music. Popular albums in Browse by
 Genre come from ListenBrainz.
 
-phoenixmp3 needs Microsoft Edge WebView2, which comes with Windows 11 and with Edge on
-Windows 10. If it's missing, phoenixmp3 says so and offers Microsoft's download page.
+## Taking it with you
+
+Everything phoenixmp3 keeps is ordinary files in your music folder: tagged songs with their covers
+and .m3u8 playlists, so any player or sync tool can use them. Downloads are made to work on older
+players too: MP3s get ID3v2.3 tags, which old iPods need, and Preferences > Small cover art makes
+the covers smaller.
+
+## Staying up to date
 
 YouTube changes stuff every now and then, which breaks downloading. phoenixmp3 keeps
 its YouTube downloader (yt-dlp) up to date by itself, once a day; Preferences > Updates
