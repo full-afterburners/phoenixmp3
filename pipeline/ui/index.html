@@ -936,7 +936,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 @media (max-width: 900px) { .bl-split { grid-template-columns: minmax(0, 1fr); } .bl-genres, .bl-table .bl-genres { height: auto; max-height: 180px; } }
 .bl-tnum { width: 62px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); color: var(--ink); font: inherit; padding: 0 8px; }
 .bl-tscroll { height: clamp(420px, calc(100vh - 290px), 820px); overflow: auto; border-radius: 10px; border: 1px solid var(--line); }
-.bl-tscroll .tbl { table-layout: fixed; min-width: 820px; }
+.bl-tscroll .tbl { table-layout: fixed; min-width: 1040px; }   /* the fixed columns (WIDTH in renderTable, ~806px) + room for the song */
 .bl-tscroll .tbl th { top: 0; }
 .bl-tscroll .tbl td { font-size: 13px; }
 .bl-tscroll .tbl td { height: 44px; }
@@ -3281,7 +3281,10 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // The map comes from playlistmap.py (Python builds it once per library change): areas named after their tags,
   // positions for three layouts, each song's similar songs, and how it sounds (energy, brightness, beat, mood,
   // BPM; ranked within YOUR library). Playlists are saved as .m3u8 files in the music folder's Playlists.
-  const MOODS = {   // e energy, m mood (darker..brighter), t tempo, d beat: ranks 0-1 within this library
+  // e energy, m mood (darker..brighter), t tempo, d beat: ranks 0-1 within this library; heard by soundtags.py
+  // (listening on): v vocals, r rap/spoken, el electronic (low = acoustic), dn danceable
+  const HEARD_KEYS = ["v", "r", "el", "dn"];
+  const MOODS = {
     rainy: { e: [0, .4], m: [0, .5], tags: ["acoustic", "piano", "jazz", "mellow", "sad", "chill", "ambient", "lo-fi"], say: "calm and darker" },
     calm: { e: [0, .35], tags: ["chill", "mellow", "acoustic", "ambient"], say: "calm" },
     chill: { e: [0, .45], tags: ["chill", "lo-fi", "mellow", "chillout"], say: "calm" },
@@ -3291,14 +3294,19 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     gym: { e: [.7, 1], t: [.55, 1], tags: ["workout", "edm", "hard rock", "metal", "rap", "dance"], say: "loud and fast" },
     workout: { e: [.7, 1], t: [.55, 1], tags: ["workout", "edm", "dance", "rap"], say: "loud and fast" },
     energetic: { e: [.7, 1], tags: ["upbeat", "energetic"], say: "loud" },
-    party: { e: [.6, 1], d: [.6, 1], tags: ["party", "dance", "club", "house"], say: "loud with a strong beat" },
-    dance: { d: [.6, 1], e: [.5, 1], tags: ["dance", "house", "disco", "club"], say: "strong beat" },
-    focus: { e: [0, .5], tags: ["instrumental", "ambient", "lo-fi", "jazz", "piano"], say: "calm, fewer words" },
-    study: { e: [0, .5], tags: ["instrumental", "lo-fi", "ambient", "classical"], say: "calm, fewer words" },
+    party: { e: [.6, 1], dn: [.6, 1], tags: ["party", "dance", "club", "house"], say: "loud and danceable" },
+    dance: { dn: [.65, 1], e: [.4, 1], tags: ["dance", "house", "disco", "club"], say: "danceable" },
+    focus: { e: [0, .5], v: [0, .4], tags: ["instrumental", "ambient", "lo-fi", "jazz", "piano"], say: "calm, few or no vocals" },
+    study: { e: [0, .5], v: [0, .35], tags: ["instrumental", "lo-fi", "ambient", "classical"], say: "calm, few or no vocals" },
     sleep: { e: [0, .2], t: [0, .45], tags: ["ambient", "piano", "sleep"], say: "very calm and slow" },
+    acoustic: { el: [0, .3], e: [0, .65], tags: ["acoustic", "folk", "singer-songwriter", "unplugged"], say: "acoustic instruments, not loud" },
+    instrumental: { v: [0, .2], tags: ["instrumental", "classical", "jazz", "post-rock", "soundtrack"], say: "no singing" },
+    rap: { r: [.75, 1], tags: ["rap", "hip-hop", "hip hop", "trap"], say: "rapping" },
+    electronic: { el: [.75, 1], tags: ["electronic", "edm", "house", "techno", "synthpop"], say: "electronic sounds" },
   };
-  Object.assign(MOODS, { rain: MOODS.rainy, relax: MOODS.calm, relaxing: MOODS.calm, pump: MOODS.gym, hype: MOODS.energetic, upbeat: MOODS.happy });
-  const MOOD_CHIPS = ["rainy", "calm", "sad", "happy", "focus", "gym", "party"];
+  Object.assign(MOODS, { rain: MOODS.rainy, relax: MOODS.calm, relaxing: MOODS.calm, pump: MOODS.gym, hype: MOODS.energetic, upbeat: MOODS.happy,
+    unplugged: MOODS.acoustic, "hip hop": MOODS.rap, edm: MOODS.electronic });
+  const MOOD_CHIPS = ["rainy", "calm", "sad", "happy", "focus", "acoustic", "gym", "party"];
   const BX = { forL: null, loading: null, S: [], byId: new Map(), areas: [], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
   const PL = (() => { try { const s = JSON.parse(localStorage.getItem("phx-builder") || "null");
     if (s && Array.isArray(s.ids)) return { ids: s.ids, name: s.name || "New playlist", from: s.from || "", past: [] }; } catch (e) {}
@@ -3349,7 +3357,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       pos[k] = S.length; S.push({ ...m, t: s.t, a: s.a, al: s.al, alb: s.alb, len: s.len, g: s.g, yr: s.y, add: s.add, tm: new Map(m.tags) }); });
     S.forEach(s => { s.nb = s.nb.map(j => pos[j]).filter(j => j >= 0); });
     BX.S = S; BX.byId = new Map(S.map(s => [s.id, s])); BX.areas = d.areas || [];
-    BX.measured = d.measured || 0; BX.total = d.total || S.length;
+    BX.measured = d.measured || 0; BX.heard = d.heard || 0; BX.total = d.total || S.length;
     BX.tagCount = new Map(); S.forEach(s => s.tags.forEach(([t]) => BX.tagCount.set(t, (BX.tagCount.get(t) || 0) + 1)));
     BX.common = new Set([...(d.common || []), ...[...BX.tagCount].filter(([, n]) => n > S.length * 0.6).map(([t]) => t)]);
     BX.bpmRank = new Map(); S.slice().sort((a, b) => a.bpm - b.bpm).forEach((s, i) => BX.bpmRank.set(s.id, i / Math.max(1, S.length - 1)));
@@ -3370,8 +3378,13 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     return [...w].sort((a, b) => b[1] - a[1]).slice(0, n).map(([t]) => t);
   }
   function inMood(s, mood) {
-    const v = { e: s.e, m: s.m, d: s.d, t: BX.bpmRank.get(s.id) ?? .5 };
-    return ["e", "m", "d", "t"].every(k => !mood[k] || (v[k] >= mood[k][0] && v[k] <= mood[k][1]));
+    const v = { e: s.e, m: s.m, d: s.d, t: BX.bpmRank.get(s.id) ?? .5, v: s.v, r: s.r, el: s.el, dn: s.dn };
+    let keys = ["e", "m", "d", "t", ...HEARD_KEYS].filter(k => mood[k]);
+    if (!s.ls && keys.some(k => HEARD_KEYS.includes(k))) {   // not heard yet: judged on the rest, or left out if that's all there is
+      keys = keys.filter(k => !HEARD_KEYS.includes(k));
+      if (!keys.length) return false;
+    }
+    return keys.every(k => v[k] >= mood[k][0] && v[k] <= mood[k][1]);
   }
   const songCover = s => cover(L.albums[s.alb], "art");
 
@@ -3418,11 +3431,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // ---- the map ----
   // Custom layout: any two of the table's attributes, each ranked within your library (so the dots spread evenly)
   const AXIS_ATTRS = { e: ["Energy", "calmer", "louder"], m: ["Mood", "darker", "brighter"], d: ["Beat", "looser", "steadier beat"],
-    b: ["Bright", "warmer", "brighter sound"], bpm: ["BPM", "slower", "faster"], len: ["Length", "shorter", "longer"], y: ["Year", "older", "newer"],
+    b: ["Bright", "warmer", "brighter sound"], v: ["Vocals", "instrumental", "vocals"], r: ["Rap", "sung", "rapped"],
+    el: ["Electronic", "acoustic", "electronic"], dn: ["Dance", "still", "danceable"], bpm: ["BPM", "slower", "faster"], len: ["Length", "shorter", "longer"], y: ["Year", "older", "newer"],
     tags: ["Two tags…", "", ""] };   // tags: one tag at each end (CUSTOM.xt / .yt), songs placed by how much they lean to either
   const CUSTOM = (() => { const base = { x: "y", y: "e", xt: ["", ""], yt: ["", ""] };
     try { const c = JSON.parse(localStorage.getItem("phx-builder-axes") || "null"); if (c && AXIS_ATTRS[c.x] && AXIS_ATTRS[c.y]) return { ...base, ...c }; } catch (e) {} return base; })();
-  const attrVal = (s, k, which) => k === "tags" ? (tagAxis(which).get(s.id) ?? .5) : ["e", "m", "d", "b"].includes(k) ? s[k] : (BX.rank?.[k]?.get(s.id) ?? .5);
+  const attrVal = (s, k, which) => k === "tags" ? (tagAxis(which).get(s.id) ?? .5) : ["e", "m", "d", "b", "v", "r", "el", "dn"].includes(k) ? s[k] : (BX.rank?.[k]?.get(s.id) ?? .5);
   // A tag axis: each song's lean, (weight of the far tag) - (weight of the near tag) from its kept Last.fm tags.
   // A song with neither leans half as far as its similar songs that have one. Then ranked (ties share a rank),
   // so the dots spread across the map instead of piling up at the two ends.
@@ -3469,7 +3483,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     requestAnimationFrame(animateMap);
   }
   // the mockup only (never the app): where each song sits on the map now, for dev/gui-mockup/tests/builder_test.mjs
-  if (!IN_APP) window.__phxMap = () => BX.S.map((s, i) => ({ tm: Object.fromEntries(s.tm), x: MAP.cur?.[i]?.[0], y: MAP.cur?.[i]?.[1] }));
+  if (!IN_APP) window.__phxMap = () => BX.S.map((s, i) => ({ tm: Object.fromEntries(s.tm), x: MAP.cur?.[i]?.[0], y: MAP.cur?.[i]?.[1], el: s.el, ls: s.ls }));
   const BL_PAD = 40;
   function mapScreen(v) {   // the whole stage is the map; the circled-songs panel opens on the side away from the loop
     return [BL_PAD + v[0] * (MAP.W - 2 * BL_PAD), BL_PAD + 18 + v[1] * (MAP.H - 2 * BL_PAD - 30)];
@@ -3627,7 +3641,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       const tip = $("blTip");
       if (i < 0) { tip.classList.remove("on"); return; }
       const s = BX.S[i], area = BX.areas[s.c]?.label;
-      tip.replaceChildren(songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a), h("span", {}, [s.g || area || "", s.bpm ? `${s.bpm} BPM` : ""].filter(Boolean).join(" · "))));
+      tip.replaceChildren(songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a), h("span", {}, [s.g || area || "", s.bpm ? `${s.bpm} BPM` : ""].filter(Boolean).join(" · ")),
+        s.hd?.length ? h("span", {}, `Heard: ${s.hd.join(", ")}`) : null));
       tip.classList.add("on");
       tip.style.left = Math.min(MAP.W - tip.offsetWidth - 8, x + 14) + "px"; tip.style.top = Math.max(8, y - 54) + "px";
     });
@@ -3826,6 +3841,10 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     ["m", "Mood", s => s.m, -1, "Darker (minor, dull) to brighter (major, sparkly), ranked against your other songs"],
     ["d", "Beat", s => s.d, -1, "How clear and steady the beat is, ranked"],
     ["b", "Bright", s => s.b, -1, "How much treble and sparkle, ranked"],
+    ["v", "Vocals", s => s.v, -1, "Singing or rapping heard, ranked (low = instrumental). Needs listening on (Preferences)"],
+    ["r", "Rap", s => s.r, -1, "Rapping or speech heard, ranked. Needs listening on (Preferences)"],
+    ["el", "Electronic", s => s.el, -1, "Electronic sounds over acoustic instruments, ranked (low = acoustic). Needs listening on (Preferences)"],
+    ["dn", "Dance", s => s.dn, -1, "Dance music heard plus a steady beat, ranked. Needs listening on (Preferences)"],
     ["len", "Length", s => s.len || 0, -1, ""]];
   function tableRows() {
     const words = norm(TB.q).split(" ").filter(Boolean), lo = rNum(TB.bpm0, 0), hi = rNum(TB.bpm1, 999), em = rNum(TB.e0, 0) / 100;
@@ -3840,11 +3859,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const rows = tableRows(), shown = rows.slice(0, TB.limit), inPl = new Set(PL.ids);
     $("blTCount").textContent = rNum(TB.bpm0, 0) > rNum(TB.bpm1, 999) ? "The lowest BPM is above the highest" : `${rows.length.toLocaleString()} of ${BX.S.length.toLocaleString()} songs`
       + (GF.size ? ` (${plural([...GF].filter(g => BX.S.some(s => genreOf(s) === g)).length, "genre")} hidden)` : "");
-    const WIDTH = { g: 86, c: 124, bpm: 52, e: 70, m: 70, d: 70, b: 70, len: 58 };   // the song column takes the rest
+    const WIDTH = { g: 86, c: 124, bpm: 52, e: 54, m: 54, d: 54, b: 54, v: 54, r: 54, el: 66, dn: 54, len: 58 };   // the song column takes the rest (.tbl min-width)
     $("blThead").replaceChildren(h("tr", {}, h("th", { style: "width:42px" }), ...TB_COLS.map(([k, name, , first, tip]) =>
       h("th", { class: "sortable", style: WIDTH[k] ? `width:${WIDTH[k]}px` : null, title: tip || null, "aria-sort": TB.sort === k ? (TB.dir > 0 ? "ascending" : "descending") : null,
         onclick: () => { TB.dir = TB.sort === k ? -TB.dir : first; TB.sort = k; renderTable(); } }, name + (TB.sort === k ? (TB.dir > 0 ? " ↑" : " ↓") : "")))));
     const bar = v => h("span", { class: "bl-bar-v" }, h("span", { style: `--v:${Math.round(v * 100)}%` }), h("small", {}, Math.round(v * 100)));
+    const heardBar = (s, v) => s.ls ? bar(v) : h("span", { class: "dim", title: "Not heard yet" }, "–");
     body.replaceChildren(...shown.map(s => { const mine = inPl.has(s.id), area = BX.areas[s.c];
       return h("tr", { class: "r" + (mine ? " in" : ""), onclick: e => { if (!e.target.closest("button")) showAlbumSide(s); } },
         h("td", {}, h("button", { type: "button", class: "bl-add", "aria-pressed": String(mine), "aria-label": `${mine ? "Remove" : "Add"} ${s.t}`, title: mine ? "In the playlist: click to take it out" : "Add to the playlist",
@@ -3853,8 +3873,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         h("td", { class: "dim" }, s.g || "–"),
         h("td", { class: "dim" }, area ? [h("i", { class: "bl-dot", style: `background:hsl(${area.hue},70%,55%)` }), area.label] : "–"),
         h("td", { class: "time" }, s.bpm || "–"), h("td", {}, bar(s.e)), h("td", {}, bar(s.m)), h("td", {}, bar(s.d)), h("td", {}, bar(s.b)),
+        ...["v", "r", "el", "dn"].map(k => h("td", {}, heardBar(s, s[k]))),
         h("td", { class: "time" }, mins(s.len || 0))); }),
-      ...(rows.length > shown.length ? [h("tr", {}, h("td", { colspan: 10, style: "text-align:center;padding:12px" },
+      ...(rows.length > shown.length ? [h("tr", {}, h("td", { colspan: 14, style: "text-align:center;padding:12px" },
         h("button", { type: "button", class: "btn small", onclick: () => { TB.limit += 300; renderTable(); } }, `Show more (${(rows.length - shown.length).toLocaleString()} left)`)))] : []));
   }
   function tableCard() {
@@ -3957,7 +3978,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   };
 
   // ---- sound fingerprints: average energy, mood, beat, brightness and tempo (ranks in your library) ----
-  const FP_AXES = [["Energy", s => s.e], ["Mood", s => s.m], ["Beat", s => s.d], ["Bright", s => s.b], ["Tempo", s => BX.bpmRank.get(s.id) ?? .5]];
+  const FP_AXES = [["Energy", s => s.e], ["Mood", s => s.m], ["Beat", s => s.d], ["Bright", s => s.b], ["Tempo", s => BX.bpmRank.get(s.id) ?? .5],
+    ["Vocals", s => s.v], ["Electronic", s => s.el]];
   const fingerprint = songs => FP_AXES.map(([, f]) => songs.length ? songs.reduce((t, s) => t + f(s), 0) / songs.length : .5);
   function radar(sets, size = 190) {   // sets: [{ v: [5 numbers 0-1], color, label, dash }]
     const c = size / 2, R = size / 2 - 28, pt = (k, v) => { const a = -Math.PI / 2 + k * 2 * Math.PI / FP_AXES.length; return [c + Math.cos(a) * R * v, c + Math.sin(a) * R * v]; };
@@ -4233,9 +4255,10 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   let soundAttr = "e";
   function renderSound() {
     const box = $("exSound"); if (!box) return;
-    const W = box.clientWidth, attrs = [["e", "Energy"], ["m", "Mood"], ["d", "Beat"], ["b", "Bright"], ["bpm", "BPM"]];
+    const W = box.clientWidth, attrs = [["e", "Energy"], ["m", "Mood"], ["d", "Beat"], ["b", "Bright"], ["bpm", "BPM"],
+      ["v", "Vocals"], ["r", "Rap"], ["el", "Electronic"], ["dn", "Dance"]];
     const val = s => soundAttr === "bpm" ? s.bpm : s[soundAttr];
-    const songs = shownSongs().filter(s => soundAttr !== "bpm" || s.bpm > 0);
+    const songs = shownSongs().filter(s => soundAttr === "bpm" ? s.bpm > 0 : !HEARD_KEYS.includes(soundAttr) || s.ls);
     const byG = new Map(); songs.forEach(s => (byG.get(genreOf(s)) || byG.set(genreOf(s), []).get(genreOf(s))).push(s));
     const genres = [...byG].filter(([, l]) => l.length >= 5).sort((a, b) => b[1].length - a[1].length).slice(0, 14);
     const [lo, hi] = soundAttr === "bpm" ? [60, 200] : [0, 1], bins = 40, rowH = 34, pad = 110, top = 24;
@@ -4256,7 +4279,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       grp.addEventListener("click", () => showSongsSide(null, list.slice().sort((a, b) => val(b) - val(a)), `${g}, by ${attrs.find(a => a[0] === soundAttr)[1].toLowerCase()}`, g));
       svg.append(grp);
     });
-    const ends = soundAttr === "bpm" ? ["60 BPM", "200 BPM"] : { e: ["calmer", "louder"], m: ["darker", "brighter"], d: ["looser", "steadier beat"], b: ["warmer", "brighter sound"] }[soundAttr];
+    const ends = soundAttr === "bpm" ? ["60 BPM", "200 BPM"] : AXIS_ATTRS[soundAttr].slice(1);   // the builder's axis words
     svg.append(svgEl("text", { x: pad, y: H - 12, class: "tick" }, ends[0]), svgEl("text", { x: W - 20, y: H - 12, "text-anchor": "end", class: "tick" }, ends[1]));
     box.replaceChildren(h("div", { class: "seg", role: "group", "aria-label": "Measurement" }, attrs.map(([k, n]) => h("button", { type: "button", "aria-pressed": String(soundAttr === k),
       onclick: () => { soundAttr = k; renderSound(); } }, n))), genres.length ? svg : h("p", { class: "note" }, "Not enough songs per genre to draw."));
@@ -4565,7 +4588,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
 
   // ---------- preferences ----------
-  const prefsState = { format: "aac", layout: "flat", pause: 10, square_art: true, small_art: false, playlist_files: false, replaygain: false, source: "album", family: "sound" };
+  const prefsState = { format: "aac", layout: "flat", pause: 10, square_art: true, small_art: false, playlist_files: false, replaygain: false, sound_listen: true, source: "album", family: "sound" };
   // In the app, settings are read from and saved to settings.json through Python (appsettings.py)
   function viewPrefsApp() {
     return later(apiReady.then(() => window.pywebview.api.get_settings()), prefsPage, "Loading your preferences…");
@@ -4626,7 +4649,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
   function soundStatus() {   // "640 of 670 measured", once the map is read
     const out = h("span", { class: "note", id: "soundStatus" }, "…");
-    builderData().then(() => { out.textContent = BX.total ? (BX.measured >= BX.total ? `All ${BX.total.toLocaleString()} measured` : `${BX.measured.toLocaleString()} of ${BX.total.toLocaleString()} measured`) : "No songs yet"; },
+    builderData().then(() => { out.textContent = BX.total ? (BX.measured >= BX.total ? `All ${BX.total.toLocaleString()} measured` : `${BX.measured.toLocaleString()} of ${BX.total.toLocaleString()} measured`)
+      + (BX.heard ? `, ${BX.heard >= BX.total ? "all" : BX.heard.toLocaleString()} heard` : "") : "No songs yet"; },
       () => { out.textContent = "Not available"; });
     return out;
   }
@@ -4724,7 +4748,10 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
           pref("Deleting songs", "Delete (on a song's row or an album page) sends the files to the Recycle Bin, so you can put them back from there.", h("span", {})),
           pref("Set by hand", "Fields you change in Edit (the pencil on a song's row, or Edit on an album) stay as you set them, and so do the tags of music you imported. Unlock them and phoenixmp3 works them out again.", handEdits()),
-          pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after downloads, up to 1,000 songs a run.", soundStatus()))),
+          pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after downloads, up to 1,000 songs a run.", soundStatus()),
+          pref("Listen for vocals and instruments", "Also hears whether a song has singing or rapping, acoustic or electronic instruments, and a dance beat, "
+            + "for the builder's moods and Explore. Done on your computer after downloads and imports, about a second a song (500 a run). "
+            + "Off: new songs skip it; what was already heard stays.", sw("sound_listen", "sndListen")))),
         h("div", { class: "group" }, h("h3", {}, "Genres"), h("div", { class: "card" },
           pref("Genre settings", "Which genres to use, where tags come from and how sub-genres group are set in the Genres tab, which shows how many songs a change moves.",
             h("button", { class: "btn", type: "button", onclick: () => go("genres") }, icon("chart"), "Open Genres")),
@@ -4769,7 +4796,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Square cover art", "Crops YouTube's wide thumbnails to square.", sw("square_art", "sqArt")),
           pref("Small cover art", "Smaller files for old iPods.", sw("small_art", "smArt")),
           pref("Even out loudness", "ReplayGain, so songs play at the same volume.", sw("replaygain", "rg")),
-          pref("Playlist files", "Writes an .m3u8 for each of My Playlists.", sw("playlist_files", "plf")))),
+          pref("Playlist files", "Writes an .m3u8 for each of My Playlists.", sw("playlist_files", "plf")),
+          pref("Listen for vocals and instruments", "Hears singing, rapping, acoustic or electronic instruments and a dance beat, on your computer.", sw("sound_listen", "sndListen")))),
         h("div", { class: "group" }, h("h3", {}, "Genres"), h("div", { class: "card" },
           pref("Look up tags by", "Album keeps every song on an album together.", seg("source", { track: "Song", album: "Album", artist: "Artist" })),
           pref("Group sub-genres by", "Music history puts dream pop under Rock; Sounds like puts it under Pop.", seg("family", { history: "Music history", sound: "Sounds like" })),

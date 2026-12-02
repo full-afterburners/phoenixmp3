@@ -21,7 +21,8 @@ $ZipName = ($Safe -replace '\s+', '-') + "-v$Version.zip"
 Write-Host "Building $AppName v$Version" -ForegroundColor Cyan
 
 foreach ($need in "python\pythonw.exe", "bin\ffmpeg.exe", "bin\ffprobe.exe", "bin\deno.exe",
-                  "bin\fpcalc.exe", "libs\beets", "yt-dlp-master\yt_dlp\__main__.py") {
+                  "bin\fpcalc.exe", "libs\beets", "yt-dlp-master\yt_dlp\__main__.py",
+                  "models\yamnet.npz", "models\yamnet_class_map.csv") {
     if (-not (Test-Path (Join-Path $Pipeline $need))) { throw "Missing pipeline\$need" }
 }
 
@@ -48,7 +49,7 @@ $Code = "core.py", "squareart.py", "cleantitles.py", "identify.py", "tagnames.py
         "app.pyw", "appdata.py", "appsettings.py", "installdir.py", "genrerules.py", "musicinfo.py", "downloadrun.py",
         "myplaylists.py", "playlistrun.py", "updates.py",
         # the Playlist Builder
-        "soundfeatures.py", "playlistmap.py", "localplaylists.py", "librarydelete.py", "importfolder.py",
+        "soundfeatures.py", "soundtags.py", "playlistmap.py", "localplaylists.py", "librarydelete.py", "importfolder.py",
         # the music folder anywhere: moving it, and music put in it by hand (added where it is)
         "librarymove.py", "inplace.py", "cdmatch.py"
 foreach ($f in $Code) { Copy-Item (Join-Path $Pipeline $f) (Join-Path $Stage "pipeline") }
@@ -64,7 +65,7 @@ foreach ($f in $UiFiles) {
     Copy-Item (Join-Path $Pipeline $f) $dest
 }
 
-foreach ($dir in "python", "bin", "libs", "yt-dlp-master") {
+foreach ($dir in "python", "bin", "libs", "yt-dlp-master", "models") {
     robocopy (Join-Path $Pipeline $dir) (Join-Path $Stage "pipeline\$dir") /E /XD __pycache__ test tests yt_dlp.previous /XF *.pyc *.previous /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying $dir failed (robocopy exit $LASTEXITCODE)" }
 }

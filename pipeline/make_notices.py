@@ -37,6 +37,13 @@ Inter typeface (pipeline\\ui\\fonts) - SIL Open Font License 1.1.
 proxy_tools 0.1.0 (pipeline\\libs\\proxy_tools, used by pywebview) - BSD
     licence, adapted from Werkzeug. https://github.com/jtushman/proxy_tools
 
+YAMNet sound classifier weights (pipeline\\models\\yamnet.npz, used by
+    soundtags.py) - Apache License 2.0, Copyright The TensorFlow Authors.
+    https://github.com/tensorflow/models/tree/master/research/audioset/yamnet
+    Converted from the published yamnet.h5 to numpy arrays (half precision).
+    The class names (pipeline\\models\\yamnet_class_map.csv) come from the
+    AudioSet ontology by Google, CC BY 4.0. https://research.google.com/audioset/
+
 Online services used: MusicBrainz (https://musicbrainz.org/), AcoustID
 (https://acoustid.org/), YouTube, Last.fm (https://www.last.fm/), the Cover
 Art Archive (https://coverartarchive.org/) and Wikidata / Wikimedia Commons

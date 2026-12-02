@@ -70,6 +70,7 @@ DEFAULTS = {
     "playlist_files": False,
     "replaygain": False,
     "keep_tags": True,        # Import a Folder / Scan Music Folder: the files' own tags stay, gaps get filled
+    "sound_listen": True,     # soundfeatures.py also hears vocals/instruments/dance (soundtags.py, ~1 s a song)
     "pause": 10,              # seconds between songs, so YouTube doesn't block us
 }
 LAYOUTS = {

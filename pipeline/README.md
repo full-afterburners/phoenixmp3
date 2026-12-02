@@ -99,6 +99,13 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    of audio (ffmpeg + numpy, about 0.25 s a song). The numbers go into the library
    only (`sound_*` fields), never into the files. New songs first, then older
    ones, at most 1000 a run; a replaced file is measured again.
+   With "Listen for vocals and instruments" on (Preferences > Library, the default)
+   it also runs `soundtags.py`: Google's YAMNet sound classifier (Apache-2.0),
+   ported to plain numpy, with its weights in `models\`. It scores how much singing,
+   rapping, acoustic instruments, electronic sounds and dance music it hears, and keeps
+   the top sounds heard (`sound_vocal`, `sound_speech`, `sound_acoustic`,
+   `sound_electronic`, `sound_dance`, `sound_heard`). About 0.85 s a song, at most
+   500 a run. A missing model file is reported once and the rest still runs.
 11. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
    saved playlist into `Playlists\` in the output folder.
 
@@ -175,7 +182,12 @@ The window's Playlist Builder page makes playlists from a map of your library.
 (cached in `cache/playlistmap.json` until the library changes): areas named after
 their most typical tags, three layouts (Sounds alike, Mood ×
 Energy, and Custom: any two measurements, the year, or a pair of tags per axis), each song's similar songs, and sound ranked within your library, so mood
-words like "rainy" or "gym" mean "compared with your other songs". Circling an area
+words like "rainy" or "gym" mean "compared with your other songs". The heard scores
+are ranked too (ties share a rank, since many songs score 0) and become Vocals, Rap,
+Electronic (acoustic at the low end) and Dance (dance music heard plus the beat): axes,
+table columns, two radar points, and moods such as focus (few vocals), acoustic, rap
+and party. Songs not heard yet sit in the middle and are left out of moods that
+need them. Circling an area
 picks songs spread over it with no artist taking over; Recipe (mood, required and
 banned tags, energy and BPM ranges, songs per artist) drives Refill, which grows the
 playlist from what's in it and stops before the vibe drifts. `localplaylists.py`

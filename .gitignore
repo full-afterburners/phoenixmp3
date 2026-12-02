@@ -1,6 +1,7 @@
 # Bundled dependencies. Too big for the repo, they go in the release zip.
 pipeline/bin/
 pipeline/libs/
+pipeline/models/
 pipeline/python/
 pipeline/yt-dlp-master/
 

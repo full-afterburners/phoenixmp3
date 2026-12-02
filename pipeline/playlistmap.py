@@ -10,6 +10,9 @@
 #  - similar songs: each song's NEIGHBOURS closest, searched in its own and the 2 nearest areas
 #  - sound: energy, brightness, pulse ranked 0-1 in this library, mood (major/minor leaning mixed
 #    with brightness and tempo), BPM. Songs not measured yet sit in the middle (0.5).
+#  - heard (soundtags.py, when listening is on): vocals, rap/spoken, electronic (minus acoustic) and
+#    dance (with the beat's pulse) ranked the same way, ties sharing a rank (many songs score 0),
+#    plus the top sounds heard. Songs not heard yet sit in the middle and are marked ("ls": false).
 # Cached in cache/playlistmap.json until the library changes (songs, tags or measurements).
 import hashlib
 import json
@@ -30,6 +33,9 @@ OPEN_WEIGHT = {"track": 1.0, "album": 0.8, "discogs": 0.8, "artist": 0.5, "wikid
 JUNK = {"vinyl", "albums", "testing", "test", "personal", "seen live", "totec radio", "favorites", "favourite", "favorite", "my music",
         "under 2000 listeners", "spotify", "check out", "awesome", "love", "loved"}
 SOUND = ("sound_bpm", "sound_energy", "sound_bright", "sound_pulse", "sound_modality")
+HEARD = ("sound_vocal", "sound_speech", "sound_acoustic", "sound_electronic", "sound_dance")   # soundtags.GROUPS
+HEARD_SHOWN = 3                  # top sounds sent to the page per song
+SOUND_WEIGHT = 0.5 * math.sqrt(5 / 9)   # nine sound columns weigh what the first five did, so tags still lead
 _lock = threading.Lock()
 
 
@@ -49,6 +55,31 @@ def clean(tag: str, artist: str) -> str | None:
 
 def rank01(v):
     return v.argsort().argsort() / max(1, len(v) - 1)
+
+
+def rank_ties(v):
+    """rank01, but equal values share their average rank (a heard score is often exactly 0)."""
+    _, inv, counts = np.unique(v, return_inverse=True, return_counts=True)
+    first = np.concatenate([[0], np.cumsum(counts)[:-1]])
+    return (first + (counts - 1) / 2)[inv] / max(1, len(v) - 1)
+
+
+def _floats(a: dict, keys) -> dict | None:
+    """The keys as floats, or None unless every one is there."""
+    out = {}
+    for k in keys:
+        try:
+            out[k] = float(a[k])
+        except (KeyError, TypeError, ValueError):
+            return None
+    return out
+
+
+def _heard_names(raw) -> list:
+    try:
+        return [str(n) for n, _ in json.loads(raw or "[]")][:HEARD_SHOWN]
+    except (ValueError, TypeError):
+        return []
 
 
 def _read():
@@ -80,13 +111,8 @@ def _read():
                 c = clean(t, artist)
                 if c:
                     bag[c] = max(bag.get(c, 0), w)
-        snd = {}
-        for k in SOUND:
-            try:
-                snd[k] = float(a[k])
-            except (KeyError, TypeError, ValueError):
-                pass
-        songs.append({"id": rid, "a": artist or "", "bag": bag, "snd": snd if len(snd) == len(SOUND) else None})
+        songs.append({"id": rid, "a": artist or "", "bag": bag, "snd": _floats(a, SOUND),
+                      "heard": _floats(a, HEARD), "hd": _heard_names(a.get("sound_heard"))})
     return songs
 
 
@@ -97,7 +123,7 @@ def signature() -> str:
     with appdata.open_db() as db:
         a = db.execute("select count(*), coalesce(max(id), 0), coalesce(sum(id), 0) from items").fetchone()
         b = db.execute("select count(*), coalesce(sum(length(value)), 0) from item_attributes "
-                       "where key in ('lastfm_key', 'open_tags_key', 'sound_of')").fetchone()
+                       "where key in ('lastfm_key', 'open_tags_key', 'sound_of', 'sound_heard_of')").fetchone()
     return hashlib.sha1(json.dumps([a, b, DIMS, NEIGHBOURS]).encode()).hexdigest()[:16]
 
 
@@ -114,7 +140,25 @@ def sound_table(songs):
         bp = get("sound_bpm")
         out["m"][have] = rank01(z(get("sound_modality")) + 0.5 * z(get("sound_bright")) + 0.3 * z(np.log2(np.maximum(bp, 1))))
         bpm[have] = bp
+    out.update(heard_table(songs, out["d"]))
     return out, bpm
+
+
+def heard_table(songs, pulse):
+    """Ranked 0-1 vocals (v), rap/spoken (r), electronic over acoustic (el) and danceable (dn: dance
+    music heard plus the beat's pulse rank); 0.5 for songs not heard yet."""
+    n = len(songs)
+    out = {k: np.full(n, 0.5) for k in ("v", "r", "el", "dn")}
+    have = [i for i, s in enumerate(songs) if s["heard"]]
+    if len(have) < 2:
+        return out
+    get = lambda k: np.array([songs[i]["heard"][k] for i in have])
+    z = lambda v: (v - v.mean()) / (v.std() or 1)
+    out["v"][have] = rank_ties(get("sound_vocal"))
+    out["r"][have] = rank_ties(get("sound_speech"))
+    out["el"][have] = rank_ties(get("sound_electronic") - get("sound_acoustic"))
+    out["dn"][have] = rank_ties(z(get("sound_dance")) + 0.5 * z(pulse[have]))
+    return out
 
 
 def fingerprints(songs, snd, bpm):
@@ -141,8 +185,8 @@ def fingerprints(songs, snd, bpm):
     T = X @ Vt[:k].T
     T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
     tempo = rank01(bpm) if bpm.any() else np.full(n, 0.5)
-    F = np.stack([snd["e"], snd["b"], snd["d"], snd["m"], tempo], 1).astype(np.float32)
-    E = np.hstack([T * 0.85, (F - 0.5) * 0.5])   # tags lead, sound refines
+    F = np.stack([snd["e"], snd["b"], snd["d"], snd["m"], tempo, snd["v"], snd["r"], snd["el"], snd["dn"]], 1).astype(np.float32)
+    E = np.hstack([T * 0.85, (F - 0.5) * SOUND_WEIGHT])   # tags lead, sound refines (unheard songs add 0)
     E /= np.maximum(np.linalg.norm(E, axis=1, keepdims=True), 1e-9)
     return X, vocab, E
 
@@ -267,10 +311,12 @@ def build() -> dict:
                     "c": int(lab[i]),
                     "nb": nbrs[i], "tags": tags, "bpm": round(float(bpm[i])),
                     "e": round(float(snd["e"][i]), 3), "b": round(float(snd["b"][i]), 3),
-                    "d": round(float(snd["d"][i]), 3), "m": round(float(snd["m"][i]), 3), "ms": bool(s["snd"])})
+                    "d": round(float(snd["d"][i]), 3), "m": round(float(snd["m"][i]), 3), "ms": bool(s["snd"]),
+                    "v": round(float(snd["v"][i]), 3), "r": round(float(snd["r"][i]), 3), "el": round(float(snd["el"][i]), 3),
+                    "dn": round(float(snd["dn"][i]), 3), "ls": bool(s["heard"]), "hd": s["hd"]})
     return {"songs": out, "areas": areas,
             "common": [t for t, k2 in df.items() if k2 > n * 0.6],   # tags most songs have: useless for searching
-            "measured": sum(1 for s in songs if s["snd"]), "total": n}
+            "measured": sum(1 for s in songs if s["snd"]), "heard": sum(1 for s in songs if s["heard"]), "total": n}
 
 
 def load() -> dict:
