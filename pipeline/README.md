@@ -29,7 +29,7 @@ Every way in (a pasted link, a search, Import a Folder) puts files in `newdownlo
 runs the same steps (Scan Music Folder is different: see "Music you put in a folder" above):
 
 1. The files arrive. yt-dlp downloads the audio with the YouTube thumbnail and basic tags
-   embedded (for AAC it keeps YouTube's own ~128 kbps stream; MP3 is converted at LAME V2).
+   embedded (for AAC it keeps YouTube's own ~128 kbps stream; MP3 is converted at LAME V0).
    Import a Folder copies your files in their own format (converting FLAC/WAV/OGG/Opus/WMA/AIFF to
    the format setting only when the import sheet's "Convert" box is ticked).
 2. `squareart.py` crops the thumbnail to a square at the "Cover size in files" setting (300, 500

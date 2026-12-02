@@ -721,7 +721,9 @@ class DownloadRun:
         retry: songs YouTube won't serve (unavailable or age-restricted) are looked for elsewhere afterwards,
         so they show as "retry" instead of failed until that's done."""
         if s["format"] == "mp3":
-            fmt_args = ["-f", "bestaudio", "-x", "--audio-format", "mp3", "--audio-quality", "2"]
+            # LAME V0 (~245 kbps), as Import a Folder converts: the source is lossy already, so the
+            # re-encode should lose as little more as it can
+            fmt_args = ["-f", "bestaudio", "-x", "--audio-format", "mp3", "--audio-quality", "0"]
         else:
             fmt_args = ["-f", "bestaudio[ext=m4a]/bestaudio", "-x", "--audio-format", "m4a", "--audio-quality", "160K"]
         pause = int(s.get("pause") or 0)
