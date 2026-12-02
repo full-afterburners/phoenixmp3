@@ -52,6 +52,8 @@ MASTER_Q = 2                      # ffmpeg JPEG quality (2 best .. 31 worst)
 FILE_Q = 3
 SAME_AS_FILES = core.ART_SAME_AS_FILES   # art_keep: masters no bigger than the file covers (a tiny app)
 NO_LIMIT = 10 ** 6                # "Original size": no cover is ever big enough not to look further
+ENOUGH_SHARE = 0.95               # a cover this close to the kept size is done (CAA's "1200" covers are often 1190-1199)
+BETTER_BY = 1.1                   # a new cover replaces one only when this much bigger: no file rewrites for a few px
 _last_cover = [0.0]
 _session = [None]
 
@@ -165,13 +167,13 @@ def keep_px(s: dict) -> int:
 
 
 def enough(keep: int) -> int:
-    """A cover this big needs nothing better: the kept size; for Original, none is (always look)."""
-    return keep if keep > 0 else NO_LIMIT
+    """A cover this big needs nothing better: about the kept size (ENOUGH_SHARE); for Original, none is (always look)."""
+    return int(keep * ENOUGH_SHARE) if keep > 0 else NO_LIMIT
 
 
 def pick(have_px: int, sources: list, measure=edge, good: int = GOOD_PX) -> tuple[str | None, bytes | None, list[str]]:
-    """The first source whose picture is bigger than have_px: (label, picture, problems). Nothing is asked
-    when have_px is already good. A source that fails is skipped and named in problems."""
+    """The first source whose picture is clearly bigger than have_px (BETTER_BY): (label, picture, problems).
+    Nothing is asked when have_px is already good. A source that fails is skipped and named in problems."""
     problems: list[str] = []
     if have_px >= good:
         return None, None, problems
@@ -181,7 +183,7 @@ def pick(have_px: int, sources: list, measure=edge, good: int = GOOD_PX) -> tupl
         except (OSError, RuntimeError, ValueError) as e:   # offline, refused, not a picture
             problems.append(f"{label} ({e})")
             continue
-        if data and measure(data) > have_px:
+        if data and measure(data) > have_px * BETTER_BY:
             return label, data, problems
     return None, None, problems
 
@@ -355,8 +357,9 @@ def album_master(songs: list, root: Path, keep: int, fresh: bool) -> tuple[str |
                ("YouTube", lambda: youtube(next((v for it in ours if (v := _video(it))), None)))]
     label, data, problems = pick(max(file_px, known_px), sources, good=enough(keep))
     if data:
-        return store(data, root, keep), f"from {label}", problems
-    if have and file_px > known_px:   # the files' own art beats what the app had (or it had none)
+        h = store(data, root, keep)
+        return h, "" if h == known else f"from {label}", problems   # the same cover again isn't news
+    if have and (not known or file_px > known_px * BETTER_BY):   # the files' own art beats what the app had
         return store(have, root, keep), "from the files", problems
     return known, "", problems
 

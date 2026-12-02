@@ -278,6 +278,29 @@ def test_bigger_file_art_beats_a_smaller_master(world):
     assert coverart.edge(coverart.read_master(world["root"], song["phx_art"])) == 1200
 
 
+@needs_ffmpeg
+def test_a_cover_a_few_px_short_of_1200_is_left_alone(world):
+    nearly = coverart.store(_picture(1196, 1196), world["root"], 1200)   # CAA's "1200" covers often are
+    song = Item(1, "rg1", phx_art=nearly, phx_art_file=f"{nearly}:500")
+    coverart.cover_album([song], world["root"], world["s"], fresh=True)
+    assert world["asked"] == [] and song["phx_art"] == nearly and world["written"] == {}
+
+
+@needs_ffmpeg
+def test_a_slightly_bigger_cover_doesnt_replace_one(world, capsys):
+    had = coverart.store(_picture(1000, 1000), world["root"], 1200)
+    song = Item(1, "rg1", phx_art=had, phx_art_file=f"{had}:500")
+    world["caa"] = _picture(1080, 1080, colour="blue")                    # under BETTER_BY: not worth rewriting files
+    coverart.cover_album([song], world["root"], world["s"], fresh=True)
+    assert world["asked"] and song["phx_art"] == had and world["written"] == {}
+    assert "from the Cover Art Archive" not in capsys.readouterr().out
+
+
+def test_enough_is_close_to_the_kept_size():
+    assert coverart.enough(1200) == 1140 and coverart.enough(300) == 285
+    assert coverart.enough(0) == coverart.NO_LIMIT
+
+
 def test_keep_px():
     assert coverart.keep_px({"art_keep": 1200, "file_art_size": 300}) == 1200
     assert coverart.keep_px({"art_keep": 0, "file_art_size": 300}) == 0
