@@ -349,6 +349,7 @@ def test_art_settings(saved, sizes):
 @pytest.mark.parametrize("path, want", [
     ("/art/0123456789abcdef/s.jpg", ("master", "0123456789abcdef", "s")),
     ("/art/0123456789abcdef/m.jpg", ("master", "0123456789abcdef", "m")),
+    ("/art/0123456789abcdef/l.jpg", ("master", "0123456789abcdef", "l")),   # the Wall Show on big screens
     ("/art/file/" + "a" * 40 + ".jpg?v=123", ("file", "a" * 40, "s")),
     ("/art/0123456789abcdef/x.jpg", None),
     ("/art/../library.db", None),

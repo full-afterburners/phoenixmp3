@@ -832,6 +832,16 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   background: linear-gradient(transparent, rgba(0, 0, 0, .82)); opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; pointer-events: none;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .al-wtile:hover .al-wlabel, .al-wtile:focus-visible .al-wlabel { opacity: 1; transform: none; }
+/* Wall Show (startShow): the page fades out over 1.5 s while the big wall fades in over a near-black
+   background; waking up brings the page back in 0.3 s. Soft top and bottom edges, like film credits. */
+.app { transition: opacity .3s ease; }
+body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
+.al-show { position: fixed; inset: 0; z-index: 90; overflow: hidden; background: #050506; cursor: none; opacity: 0; transform: scale(.97);
+  transition: opacity 1.5s ease, transform 2.4s cubic-bezier(.16, 1, .3, 1);
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+.al-show.on { opacity: 1; transform: none; }
+.al-srow { position: absolute; left: 0; right: 0; top: 0; display: flex; will-change: transform; }
+.al-srow img { flex: none; height: 100%; object-fit: cover; display: block; }
 .al-wtile.cur::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); pointer-events: none; }
 .tile.cur .art { outline: 3px solid var(--accent); outline-offset: 2px; }
 .al-incomplete { opacity: .22; filter: grayscale(1); transition: opacity .15s ease; }
@@ -1325,7 +1335,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       let text = albumFilter.trim() ? `${shown.length} of ${plural(L.albums.length, "album")}` : `${plural(L.albums.length, "album")}, singles included`;
       if (albumComplete) { const c = counts(); text += ` · ${c.complete} complete, ${c.incomplete} missing songs` + (c.unknown ? `, ${c.unknown} couldn't be checked (track count unknown)` : "") + (c.single ? `, ${plural(c.single, "single")}` : ""); }
       sub.textContent = text;
-      sel.hidden = albumView !== "grid";
+      sel.hidden = albumView !== "grid"; showBtn.hidden = albumView !== "wall";
       if (!shown.length) { main.replaceChildren(h("div", { class: "empty" }, albumFilter.trim() ? `No albums match “${albumFilter.trim()}”.` : "No albums yet.")); return; }
       if (albumView === "grid") {
         main.replaceChildren(h("div", { class: "grid" }, shown.sort(sorts[albumSort]).map(al => mark(h("a", { class: "tile", href: "#album-" + al.id,
@@ -1336,6 +1346,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       main.replaceChildren(h("p", { class: "note", id: "alWallNote" }, "Sorting covers by colour…"));
       coverColours(shown, (n, all) => { const p = $("alWallNote"); if (p && my === run) p.textContent = `Sorting covers by colour… ${n} of ${all}`; }).then(cols => {
         if (my !== run) return;
+        wallShown = { albums: shown, colours: cols };   // what the Wall Show shows
         if (!main.isConnected) { unfinished = true; return; }   // left before the colours were sorted: drawn on return
         wallCols = wallWidth();
         const order = wallOrder(shown, cols, wallCols);
@@ -1360,6 +1371,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       title: "Light up only the albums you have every song of; singles and albums whose track count MusicBrainz doesn't know are greyed too",
       onclick: e => { albumComplete = !albumComplete; prefSet("phx-albums-complete", albumComplete ? "1" : ""); e.currentTarget.setAttribute("aria-pressed", String(albumComplete)); fill(); } },
       h("span", { class: "al-tick", "aria-hidden": "true" }, icon("check")), "Complete Albums");
+    const showBtn = h("button", { type: "button", class: "btn small", id: "wallShowBtn", title: "Fill the window with the wall and let it drift; move the mouse or press a key to stop",
+      onclick: () => { if (canShow()) startShow(); else toast("The wall is still sorting its covers"); } }, icon("play"), "Wall Show");
     // the wall's rows are part of its gradient: a window resize that changes the column count lays it out
     // again (opening the side panel only narrows the tiles, so the clicked cover stays where it is)
     const body = h("div", { class: "ex-body al-body" }, main, side);
@@ -1372,7 +1385,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     fill();
     const al0 = albumSideId != null && L.albums[albumSideId];
     if (al0) albumSide(al0, side);
-    const page = h("div", {}, head("Albums", sub, viewSeg, complete, find, sel), body);
+    const page = h("div", {}, head("Albums", sub, viewSeg, showBtn, complete, find, sel), body);
     page.phxShown = () => { if (unfinished) { unfinished = false; fill(); } };   // route() put the kept page back
     return page;
   }
@@ -1391,6 +1404,128 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const out = [];
     for (let i = 0; i < seq.length; i += cols) out.push(...seq.slice(i, i + cols).sort((x, y) => y.L - x.L).map(k => k.al));
     return [...out, ...albums.filter((al, i) => !colours[i])];
+  }
+  // Wall Show (dev/brainstorm/idle-wall.md): left alone on the colour wall for the Preferences time
+  // (wallShowMin minutes; 0 = never), or started with the Wall Show button, the sidebar and header fade
+  // away and the wall fills the window with big covers, starting at the row that was in the middle of the
+  // screen and drifting up at wallSpeed px a second (Preferences: Slow / Medium / Fast). After the neutrals it fades through black and
+  // comes back in at the reds. Any mouse move, key, click or wheel ends it; that first input does nothing
+  // else, and the wall underneath is left scrolled to the cover the show was on. Only the rows near the
+  // screen exist (recycled as it drifts), so it costs the same for any library. wallAcross covers across
+  // (Preferences), each a copy of the full-size cover just big enough for the screen's real pixels: the
+  // 480 px m.jpg, or the 1000 px l.jpg on TVs and 4K screens (SHOW_SIZES). With reduced motion it shows
+  // still screens that crossfade every SHOW_STILL_SECS instead of drifting.
+  const SHOW_GAP_ROWS = 2, SHOW_STILL_SECS = 20, SHOW_WAKE_PX = 8, SHOW_FADE_OUT_MS = 300;
+  // up to this many real pixels a cover -> that copy (a copy stretched ~12% still looks fine); "s" is the
+  // wall's own thumbnail, already loaded
+  const SHOW_SIZES = [[190, "s"], [540, "m"], [Infinity, "l"]];
+  const WALL_SHOW_CHOICES = { 1: "After 1 minute", 3: "After 3 minutes", 5: "After 5 minutes", 0: "Never" };
+  // appsettings.WALL_ACROSS; 0 = as many as the wall in the app (WALL_TILE), with the page gone
+  const WALL_ACROSS_CHOICES = { 0: "Like the wall", 12: "12 across", 9: "9 across", 7: "7 across", 5: "5 across" };
+  const WALL_SPEED_CHOICES = { 12: "Slow", 24: "Medium", 48: "Fast" };   // px a second, appsettings.WALL_SPEEDS
+  let wallShowMin = 3, wallAcross = 0, wallSpeed = 24;
+  try { const m = localStorage.getItem("phx-wall-show"); if (m in WALL_SHOW_CHOICES) wallShowMin = +m; } catch (e) {}
+  try { const n = localStorage.getItem("phx-wall-across"); if (n in WALL_ACROSS_CHOICES) wallAcross = +n; } catch (e) {}
+  try { const v = localStorage.getItem("phx-wall-speed"); if (v in WALL_SPEED_CHOICES) wallSpeed = +v; } catch (e) {}
+  let wallShown = null;   // {albums, colours} of the wall last drawn
+  let show = null;        // the running show: {stop(wake)}
+  const canShow = () => albumView === "wall" && !!wallShown && !!$("alWall")?.isConnected && !show
+    && document.visibilityState === "visible" && !document.querySelector(".sheet-back");
+  // the album on the wall in the middle of the page (where the show starts)
+  function wallMiddle() {
+    const r = view.getBoundingClientRect(), el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const tile = el && el.closest(".al-wtile");
+    return tile ? +tile.dataset.al : null;
+  }
+  function startShow() {
+    if (!canShow()) return;
+    const { albums, colours } = wallShown, keep = albums.map((al, i) => i).filter(i => albums[i].cover && colours[i]);
+    if (!keep.length) return;
+    const cols = wallAcross || Math.max(3, Math.floor(innerWidth / WALL_TILE)), tile = innerWidth / cols;
+    const seq = wallOrder(keep.map(i => albums[i]), keep.map(i => colours[i]), cols);
+    const rowsN = Math.ceil(seq.length / cols), cycle = rowsN + SHOW_GAP_ROWS;   // the wall, then black rows
+    const size = SHOW_SIZES.find(([px]) => tile * (devicePixelRatio || 1) <= px)[1];
+    const src = al => al.art && size !== "s" ? `art/${al.art}/${size}.jpg` : al.cover;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const el = h("div", { class: "al-show", "aria-hidden": "true" }), rows = new Map();
+    const at = al => { const k = seq.indexOf(al); return k < 0 ? 0 : Math.floor(k / cols); };
+    const mid = wallMiddle();
+    let offset = Math.max(0, at(L.albums[mid]) * tile - (innerHeight - tile) / 2), last = 0, frame = 0, timer = 0;
+    const makeRow = r => {
+      const k = ((r % cycle) + cycle) % cycle, box = h("div", { class: "al-srow", style: `height:${tile}px` });
+      if (k < rowsN) seq.slice(k * cols, k * cols + cols).forEach(al => {
+        // the thumbnail (already decoded for the wall) at once, the sharp copy once it's there: a 480 px
+        // copy is made from the full-size cover the first time it's asked for, which takes a moment
+        const img = h("img", { src: al.cover, alt: "", decoding: "async", style: `width:${tile}px` });
+        img.dataset.al = al.id;
+        if (src(al) !== al.cover) { const sharp = new Image(); sharp.decoding = "async"; sharp.src = src(al);
+          sharp.decode().then(() => { img.src = sharp.src; }, () => {}); }
+        box.append(img);
+      });
+      el.append(box); return box;
+    };
+    const place = () => {
+      const first = Math.floor(offset / tile), lastRow = Math.floor((offset + innerHeight) / tile);
+      rows.forEach((box, r) => { if (r < first || r > lastRow) { box.remove(); rows.delete(r); } });
+      for (let r = first; r <= lastRow; r++) (rows.get(r) || rows.set(r, makeRow(r)).get(r)).style.transform = `translate3d(0, ${(r * tile - offset).toFixed(2)}px, 0)`;
+    };
+    const drift = now => {
+      if (last) offset += Math.min(now - last, 100) / 1000 * wallSpeed;   // a hidden window doesn't jump on return
+      last = now; place(); frame = requestAnimationFrame(drift);
+    };
+    const flip = () => {   // reduced motion: the next screenful, crossfaded
+      el.classList.remove("on");
+      timer = setTimeout(() => { offset += Math.floor(innerHeight / tile) * tile; place(); el.classList.add("on"); timer = setTimeout(flip, SHOW_STILL_SECS * 1000); }, 1600);
+    };
+    document.body.append(el);
+    place();
+    document.body.classList.add("wall-show");
+    requestAnimationFrame(() => { el.classList.add("on"); if (still) timer = setTimeout(flip, SHOW_STILL_SECS * 1000); else frame = requestAnimationFrame(drift); });
+    show = { stop: () => {
+      cancelAnimationFrame(frame); clearTimeout(timer);
+      // the cover in the middle of the show, so the wall comes back at the same place
+      const c = document.elementFromPoint(innerWidth / 2, innerHeight / 2), id = c && c.dataset && c.dataset.al;
+      el.style.transitionDuration = `${SHOW_FADE_OUT_MS}ms`; el.classList.remove("on");
+      document.body.classList.remove("wall-show");
+      setTimeout(() => el.remove(), SHOW_FADE_OUT_MS);
+      show = null;
+      const t = id != null && document.querySelector(`#alWall [data-al="${id}"]`);
+      if (t) view.scrollTop += t.getBoundingClientRect().top - view.getBoundingClientRect().top - (view.clientHeight - t.offsetHeight) / 2;
+    } };
+  }
+  let showTimer = 0, showFrom = null;
+  const armShow = () => { clearTimeout(showTimer); if (wallShowMin) showTimer = setTimeout(() => { if (canShow()) { showFrom = null; startShow(); } else armShow(); }, wallShowMin * 60000); };
+  const wakeShow = e => {
+    if (show) {
+      if (e.type === "pointermove") {   // a nudged desk or a jittery mouse doesn't count
+        if (!showFrom) { showFrom = [e.clientX, e.clientY]; return; }
+        if (Math.hypot(e.clientX - showFrom[0], e.clientY - showFrom[1]) < SHOW_WAKE_PX) return;
+      } else if (e.cancelable) { e.preventDefault(); e.stopPropagation(); }   // waking up isn't also a click or a key
+      show.stop();
+    }
+    armShow();
+  };
+  // passive where they can be, so scrolling never waits for this listener
+  ["pointermove", "wheel"].forEach(t => document.addEventListener(t, wakeShow, { capture: true, passive: true }));
+  ["pointerdown", "keydown"].forEach(t => document.addEventListener(t, wakeShow, { capture: true, passive: false }));
+  armShow();
+  function setWallShow(m) {
+    wallShowMin = +m; try { localStorage.setItem("phx-wall-show", String(m)); } catch (_) {}
+    armShow();   // Preferences changed the time
+  }
+  function wallShowSelect(onPick) {
+    return h("select", { class: "select", id: "wallShowPref", "aria-label": "Wall Show", onchange: e => { setWallShow(e.target.value); onPick && onPick(+e.target.value); } },
+      [1, 3, 5, 0].map(v => h("option", { value: v, selected: v === wallShowMin }, WALL_SHOW_CHOICES[v])));
+  }
+  function setWallAcross(n) { wallAcross = +n; try { localStorage.setItem("phx-wall-across", String(n)); } catch (_) {} }
+  function setWallSpeed(v) { wallSpeed = +v; try { localStorage.setItem("phx-wall-speed", String(v)); } catch (_) {} }   // a running show picks it up at once
+  function wallSpeedSelect(onPick) {
+    return h("select", { class: "select", id: "wallSpeedPref", "aria-label": "Wall Show speed", onchange: e => { setWallSpeed(e.target.value); onPick && onPick(+e.target.value); } },
+      [12, 24, 48].map(v => h("option", { value: v, selected: v === wallSpeed }, WALL_SPEED_CHOICES[v])));
+  }
+  function wallAcrossSelect(onPick) {
+    return h("select", { class: "select", id: "wallAcrossPref", "aria-label": "Covers across the Wall Show", onchange: e => { setWallAcross(e.target.value); onPick && onPick(+e.target.value); } },
+      [0, 12, 9, 7, 5].map(v => h("option", { value: v, selected: v === wallAcross }, WALL_ACROSS_CHOICES[v])));
   }
   // the top of an album side panel (Albums, Explore): a plain Close button above the cover, not an x on it;
   // Escape closes the open panel too (unless a sheet is open: Escape is the sheet's then)
@@ -5010,7 +5145,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         prefGroup("pf-look", "Appearance", null,
           pref("Theme", "Dark unless you pick another. System follows Windows.", themeSeg(t => window.pywebview.api.set_theme(t).catch(e => toast(`Couldn't save the theme (${errText(e)})`)))),
           pref("Start page", "The page phoenixmp3 opens on, and where the logo takes you.", startSelect(p => window.pywebview.api.set_start_page(p)
-            .then(() => toast("Saved"), e => toast(`Couldn't save the start page (${errText(e)})`))))),
+            .then(() => toast("Saved"), e => toast(`Couldn't save the start page (${errText(e)})`)))),
+          pref("Wall Show", "Left alone on the Albums colour wall, the wall fills the window and slowly drifts. Albums' Wall Show button starts it any time. Fewer covers across means bigger covers.",
+            h("div", { class: "row" },
+              wallShowSelect(m => window.pywebview.api.set_wall_show(m).then(() => toast("Saved"), e => toast(`Couldn't save the Wall Show time (${errText(e)})`))),
+              wallAcrossSelect(n => window.pywebview.api.set_wall_across(n).then(() => toast("Saved"), e => toast(`Couldn't save the Wall Show size (${errText(e)})`))),
+              wallSpeedSelect(v => window.pywebview.api.set_wall_speed(v).then(() => toast("Saved"), e => toast(`Couldn't save the Wall Show speed (${errText(e)})`)))))),
         updatesGroup(pref),
         prefGroup("pf-about", "About", null,
           pref("phoenixmp3", "How it works, and the free open source tools it's built on.", h("div", { class: "row" },
@@ -5066,7 +5206,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
             h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => go("folder") }, icon("folder"), "Open Music Folders")))),
         prefGroup("pf-look", "Appearance", null,
           pref("Theme", "Dark unless you pick another. System follows Windows.", themeSeg()),
-          pref("Start page", "The page phoenixmp3 opens on, and where the logo takes you.", startSelect(saved))),
+          pref("Start page", "The page phoenixmp3 opens on, and where the logo takes you.", startSelect(saved)),
+          pref("Wall Show", "Left alone on the Albums colour wall, the wall fills the window and slowly drifts. Albums' Wall Show button starts it any time. Fewer covers across means bigger covers.",
+            h("div", { class: "row" }, wallShowSelect(saved), wallAcrossSelect(saved), wallSpeedSelect(saved)))),
         prefGroup("pf-about", "About", null,
           pref("phoenixmp3", "How it works, and the free open source tools it's built on.", h("span", { class: "note" }, "In the app: Read Me and Licences")))));
   }
@@ -5436,6 +5578,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     if (IN_APP) window.pywebview.api.get_settings().then(r => {
       // Python's start page wins too; if the window is still on it (no page picked yet), go there
       if (r.start in START_PAGES && r.start !== startPage) { setStartPage(r.start); if (!location.hash) route(); }
+      if (r.wall_show in WALL_SHOW_CHOICES && r.wall_show !== wallShowMin) setWallShow(r.wall_show);
+      if (r.wall_across in WALL_ACROSS_CHOICES) setWallAcross(r.wall_across);
+      if (r.wall_speed in WALL_SPEED_CHOICES) setWallSpeed(r.wall_speed);
       if (!r.theme) return window.pywebview.api.set_theme(theme);   // first start: keep the one the page remembered
       if (r.theme !== theme) { theme = r.theme; applyTheme(theme); try { localStorage.setItem("phx-theme", theme); } catch (_) {} }
     }).catch(() => {});

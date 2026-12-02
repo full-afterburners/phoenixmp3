@@ -21,6 +21,16 @@ THEMES = ("dark", "light", "system")
 # pages the window can open on (index.html's START_PAGES must match); albums opens on the colour wall
 START_PAGES = ("albums", "recent", "artists", "songs", "explore", "builder", "genres", "playlists", "get")
 DEFAULT_START = "albums"
+# minutes left alone on the Albums colour wall before the Wall Show starts; 0 = never (index.html's
+# WALL_SHOW_CHOICES must match)
+WALL_SHOW_MINUTES = (1, 3, 5, 0)
+DEFAULT_WALL_SHOW = 3
+# covers across the Wall Show: 0 = as many as the colour wall in the app, else bigger covers
+# (index.html's WALL_ACROSS_CHOICES must match)
+WALL_ACROSS = (0, 5, 7, 9, 12)
+DEFAULT_WALL_ACROSS = 0
+WALL_SPEEDS = (12, 24, 48)   # Wall Show drift in px a second: Slow / Medium / Fast (index.html WALL_SPEED_CHOICES)
+DEFAULT_WALL_SPEED = 24
 CHOICES = {"format": ("aac", "mp3"), "layout": ("flat", "folders")}
 SIZES = {"file_art_size": core.FILE_ART_SIZES, "art_keep": core.ART_KEEP_SIZES}   # cover sizes in px (coverart.py)
 SWITCHES = ("square_art", "playlist_files", "replaygain", "keep_tags", "sound_listen")
@@ -53,7 +63,30 @@ def get() -> dict:
             "downloads": str(core.downloads_path(s)), "first_run": not s["folder_set"],
             # None until the window saves one (it then sends the theme it remembered itself)
             "theme": _app_prefs().get("theme") if _app_prefs().get("theme") in THEMES else None,
-            "start": _app_prefs().get("start") if _app_prefs().get("start") in START_PAGES else DEFAULT_START}
+            "start": _app_prefs().get("start") if _app_prefs().get("start") in START_PAGES else DEFAULT_START,
+            "wall_show": _wall_show(_app_prefs().get("wall_show")),
+            "wall_across": _wall_across(_app_prefs().get("wall_across")),
+            "wall_speed": _wall_speed(_app_prefs().get("wall_speed"))}
+
+
+def _choice(value, choices: tuple, default: int | None) -> int | None:
+    """value when it's one of the whole-number choices (not a bool, float or text), else default."""
+    return value if type(value) is int and value in choices else default
+
+
+def _wall_show(value) -> int:
+    """A saved Wall Show time, or the default when it's missing or not one of the choices."""
+    return _choice(value, WALL_SHOW_MINUTES, DEFAULT_WALL_SHOW)
+
+
+def _wall_across(value) -> int:
+    """A saved number of covers across the Wall Show, or the default."""
+    return _choice(value, WALL_ACROSS, DEFAULT_WALL_ACROSS)
+
+
+def _wall_speed(value) -> int:
+    """A saved Wall Show speed (px a second), or the default."""
+    return _choice(value, WALL_SPEEDS, DEFAULT_WALL_SPEED)
 
 
 @_locked
@@ -446,7 +479,7 @@ def set_downloads(path: str) -> dict:
     return get()
 
 
-def _save_pref(key: str, value: str) -> dict:
+def _save_pref(key: str, value: str | int) -> dict:
     prefs = {**_app_prefs(), key: value}
     tmp = APP_PREFS.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(prefs, indent=2), encoding="utf-8")
@@ -467,3 +500,27 @@ def set_start(page) -> dict:
     if page not in START_PAGES:
         raise ValueError("unknown page")
     return _save_pref("start", page)
+
+
+@_locked
+def set_wall_show(minutes) -> dict:
+    """Minutes on the Albums wall before the Wall Show starts (Preferences > Appearance); 0 = never."""
+    if _choice(minutes, WALL_SHOW_MINUTES, None) is None:
+        raise ValueError("unknown Wall Show time")
+    return _save_pref("wall_show", minutes)
+
+
+@_locked
+def set_wall_across(covers) -> dict:
+    """Covers across the Wall Show (Preferences > Appearance)."""
+    if _choice(covers, WALL_ACROSS, None) is None:
+        raise ValueError("unknown number of covers")
+    return _save_pref("wall_across", covers)
+
+
+@_locked
+def set_wall_speed(speed) -> dict:
+    """How fast the Wall Show drifts, px a second (Preferences > Appearance)."""
+    if _choice(speed, WALL_SPEEDS, None) is None:
+        raise ValueError("unknown Wall Show speed")
+    return _save_pref("wall_speed", speed)

@@ -321,6 +321,15 @@ class Api:
     def set_start_page(self, page: str) -> dict:
         return _logged("saving the start page", appsettings.set_start, page)
 
+    def set_wall_show(self, minutes: int) -> dict:
+        return _logged("saving the Wall Show time", appsettings.set_wall_show, minutes)
+
+    def set_wall_across(self, covers: int) -> dict:
+        return _logged("saving the Wall Show size", appsettings.set_wall_across, covers)
+
+    def set_wall_speed(self, speed: int) -> dict:
+        return _logged("saving the Wall Show speed", appsettings.set_wall_speed, speed)
+
     def scan_import_folder(self) -> dict | None:
         """Pick a folder of music you already have and see what importing it would do (reads only;
         nothing is copied until an import job starts). None if the picker was cancelled."""

@@ -32,11 +32,12 @@ FFMPEG = PIPELINE / "bin" / "ffmpeg.exe"
 THUMB = 168             # px; grid tiles are 84 css px, so this is sharp at 2x
 # Covers go to the window by address (app.pyw serves /art/...), never inside the library data: the
 # browser loads only those on screen and caches them. Full-size covers (coverart.py) come in sizes:
-# s for tiles and rows, m for album pages and side panels (about 230-345 screen px at 125-150%).
+# s for tiles and rows, m for album pages and side panels (about 230-345 screen px at 125-150%),
+# l for the Wall Show's big covers on TVs and 4K screens (index.html SHOW_SIZES).
 ART = CACHE / "art"
-ART_SIZES = {"s": THUMB, "m": 480}
+ART_SIZES = {"s": THUMB, "m": 480, "l": 1000}   # l: the Wall Show's big covers on TVs and 4K screens
 SMALL_SHARPEN = ",unsharp=3:3:0.5"   # shrinking a big cover this far softens it
-ART_PATH = re.compile(r"^/art/([0-9a-f]{16})/([sm])\.jpg$")
+ART_PATH = re.compile(r"^/art/([0-9a-f]{16})/([sml])\.jpg$")
 FILE_THUMB_PATH = re.compile(r"^/art/file/([0-9a-f]{40})\.jpg$")
 ALBUMS_PER_GENRE = 6
 ALBUMS_MAX_AGE = 30 * 24 * 3600
