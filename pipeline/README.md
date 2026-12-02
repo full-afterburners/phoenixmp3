@@ -117,7 +117,7 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    only (`sound_*` fields), never into the files. Every song that needs it is
    measured in the same run, newest first (a whole imported library too); a
    replaced file is measured again.
-   With "Listen for vocals and instruments" on (Preferences > Library, the default)
+   With "Listen for vocals and instruments" on (Preferences > Kept by the app, the default)
    it also runs `soundtags.py`: Google's YAMNet sound classifier (Apache-2.0),
    ported to plain numpy, with its weights in `models\`. It scores how much singing,
    rapping, acoustic instruments, electronic sounds and dance music it hears, and keeps

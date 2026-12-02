@@ -756,6 +756,15 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 /* preferences */
 .prefs { max-width: 720px; display: flex; flex-direction: column; gap: 22px; }
 .group h3 { font-size: 13px; color: var(--ink-2); font-weight: 600; margin: 0 0 7px 4px; }
+.prefs .group { scroll-margin-top: 52px; }
+.prefs .group h3 { color: var(--ink); font-size: 14px; }
+.group .gdesc { font-size: 12.5px; color: var(--ink-2); margin: -3px 0 9px 4px; max-width: 62ch; }
+#pf-files .card { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.pf-jump { position: sticky; top: -26px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; margin: -8px -6px -6px; padding: 10px 6px 8px; background: var(--pane); }
+.pf-jump button { height: 26px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--raised); color: var(--ink-2); font-size: 12.5px; font-weight: 500; transition: color .12s, background .12s, border-color .12s; }
+.pf-jump button:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink-2) 40%, var(--line)); }
+.pf-jump button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.pf-jump button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card { border-radius: 12px; border: 1px solid var(--line); background: var(--raised); overflow: hidden; }
 .pref { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .pref:last-child { border-bottom: 0; }
@@ -4823,8 +4832,34 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         pref("Last checked", st.error ? "Couldn't reach GitHub last time; it tries again tomorrow, or now with Check Now." : when(st.checked), checkBtn));
     }
     load();
-    return h("div", { class: "group" }, h("h3", {}, "Updates"), card);
+    return prefGroup("pf-updates", "Updates", null, card);
   }
+  // One Preferences section: a heading, an optional line saying what the section covers, and its card
+  function prefGroup(id, title, desc, ...rows) {
+    const card = rows.length === 1 && rows[0] && rows[0].classList && rows[0].classList.contains("card") ? rows[0] : h("div", { class: "card" }, rows);
+    return h("section", { class: "group", id, "aria-labelledby": id + "-h" }, h("h3", { id: id + "-h" }, title), desc ? h("p", { class: "gdesc" }, desc) : null, card);
+  }
+  // The row of section links at the top of Preferences; it stays in view and marks the section you're in
+  function prefJump(sections) {
+    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mark = id => btns.forEach(b => b.setAttribute("aria-current", String(b.dataset.for === id)));
+    let pickedUntil = 0;   // a clicked section stays marked while the page scrolls to it (the last ones can't reach the top)
+    const btns = sections.map(([id, t]) => h("button", { type: "button", "data-for": id,
+      onclick: () => { const el = document.getElementById(id); if (!el) return;
+        mark(id); pickedUntil = performance.now() + JUMP_SETTLE_MS; el.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" }); } }, t));
+    const bar = h("nav", { class: "pf-jump", "aria-label": "Preferences sections" }, btns);
+    const io = new IntersectionObserver(entries => {
+      if (!bar.isConnected) { io.disconnect(); return; }
+      if (performance.now() < pickedUntil) return;
+      const seen = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (seen) mark(seen.target.id);
+    }, { rootMargin: "-90px 0px -65% 0px" });
+    requestAnimationFrame(() => sections.forEach(([id]) => { const el = document.getElementById(id); if (el) io.observe(el); }));
+    return bar;
+  }
+  const JUMP_SETTLE_MS = 900;
+  const PREF_SECTIONS = [["pf-files", "Music Files"], ["pf-app", "App"], ["pf-dl", "Downloading"], ["pf-fix", "Matches"],
+    ["pf-genres", "Genres"], ["pf-folders", "Folders"], ["pf-look", "Appearance"], ["pf-updates", "Updates"], ["pf-about", "About"]];
   function soundStatus() {   // "640 of 670 measured", once the map is read
     const out = h("span", { class: "note", id: "soundStatus" }, "…");
     builderData().then(() => { out.textContent = BX.total ? (BX.measured >= BX.total ? `All ${BX.total.toLocaleString()} measured` : `${BX.measured.toLocaleString()} of ${BX.total.toLocaleString()} measured`)
@@ -4907,53 +4942,64 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = true }, "Cancel"),
         h("button", { class: "btn primary", type: "button", id: "refileNow", onclick: () => { confirmRow.hidden = true;
           window.pywebview.api.refile_library().then(() => { toast("Re-filing genres…"); watchRefile(); }, e => toast(`Couldn't start it (${errText(e)})`)); } }, "Re-file")));
-    return h("div", {}, head("Preferences", "Changes apply to your next download"),
+    const mainMatching = (s.matching && s.matching[""]) || "fill";
+    const extraFolders = (s.extra_folders || []).length;
+    return h("div", {}, head("Preferences", "Changes save as soon as you make them"),
       h("div", { class: "prefs" },
-        h("div", { class: "group" }, h("h3", {}, "Downloads"), h("div", { class: "card" },
-          pref("Format", "AAC (.m4a) keeps YouTube's audio as it is. MP3 (about 190 kbps) plays on everything, car stereos included.", seg("format", { aac: "AAC", mp3: "MP3" })),
-          pref("Pause between songs", "A wait after each song avoids blocking. With no wait, YouTube can start refusing downloads after 50 or so songs.",
-            h("div", { class: "range" }, h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs",
-              oninput: e => { pauseOut.textContent = pauseText(+e.target.value); }, onchange: e => save({ pause: +e.target.value }).catch(() => {}) }), pauseOut)))),
-        h("div", { class: "group" }, h("h3", {}, "Library"), h("div", { class: "card" },
-          pref("Music folders", "Where your music lives, where downloads go and how they're named, matching, importing a folder and backups have their own page.",
-            h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "manageFolder", onclick: () => go("folder") }, icon("folder"), "Open Music Folders"))),
-          pref("Square cover art", "Crops YouTube's widescreen thumbnails to square.", sw("square_art", "sqArt")),
-          pref("Cover size in files", "The cover copied into each song's file. Small suits older players (iPods, Rockbox, SanDisk); Large suits phones, car screens and Plex. The app always shows its own sharp copy.",
+        prefJump(PREF_SECTIONS),
+        prefGroup("pf-files", "Written to your music files",
+          "Everything here goes into each song file, so it decides how much space your music takes and what other players and devices show. It applies to songs you download or import from now on.",
+          pref("Format", "AAC (.m4a) keeps YouTube's audio as it is and is the smallest. MP3 (about 190 kbps) plays on everything, car stereos included, and takes about half again as much space.", seg("format", { aac: "AAC", mp3: "MP3" })),
+          pref("Cover size in files", "The cover copied into each song's file. Small suits older players (iPods, Rockbox, SanDisk) and saves space; Large suits phones, car screens and Plex. The app always shows its own sharp copy.",
             seg("file_art_size", [[300, "Small 300"], [500, "Medium 500"], [1000, "Large 1000"]], () => toast("New songs get covers this size. Your other songs' files change when you update them.",
               { label: "Update Files", run: () => startDownload({ kind: "covers", files_only: true }) }))),
-          pref("Cover size in the app", "The covers phoenixmp3 keeps for itself, in a hidden folder inside your music folder. Original size can be several MB an album. "
+          pref("Square cover art", "Crops YouTube's widescreen thumbnails to square.", sw("square_art", "sqArt")),
+          pref("Even out loudness", "ReplayGain tags (and iTunes Sound Check), so songs play at the same volume. Tagging gets a bit slower.", sw("replaygain", "rg")),
+          pref("Tags in music you add yourself", "Music you put in your folders yourself is only written to when its folder's matching allows it: Off leaves those files alone, Fill gaps and Full write tags into them. Downloads are always tagged.",
+            h("div", { class: "row" }, h("span", { class: "note", id: "prefMatching" }, `Main folder: ${MATCHING[mainMatching] ? MATCHING[mainMatching][0] : mainMatching}`
+              + (extraFolders ? ` · ${plural(extraFolders, "more folder")}` : "")),
+              h("button", { class: "btn small", type: "button", id: "prefMatchingGo", onclick: () => go("folder") }, "Change…")))),
+        prefGroup("pf-app", "Kept by the app",
+          "Stored by phoenixmp3 in its library and in a hidden folder inside your music folder. Your music files don't change.",
+          pref("Cover size in the app", "The covers phoenixmp3 shows. Original size can be several MB an album. "
             + "Same as files is only recommended if you're trying to keep the app tiny: big covers will look soft.",
             seg("art_keep", [[1200, "Up to 1200 px"], [0, "Original size"], [-1, "Same as files"]], () => toast("New covers are kept at this size. Covers you already have change when you find better covers.",
               { label: "Find Better Covers", run: () => startDownload({ kind: "covers" }) }))),
-          pref("Better covers", "Looks for a bigger cover for every album (your files' own art first, then the Cover Art Archive and YouTube), shows it sharp here and updates each file's cover to the size above. "
+          pref("Better covers", "Looks for a bigger cover for every album (your files' own art first, then the Cover Art Archive and YouTube), shows it sharp here and updates each file's cover to the file size above. "
             + "It asks the Cover Art Archive one album a second, so a big library takes a while.",
             h("button", { class: "btn", type: "button", id: "getCovers", onclick: () => startDownload({ kind: "covers" }) }, icon("refresh"), "Find Better Covers")),
-          pref("Even out loudness", "ReplayGain tags (and iTunes Sound Check), so songs play at the same volume. Tagging gets a bit slower.", sw("replaygain", "rg")),
-          pref("Playlist files", "Writes an .m3u8 for each synced playlist when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf")),
-          pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
-          pref("Deleting songs", "Delete (on a song's row or an album page) sends the files to the Recycle Bin, so you can put them back from there.", h("span", {})),
-          pref("Set by hand", "Fields you change in Edit (the pencil on a song's row, or Edit on an album) stay as you set them, and so do the tags of music you imported. Unlock them and phoenixmp3 works them out again.", handEdits()),
           pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after each download or import, every new song at once.", soundStatus()),
           pref("Listen for vocals and instruments", "Also hears whether a song has singing or rapping, acoustic or electronic instruments, and a dance beat, "
             + "for the builder's moods and Explore. Done on your computer after downloads and imports, about a second a song. "
-            + "Off: new songs skip it; what was already heard stays.", sw("sound_listen", "sndListen")))),
-        h("div", { class: "group" }, h("h3", {}, "Genres"), h("div", { class: "card" },
+            + "Off: new songs skip it; what was already heard stays.", sw("sound_listen", "sndListen"))),
+        prefGroup("pf-dl", "Downloading", "How phoenixmp3 gets music from YouTube.",
+          pref("Pause between songs", "A wait after each song avoids blocking. With no wait, YouTube can start refusing downloads after 50 or so songs.",
+            h("div", { class: "range" }, h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs",
+              oninput: e => { pauseOut.textContent = pauseText(+e.target.value); }, onchange: e => save({ pause: +e.target.value }).catch(() => {}) }), pauseOut)),
+          pref("Playlist files", "Writes an .m3u8 for each synced playlist when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf"))),
+        prefGroup("pf-fix", "Fixing matches", "Songs MusicBrainz couldn't match, and the fields you've set yourself.",
+          pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
+          pref("Set by hand", "Fields you change in Edit (the pencil on a song's row, or Edit on an album) stay as you set them, and so do the tags of music you imported. Unlock them and phoenixmp3 works them out again.", handEdits())),
+        prefGroup("pf-genres", "Genres", null,
           pref("Genre settings", "Which genres to use, where tags come from and how sub-genres group are set in the Genres tab, which shows how many songs a change moves.",
             h("button", { class: "btn", type: "button", onclick: () => go("genres") }, icon("chart"), "Open Genres")),
           pref("Re-file my library", "Apply the genre settings in use to songs you already have.", h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = false }, icon("refresh"), "Re-file…")),
           confirmRow,
           pref("Last.fm key (optional)", "Genres come from MusicBrainz, Discogs and Wikidata. Since December 2026 Last.fm only answers apps with a paid Last.fm Pro "
             + "account's key: if you have Pro, make an API key on last.fm/api and paste it here, and Last.fm is used first again (genres, search order, artist bios).",
-            lastfmKey(s, save)))),
-        h("div", { class: "group" }, h("h3", {}, "Appearance"), h("div", { class: "card" },
+            lastfmKey(s, save))),
+        prefGroup("pf-folders", "Music folders", null,
+          pref("Music folders", "Where your music lives, where downloads go and how they're named, matching, importing a folder and backups have their own page.",
+            h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "manageFolder", onclick: () => go("folder") }, icon("folder"), "Open Music Folders")))),
+        prefGroup("pf-look", "Appearance", null,
           pref("Theme", "Dark unless you pick another. System follows Windows.", themeSeg(t => window.pywebview.api.set_theme(t).catch(e => toast(`Couldn't save the theme (${errText(e)})`)))),
           pref("Start page", "The page phoenixmp3 opens on, and where the logo takes you.", startSelect(p => window.pywebview.api.set_start_page(p)
-            .then(() => toast("Saved"), e => toast(`Couldn't save the start page (${errText(e)})`)))))),
+            .then(() => toast("Saved"), e => toast(`Couldn't save the start page (${errText(e)})`))))),
         updatesGroup(pref),
-        h("div", { class: "group" }, h("h3", {}, "About"), h("div", { class: "card" },
+        prefGroup("pf-about", "About", null,
           pref("phoenixmp3", "How it works, and the free open source tools it's built on.", h("div", { class: "row" },
             ...[["readme", "Read Me"], ["notices", "Licences"]].map(([doc, text]) => h("button", { class: "btn", type: "button",
-              onclick: () => window.pywebview.api.open_doc(doc).catch(e => toast(`Couldn't open it (${errText(e)})`)) }, text))))))));
+              onclick: () => window.pywebview.api.open_doc(doc).catch(e => toast(`Couldn't open it (${errText(e)})`)) }, text)))))));
   }
 
   function viewPrefs() {
@@ -4969,35 +5015,44 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = true }, "Cancel"),
         h("button", { class: "btn primary", type: "button", onclick: () => { confirmRow.hidden = true; toast("Would re-file genres for your whole library"); } }, "Re-file")));
     function saved() { toast("Saved"); }
-    return h("div", {}, head("Preferences", "Changes apply to your next download"),
+    // the mockup (no Python): same sections and order as prefsPage, fewer rows, nothing really saved
+    const sections = PREF_SECTIONS.filter(([id]) => id !== "pf-updates");
+    return h("div", {}, head("Preferences", "Changes save as soon as you make them"),
       h("div", { class: "prefs" },
-        h("div", { class: "group" }, h("h3", {}, "Downloads"), h("div", { class: "card" },
-          pref("Format", "AAC (.m4a) sounds better at the same size. MP3 plays everywhere.", seg("format", { aac: "AAC", mp3: "MP3" })),
-          pref("Pause between songs", "A wait after each song avoids blocking.", h("div", { class: "range" },
-            h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs", oninput: e => { s.pause = +e.target.value; pauseOut.textContent = s.pause + " s"; }, onchange: saved }), pauseOut)))),
-        h("div", { class: "group" }, h("h3", {}, "Library"), h("div", { class: "card" },
-          pref("Music folders", "Where your music lives, where downloads go and how they're named, and backups have their own page.",
-            h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => go("folder") }, icon("folder"), "Open Music Folders"))),
-          pref("Square cover art", "Crops YouTube's wide thumbnails to square.", sw("square_art", "sqArt")),
+        prefJump(sections),
+        prefGroup("pf-files", "Written to your music files",
+          "Everything here goes into each song file, so it decides how much space your music takes and what other players and devices show.",
+          pref("Format", "AAC (.m4a) is the smallest. MP3 plays everywhere and takes about half again as much space.", seg("format", { aac: "AAC", mp3: "MP3" })),
           pref("Cover size in files", "Small for older players, Large for phones and Plex. The app shows its own sharp copy.",
             seg("file_art_size", { 300: "Small 300", 500: "Medium 500", 1000: "Large 1000" })),
+          pref("Square cover art", "Crops YouTube's wide thumbnails to square.", sw("square_art", "sqArt")),
+          pref("Even out loudness", "ReplayGain, so songs play at the same volume.", sw("replaygain", "rg")),
+          pref("Tags in music you add yourself", "Off leaves your own files alone; Fill gaps and Full write tags into them. Downloads are always tagged.",
+            h("div", { class: "row" }, h("span", { class: "note" }, "Main folder: Fill gaps"), h("button", { class: "btn small", type: "button", onclick: () => go("folder") }, "Change…")))),
+        prefGroup("pf-app", "Kept by the app", "Stored by phoenixmp3 only. Your music files don't change.",
           pref("Better covers", "A bigger cover for every album, shown sharp here.", h("button", { class: "btn", type: "button",
             onclick: () => toast("Would look for better covers") }, icon("refresh"), "Find Better Covers")),
-          pref("Even out loudness", "ReplayGain, so songs play at the same volume.", sw("replaygain", "rg")),
-          pref("Playlist files", "Writes an .m3u8 for each synced playlist.", sw("playlist_files", "plf")),
-          pref("Listen for vocals and instruments", "Hears singing, rapping, acoustic or electronic instruments and a dance beat, on your computer.", sw("sound_listen", "sndListen")))),
-        h("div", { class: "group" }, h("h3", {}, "Genres"), h("div", { class: "card" },
+          pref("Listen for vocals and instruments", "Hears singing, rapping, acoustic or electronic instruments and a dance beat, on your computer.", sw("sound_listen", "sndListen"))),
+        prefGroup("pf-dl", "Downloading", "How phoenixmp3 gets music from YouTube.",
+          pref("Pause between songs", "A wait after each song avoids blocking.", h("div", { class: "range" },
+            h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs", oninput: e => { s.pause = +e.target.value; pauseOut.textContent = s.pause + " s"; }, onchange: saved }), pauseOut)),
+          pref("Playlist files", "Writes an .m3u8 for each synced playlist.", sw("playlist_files", "plf"))),
+        prefGroup("pf-fix", "Fixing matches", "Songs MusicBrainz couldn't match, and the fields you've set yourself.",
+          pref("Songs without a match", "Looks every unmatched song up again.", h("button", { class: "btn", type: "button", onclick: () => toast("Would check unmatched songs") }, icon("refresh"), "Check Songs"))),
+        prefGroup("pf-genres", "Genres", null,
           pref("Look up tags by", "Album keeps every song on an album together.", seg("source", { track: "Song", album: "Album", artist: "Artist" })),
           pref("Group sub-genres by", "Music history puts dream pop under Rock; Sounds like puts it under Pop.", seg("family", { history: "Music history", sound: "Sounds like" })),
           pref("Genre list", "Switch genres on or off and drag styles around, right in the Genres tab.", h("button", { class: "btn", type: "button", onclick: () => go("genres") }, icon("chart"), "Open Genres")),
           pref("Re-file my library", "Apply these genre settings to songs you already have.", h("button", { class: "btn", type: "button", onclick: () => confirmRow.hidden = false }, icon("refresh"), "Re-file…")),
-          confirmRow)),
-        h("div", { class: "group" }, h("h3", {}, "Appearance"), h("div", { class: "card" },
-          pref("Theme", "Dark unless you pick another. System follows Windows.", h("div", { class: "seg", role: "group" }, ["dark", "light", "system"].map(t => h("button", { type: "button",
-            "aria-pressed": String(theme === t),
-            onclick: e => { theme = t; applyTheme(t); try { localStorage.setItem("phx-theme", t); } catch (_) {}
-              [...e.target.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === e.target))); } }, t[0].toUpperCase() + t.slice(1))))),
-          pref("Start page", "The page phoenixmp3 opens on, and where the logo takes you.", startSelect(saved))))));
+          confirmRow),
+        prefGroup("pf-folders", "Music folders", null,
+          pref("Music folders", "Where your music lives, where downloads go and how they're named, and backups have their own page.",
+            h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => go("folder") }, icon("folder"), "Open Music Folders")))),
+        prefGroup("pf-look", "Appearance", null,
+          pref("Theme", "Dark unless you pick another. System follows Windows.", themeSeg()),
+          pref("Start page", "The page phoenixmp3 opens on, and where the logo takes you.", startSelect(saved))),
+        prefGroup("pf-about", "About", null,
+          pref("phoenixmp3", "How it works, and the free open source tools it's built on.", h("span", { class: "note" }, "In the app: Read Me and Licences")))));
   }
 
   // ---------- the music folder: chosen on the first start, watched for when it isn't there ----------
