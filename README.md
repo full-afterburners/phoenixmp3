@@ -81,7 +81,10 @@ Update checks those playlists for new songs and downloads them.
   see it, play it or open the album. Complete Albums lights up the albums you have every song of.
 - **Artists** shows everyone in your library, ringed in their main genre's colour. An artist's page
   has their albums, their sound compared with the rest of your library, and who they sound like.
-- **Songs** lists every song; **Genres** shows your library as a genre chart, and Browse by Genre on
+- **Songs** lists every song with its audio quality (format and bitrate, e.g. "AAC 128 kbps", which is
+  what YouTube gives; "FLAC 16-bit/44.1 kHz" for lossless files). Sort by it, or pick one quality
+  (Hi-Res, Lossless, High, Standard, Low) to find songs worth replacing with a better copy. An album's
+  page shows its quality too. **Genres** shows your library as a genre chart, and Browse by Genre on
   Get Music shows popular albums in any genre.
 - **Explore** puts every song on a map where songs that sound alike sit together, and has a
   table, a timeline of genres by year, an artist map, a genre treemap and sound comparisons. phoenixmp3

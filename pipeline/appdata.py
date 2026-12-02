@@ -48,6 +48,34 @@ bossa nova|dancehall|ska|roots reggae|delta blues|chicago blues|blues rock|opera
 metalcore|progressive rock|psychedelic rock|garage rock|new wave|post-rock|lo-fi|chillwave|electro house|
 progressive house""".replace("\n", "").split("|"))
 
+# Audio quality tiers (the Quality column and filter). Lossless formats keep everything; above 16-bit or
+# 48 kHz is hi-res. Lossy files by bitrate: AAC 256 / MP3 V0-320 are high, YouTube's AAC 128 (read as
+# 127) is standard. Opus and Vorbis sound as good with fewer bits, so their cut-offs are lower.
+LOSSLESS = {"FLAC", "ALAC", "APE", "WavPack", "AIFF", "WAVE", "DSD Stream File"}
+EFFICIENT = {"Opus", "OGG"}
+HIGH_KBPS, STANDARD_KBPS = 220, 120
+HIGH_KBPS_EFFICIENT, STANDARD_KBPS_EFFICIENT = 160, 96
+FORMAT_NAMES = {"WAVE": "WAV", "Windows Media": "WMA", "OGG": "Ogg Vorbis", "DSD Stream File": "DSD"}
+
+
+def quality(fmt: str | None, bitrate: int | None, samplerate: int | None, bitdepth: int | None) -> tuple[str, str]:
+    """(tier, label) for a file, from beets' format, bitrate (bit/s), sample rate (Hz) and bit depth:
+    tier is hires / lossless / high / standard / low / unknown; label like "AAC 256 kbps" or
+    "FLAC 24-bit/96 kHz". Bit depth only counts for lossless files (beets says 16 for AAC too)."""
+    fmt = fmt or ""
+    name = FORMAT_NAMES.get(fmt, fmt)
+    if fmt in LOSSLESS:
+        khz = f"{(samplerate or 0) / 1000:g} kHz" if samplerate else ""
+        detail = f"{bitdepth}-bit/{khz}" if bitdepth and khz else khz or (f"{bitdepth}-bit" if bitdepth else "")
+        hires = (bitdepth or 0) > 16 or (samplerate or 0) > 48000
+        return ("hires" if hires else "lossless"), f"{name} {detail}".strip()
+    kbps = round((bitrate or 0) / 1000)
+    if not kbps:
+        return "unknown", name
+    high, standard = (HIGH_KBPS_EFFICIENT, STANDARD_KBPS_EFFICIENT) if fmt in EFFICIENT else (HIGH_KBPS, STANDARD_KBPS)
+    tier = "high" if kbps >= high else "standard" if kbps >= standard else "low"
+    return tier, f"{name} {kbps} kbps"
+
 
 def load_settings() -> dict:
     try:
@@ -203,14 +231,16 @@ def _library() -> dict:
     if has_library():
         with open_db() as db:
             rows = db.execute("select id, title, artist, albumartist, album, year, genres, length, added, track, path, "
-                              "mb_artistid, disc, disctotal, tracktotal, mb_releasegroupid from items order by added, id").fetchall()
+                              "mb_artistid, disc, disctotal, tracktotal, mb_releasegroupid, format, bitrate, samplerate, bitdepth "
+                              "from items order by added, id").fetchall()
             locks = dict(db.execute("select entity_id, value from item_attributes where key = 'phx_locked'").fetchall())
     else:
         locks = {}
     songs, paths, groups = [], [], defaultdict(list)
     discs = defaultdict(dict)        # album key -> {disc: its track count}, where MusicBrainz gave one
     disc_count = defaultdict(int)    # album key -> how many discs the album has
-    for rid, title, artist, aa, album, year, genres, length, added, track, path, aid, disc, disctotal, tracktotal, rg in rows:
+    for (rid, title, artist, aa, album, year, genres, length, added, track, path, aid, disc, disctotal, tracktotal, rg,
+         fmt, bitrate, samplerate, bitdepth) in rows:
         key = ((aa or artist or "").strip(), (album or title or "").strip())
         if tracktotal:
             discs[key][disc or 1] = max(tracktotal, discs[key].get(disc or 1, 0))
@@ -223,6 +253,7 @@ def _library() -> dict:
                       "n": track or 0, "ext": full.suffix.lstrip("."), "f": full.name,
                       "aid": as_text(aid),   # MusicBrainz artist id: opens the artist's profile
                       "rg": as_text(rg)})    # MusicBrainz release group: "Get the Rest" opens the album's page
+        songs[-1]["q"], songs[-1]["ql"] = quality(as_text(fmt), bitrate, samplerate, bitdepth)   # tier + "AAC 256 kbps"
         lk = lock_names(locks.get(rid))
         if lk:
             songs[-1]["lk"] = lk   # fields set by hand (or kept from an imported file): the lock badge

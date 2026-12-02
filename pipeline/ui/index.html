@@ -161,6 +161,14 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .chip.warn { background: var(--warn-soft); color: var(--warn); }
 .chip.bad { background: var(--bad-soft); color: var(--bad); }
 .chip.mute { background: var(--sunk); color: var(--ink-2); }
+/* audio quality: a 4-bar meter (green = lossless, amber = low) beside "AAC 256 kbps" */
+.qcell { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.qbars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 11px; }
+.qbars i { width: 3px; border-radius: 1px; background: var(--line); }
+.qbars i:nth-child(1) { height: 4px; } .qbars i:nth-child(2) { height: 6px; } .qbars i:nth-child(3) { height: 8.5px; } .qbars i:nth-child(4) { height: 11px; }
+.qbars i.on { background: var(--ink-2); }
+.q-lossless .qbars i.on, .q-hires .qbars i.on { background: var(--ok); }
+.q-low .qbars i.on { background: var(--warn); }
 .select { height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); padding: 0 8px; }
 .empty { color: var(--ink-2); padding: 40px 0; text-align: center; }
 .note { font-size: 12px; color: var(--ink-2); }
@@ -205,6 +213,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .tbl .num { color: var(--ink-3); width: 44px; text-align: right; }
 .tbl .dim { color: var(--ink-2); }
 .tbl .time { width: 64px; text-align: right; color: var(--ink-2); }
+.tbl .qual { width: 175px; }   /* fits "FLAC 24-bit/96 kHz" beside the meter */
 .tbl .ttl { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tbl .ttl img { width: 30px; height: 30px; border-radius: 4px; flex: none; object-fit: cover; }
 .tbl .ttl span { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
@@ -1781,7 +1790,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         h("h1", {}, al.name),
         a ? h("a", { class: "by", href: "#artist-" + a.id }, al.artist) : h("span", { class: "by" }, al.artist),
         h("p", { class: "meta" }, [al.genre || "No genre", al.year, isSingle ? "Single" : null].filter(Boolean).join(" · ")),
-        h("p", { class: "note" }, `${plural(songs.length, "song")}, ${Math.round(total / 60)} min · ${songs[0].ext.toUpperCase()}`,
+        h("p", { class: "note" }, `${plural(songs.length, "song")}, ${Math.round(total / 60)} min · `, albumQuality(songs),
           songs.some(s => s.lk && s.lk.length) ? h("button", { class: "chip acc lockchip", type: "button", id: "albumLocks", title: "Fields you set by hand. Click to edit or unlock them.",
             onclick: () => openEditor(songs, { album: al }) }, icon("lock"), `${songs.filter(s => s.lk && s.lk.length).length} set by hand`) : null),
         h("div", { class: "row" },
@@ -1796,11 +1805,13 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           h("button", { class: "btn", type: "button", id: "deleteAlbum", title: "Delete this album's songs from your library", onclick: () => deleteSongs(songs, `“${al.name}” (${plural(songs.length, "song")})`) }, icon("x"), "Delete")),
         isSingle ? null : getRest(al, songs.length, tickets))));
     const order = () => songs.map(s => s.id);
+    const mixedQ = new Set(songs.map(s => s.ql)).size > 1;   // then each row shows its own quality
     frag.append(h("table", { class: "tbl" },
-      h("thead", {}, h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "File"), h("th", { class: "time" }, "Time"), h("th", { class: "delcol" }))),
+      h("thead", {}, h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "File"),
+        mixedQ ? h("th", { class: "qual" }, "Quality") : null, h("th", { class: "time" }, "Time"), h("th", { class: "delcol" }))),
       h("tbody", {}, songs.map((s, i) => h("tr", { class: "r", ondblclick: playOnDouble(s) },
         h("td", { class: "selcol" }, selBox(s, order)),
-        h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s)), h("td", {}, s.t, lockBadge(s)), h("td", { class: "dim" }, s.f), h("td", { class: "time" }, mins(s.len)), h("td", { class: "delcol" }, rowBtns(s)))))));
+        h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s)), h("td", {}, s.t, lockBadge(s)), h("td", { class: "dim" }, s.f), mixedQ ? h("td", { class: "dim qual" }, qualityCell(s)) : null, h("td", { class: "time" }, mins(s.len)), h("td", { class: "delcol" }, rowBtns(s)))))));
     return frag;
   }
 
@@ -1918,6 +1929,25 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
 
   let songSort = { key: "add", dir: -1 }, songFilter = "";
+  // Audio quality (appdata.quality: tier q + label ql per song). Mockup data has none: nothing is shown.
+  const QUALITY = { hires: { name: "Hi-Res lossless", bars: 4 }, lossless: { name: "Lossless", bars: 4 }, high: { name: "High", bars: 3 },
+    standard: { name: "Standard", bars: 2 }, low: { name: "Low", bars: 1 }, unknown: { name: "Unknown", bars: 0 } };
+  const Q_ORDER = Object.keys(QUALITY);   // best first
+  const qTier = s => QUALITY[s.q] ? s.q : "unknown";
+  // sort value: tier first, then kbps within it (lossless labels have none)
+  const qRank = s => (Q_ORDER.length - Q_ORDER.indexOf(qTier(s))) * 10000 + (+((s.ql || "").match(/(\d+) kbps/) || [])[1] || 0);
+  function qualityCell(s) {
+    if (!s.q) return "";
+    const t = QUALITY[qTier(s)];
+    return h("span", { class: "qcell q-" + qTier(s), title: t.name + (s.ql ? `: ${s.ql}` : "") },
+      h("span", { class: "qbars", "aria-hidden": "true" }, [1, 2, 3, 4].map(n => h("i", n <= t.bars ? { class: "on" } : {}))), s.ql || t.name);
+  }
+  function albumQuality(songs) {   // "AAC 256 kbps", or "Mixed quality" with the counts on hover
+    const n = new Map();
+    songs.forEach(s => { const k = s.ql || (s.ext || "").toUpperCase(); n.set(k, (n.get(k) || 0) + 1); });
+    if (n.size <= 1) return h("span", {}, [...n.keys()][0] || "");
+    return h("span", { title: [...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${c} × ${k}`).join("\n") }, "Mixed quality");
+  }
   function songTable(idxs, opts = {}) {
     const cols = [
       { key: "t", label: "Title" },
@@ -1925,6 +1955,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       { key: "al", label: "Album" },
       { key: "g", label: "Genre" },
       { key: "y", label: "Year" },
+      L.songs.some(s => s.q) ? { key: "qr", label: "Quality", cls: "qual" } : null,
       { key: "len", label: "Time", cls: "time" },
     ].filter(Boolean);
     const tbody = h("tbody", {});
@@ -1934,7 +1965,8 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       let rows = idxs.map(i => L.songs[i]);
       if (f && opts.filterable) rows = rows.filter(s => norm(`${s.t} ${s.a} ${s.al} ${s.g}`).includes(f));
       const k = songSort.key, d = songSort.dir;
-      rows.sort((x, y) => { const a = x[k] ?? "", b = y[k] ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
+      const val = s => k === "qr" ? qRank(s) : s[k];
+      rows.sort((x, y) => { const a = val(x) ?? "", b = val(y) ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
       const order = () => rows.slice(0, 600).map(s => s.id);
       thead.replaceChildren(h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "delcol" }), cols.map(c => h("th", {
         class: "sortable " + (c.cls || ""), scope: "col", tabindex: "0",
@@ -1950,6 +1982,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           if (c.key === "al") return h("td", { class: "dim" }, h("a", { href: "#album-" + s.alb }, s.al || al.name));
           if (c.key === "g") return h("td", { class: "dim" }, s.g ? h("a", { href: "#genre-" + slug(s.g) }, s.g) : h("span", { class: "chip warn" }, "None"));
           if (c.key === "len") return h("td", { class: "time" }, mins(s.len));
+          if (c.key === "qr") return h("td", { class: "dim qual" }, qualityCell(s));
           return h("td", { class: "dim" }, s[c.key] ?? "");
         }));
       }));
@@ -1958,19 +1991,32 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     return h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" }, thead, tbody));
   }
   let songsByHand = false;   // Songs: only songs with fields set by hand (Preferences > Set by hand > Show Them)
+  let songsQuality = "";     // Songs: only one quality tier ("" = all)
   function viewSongs() {
     const all = L.songs.map((_, i) => i), byHand = all.filter(i => L.songs[i].lk && L.songs[i].lk.length);
     const holder = h("div", {});
-    const fill = () => holder.replaceChildren(songsByHand && !byHand.length
-      ? h("div", { class: "empty" }, "No song has fields set by hand. Edit a song (the pencil on its row) and the fields you change stay as you set them.")
-      : songTable(songsByHand ? byHand : all, { filterable: true }));
+    const tierCount = new Map();
+    L.songs.forEach(s => { if (s.q) tierCount.set(qTier(s), (tierCount.get(qTier(s)) || 0) + 1); });
+    if (songsQuality && !tierCount.has(songsQuality)) songsQuality = "";
+    const fill = () => {
+      const shown = (songsByHand ? byHand : all).filter(i => !songsQuality || qTier(L.songs[i]) === songsQuality);
+      holder.replaceChildren(songsByHand && !byHand.length
+        ? h("div", { class: "empty" }, "No song has fields set by hand. Edit a song (the pencil on its row) and the fields you change stay as you set them.")
+        : !shown.length ? h("div", { class: "empty" }, "No songs of that quality here.")
+        : songTable(shown, { filterable: true }));
+    };
+    const qualitySel = tierCount.size ? h("select", { class: "select", id: "songsQuality", "aria-label": "Show songs of one quality",
+      title: "Lossless keeps everything; YouTube's own stream is Standard (AAC 128 kbps)",
+      onchange: e => { songsQuality = e.target.value; fill(); } },
+      h("option", { value: "" }, "All qualities"),
+      Q_ORDER.filter(t => tierCount.has(t)).map(t => h("option", { value: t, selected: t === songsQuality }, `${QUALITY[t].name} (${tierCount.get(t)})`))) : null;
     const input = h("input", { class: "select", id: "songFilter", type: "search", placeholder: "Filter songs", "aria-label": "Filter songs", value: songFilter, style: "width:200px",
       oninput: e => { songFilter = e.target.value; fill(); } });
     const handBtn = h("button", { type: "button", class: "btn small al-complete", id: "songsByHand", "aria-pressed": String(songsByHand),
       title: "Only songs with fields you set by hand (they have a lock on their row)",
       onclick: e => { songsByHand = !songsByHand; e.currentTarget.setAttribute("aria-pressed", String(songsByHand)); fill(); } }, icon("lock"), `Edited by Hand (${byHand.length})`);
     fill();
-    return h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, input), holder);
+    return h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, qualitySel, input), holder);
   }
 
   function genreCard(g, idxs) {
