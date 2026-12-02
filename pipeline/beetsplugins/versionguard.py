@@ -23,9 +23,9 @@ WEIGHT = 5.0   # a mismatch alone pushes a match far past match.strong_rec_thres
 # (the album version usually is the radio edit), "remaster" (same recording) and plain
 # "version" ("Single Version", "Soundtrack Version" name the same performance).
 WORDS = re.compile(r"\b(remix(?:ed)?|mix|live|acoustic|instrumental|extended|demo|cover|karaoke|"
-                   r"a ?cappella|unplugged|reprise|slowed|sped up|nightcore|alternate|alt\.? take|"
-                   r"take \d+|rehearsal|sessions?|re-?recorded)\b", re.I)
-SAME = {"remixed": "remix", "mix": "remix", "acapella": "a cappella", "acappella": "a cappella",
+                   r"a ?capp?ella|unplugged|reprise|slowed|sped up|nightcore|alternate|alt\.? take|"
+                   r"take\s+\d+|rehearsal|sessions?|re-?recorded)\b", re.I)
+SAME = {"remixed": "remix", "mix": "remix", "acapella": "a cappella", "acappella": "a cappella", "a capella": "a cappella",
         "alt take": "alternate", "alt. take": "alternate", "sessions": "session", "re-recorded": "rerecorded"}
 # Labels for the same performance: "Original Mix", "Radio Mix", and MusicBrainz's "Dolby Atmos mix".
 PLAIN_MIX = re.compile(r"\b(original|album|radio|single|main|clean|dirty|explicit|stereo|mono|atmos)\s+mix\b", re.I)

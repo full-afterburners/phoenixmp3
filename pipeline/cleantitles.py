@@ -21,7 +21,8 @@ JUNK = re.compile(
     r")\s*[\)\]]",
     re.IGNORECASE,
 )
-SEP = r"\s*[-–—:|]\s*"
+# A dash separates only with a space on one side: "Air-Conditioned Nightmare" by Air stays whole.
+SEP = r"(?:\s*[:|]\s*|\s+[-–—]\s*|[-–—]\s+)"
 
 # "(feat. X)", "[ft. X & Y]", "(featuring X)" or a trailing "feat. X"
 FEAT = re.compile(
