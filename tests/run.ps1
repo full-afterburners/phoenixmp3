@@ -4,12 +4,13 @@
 #   .\tests\run.ps1                 # unit tests
 #   .\tests\run.ps1 -Cov            # unit tests + coverage of the logic modules
 #   .\tests\run.ps1 -Lint           # ruff check pipeline
+#   .\tests\run.ps1 -Integration    # only the dev\ sandbox suites (slow: network, downloads; never the live library)
 #   .\tests\run.ps1 -- -k tagnames  # anything after -- goes to pytest
 #
 # dev\testlibs holds pytest, pytest-cov and ruff. To (re)create it (needs any Python 3.11 with pip):
 #   python -m pip install --no-user --target dev\testlibs --python-version 3.11 --platform win_amd64 `
 #       --only-binary=:all: pytest pytest-cov ruff
-param([switch]$Cov, [switch]$Lint, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest)
+param([switch]$Cov, [switch]$Lint, [switch]$Integration,[Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest)
 
 $Root = Split-Path -Parent $PSScriptRoot
 $Pipeline = Join-Path $Root "pipeline"
@@ -31,8 +32,10 @@ $env:FPCALC = "$Pipeline\bin\fpcalc.exe"
 $CovArgs = @()
 if ($Cov) {
     $CovArgs = "--cov=versionguard", "--cov=tagnames", "--cov=cleantitles", "--cov=servicelinks",
-               "--cov=spotifylist", "--cov=applemusiclist", "--cov-report=term-missing"
+               "--cov=spotifylist", "--cov=applemusiclist", "--cov-report=term-missing",
+               "--cov-fail-under=85"   # these logic modules together (87% on 2026-12-01; the rest is network/beets)
 }
+if ($Integration) { $CovArgs = @("-m", "integration", "-v") }
 Push-Location $Root
 try {
     & (Join-Path $Pipeline "python\python.exe") -m pytest tests @CovArgs @Rest
