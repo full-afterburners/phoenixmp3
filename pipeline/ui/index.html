@@ -313,6 +313,20 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .ar-tile:hover .ar-pic img, .ar-tile:hover .ar-pic .art-ph { transform: scale(1.03); }
 .ar-fp { position: absolute; right: -6px; bottom: -6px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 6px rgba(0,0,0,.18); line-height: 0; }
 .ar-fp:empty { display: none; }
+.ar-pic .fp-tip { display: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% + 10px); z-index: 6; width: 220px; padding: 10px 12px; border-radius: 10px;
+  background: var(--raised); border: 1px solid var(--line); box-shadow: var(--shadow-pop); line-height: 1.35; text-align: left; font-size: 12px; color: var(--ink); }
+.ar-fp:hover + .fp-tip { display: grid; gap: 6px; }
+/* .avatar span clips and keeps text on one line: not for the picture (the label hangs out of it) or the label */
+.ar-tile .ar-pic, .ar-tile .fp-tip, .ar-tile .fp-tip span { overflow: visible; white-space: normal; max-width: none; font-weight: 400; }
+.ar-tile .fp-tip .fp-bar { overflow: hidden; }
+.fp-tip b { font-size: 12.5px; }
+.fp-tip .fp-say { color: var(--ink-2); }
+.fp-tip small { color: var(--ink-3); font-size: 10.5px; }
+.fp-bars { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 8px; align-items: center; }
+.fp-bars > span:nth-child(odd) { font-size: 11px; color: var(--ink-2); }
+.fp-bar { position: relative; height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.fp-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.fp-bar::after { content: ""; position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--ink-3); }
 .mini-radar .grid { fill: none; stroke: var(--line); stroke-width: 1; }
 .ar-group { margin-bottom: 8px; }
 .ar-group .section-title { display: flex; align-items: center; gap: 8px; }
@@ -351,6 +365,9 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .tries button { border: 1px solid var(--line); background: var(--raised); border-radius: 99px; height: 26px; padding: 0 11px; color: var(--ink-2); }
 .tries button:hover { color: var(--ink); border-color: var(--ink-3); }
 .results { max-width: 760px; margin: 22px auto 0; display: flex; flex-direction: column; gap: 2px; }
+.all-sec + .all-sec { margin-top: 10px; }
+.all-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 6px; }
+.all-head .section-title { margin: 0; }
 .res { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 10px; border-radius: 10px; border: 0; background: none; text-align: left; width: 100%; }
 .res:hover { background: var(--hover); }
 .res .art, .res .art-ph { width: 52px; height: 52px; border-radius: 6px; font-size: 16px; }
@@ -754,8 +771,10 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 .ex-album > .ex-tracks { flex: 1 1 auto; min-height: 60px; }
 .ex-album[hidden] { display: none; }
 .ex-album .art { width: 100%; }
-.ex-x { position: absolute; top: 16px; right: 16px; background: rgba(0,0,0,.55); color: #fff; z-index: 1; }
-.ex-x:hover { background: rgba(0,0,0,.75); color: #fff; }
+.side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px -2px -2px 2px; }
+.side-top > span { font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.side-close { gap: 5px; }
+.side-close svg { width: 13px; height: 13px; }
 .ex-atitle { display: grid; gap: 2px; }
 .ex-atitle b { font-size: 15px; }
 .ex-atitle span { font-size: 12px; color: var(--ink-2); }
@@ -811,9 +830,6 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 .ex-ridge .med { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 2; }
 .ex-rg { cursor: pointer; }
 .ex-rg:hover path { fill-opacity: .85; }
-.ex-cloud { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: center; padding: 14px 8px; line-height: 1.25; }
-.ex-tag { border: 0; background: none; font-weight: 650; padding: 0 2px; border-radius: 5px; cursor: pointer; font-family: var(--font); }
-.ex-tag:hover, .ex-tag:focus-visible { background: var(--hover); text-decoration: underline; }
 .ex-stars { width: 100%; display: block; border-radius: 10px; background: var(--sunk); }
 .ex-tree { position: relative; width: 100%; }
 .ex-tg { position: absolute; border-radius: 6px; overflow: hidden; background: var(--sunk); outline: 2px solid var(--raised); outline-offset: -1px; }
@@ -1019,7 +1035,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       <div>
         <a href="#get"><svg class="i"><use href="#i-get"/></svg>Get Music</a>
         <a href="#activity"><svg class="i"><use href="#i-pulse"/></svg>Activity<span class="dot" id="actDot" hidden></span></a>
-        <a href="#playlists" title="Add, remove and update the YouTube playlists phoenixmp3 keeps in sync"><svg class="i"><use href="#i-list"/></svg>My Playlists</a>
+        <a href="#playlists" title="Add, remove and update the YouTube playlists phoenixmp3 keeps in sync"><svg class="i"><use href="#i-list"/></svg>Synced Playlists</a>
         <a href="#builder" title="Make a playlist: from a mood, a few songs, or songs circled in Explore"><svg class="i"><use href="#i-plus"/></svg>Playlist Builder</a>
       </div>
       <div>
@@ -1032,7 +1048,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         <a href="#explore" title="Your library on a map, by how it sounds"><svg class="i"><use href="#i-chart"/></svg>Explore</a>
       </div>
       <div>
-        <h4>My Playlists</h4>
+        <h4>Synced Playlists</h4>
         <div id="navPlaylists"></div>
       </div>
     </nav>
@@ -1082,7 +1098,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   // The page the window opens on (and the logo goes to). Kept in Python's app-prefs.json like the theme;
   // appsettings.START_PAGES must list the same pages. Albums opens on the colour wall.
   const START_PAGES = { albums: "Albums", recent: "Recently Added", artists: "Artists", songs: "Songs", explore: "Explore",
-    builder: "Playlist Builder", genres: "Genres", playlists: "My Playlists", get: "Get Music" };
+    builder: "Playlist Builder", genres: "Genres", playlists: "Synced Playlists", get: "Get Music" };
   let startPage = "albums";
   try { const p = localStorage.getItem("phx-start"); if (p in START_PAGES) startPage = p; } catch (e) {}
   const $ = id => document.getElementById(id);
@@ -1307,6 +1323,17 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     for (let i = 0; i < seq.length; i += cols) out.push(...seq.slice(i, i + cols).sort((x, y) => y.L - x.L).map(k => k.al));
     return [...out, ...albums.filter((al, i) => !colours[i])];
   }
+  // the top of an album side panel (Albums, Explore): a plain Close button above the cover, not an x on it;
+  // Escape closes the open panel too (unless a sheet is open: Escape is the sheet's then)
+  function sideTop(close) {
+    return h("div", { class: "side-top" }, h("span", {}, "Album"),
+      h("button", { type: "button", class: "btn small side-close", title: "Close this panel (Esc)", onclick: close }, icon("x"), "Close"));
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".sheet-back")) return;
+    const btn = document.querySelector(".ex-album:not([hidden]) .side-close");
+    if (btn) { e.preventDefault(); btn.click(); }
+  });
   // the album at the side of the Albums page: cover, songs, Play, Open Album; with the map loaded also
   // its sound fingerprint and + to add songs to the playlist being built
   function albumSide(al, box) {
@@ -1315,12 +1342,12 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const inPl = new Set(PL.ids), st = albumState(al), a = artistOf(al.artist);
     box.hidden = false; box.dataset.al = al.id;
     box.replaceChildren(
-      h("button", { type: "button", class: "bl-close ex-x", title: "Close", "aria-label": "Close the album", onclick: () => { box.hidden = true; albumSideId = null; document.querySelectorAll("[data-al].cur").forEach(el => el.classList.remove("cur")); } }, icon("x")),
+      sideTop(() => { box.hidden = true; albumSideId = null; document.querySelectorAll("[data-al].cur").forEach(el => el.classList.remove("cur")); }),
       cover(al),
       h("div", { class: "ex-atitle" }, h("b", {}, al.name),
         h("span", {}, a ? h("a", { href: "#artist-" + a.id }, al.artist) : al.artist, [al.year, al.genre].filter(Boolean).map(x => ` · ${x}`).join(""))),
       h("p", { class: "note al-have" }, st === "unknown" ? plural(songs.length, "song") : st === "complete" ? `All ${plural(al.total, "song")}` : `You have ${songs.length} of ${al.total} songs`),
-      mapped.length ? fingerprintBlock(mapped, "this album") : null,
+      mapped.length ? fingerprintBlock(mapped, "this album") : "",   // not null: replaceChildren would print "null"
       h("div", { class: "row" },
         h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(x => x.id)) }, icon("play"), "Play"),
         h("a", { class: "btn small", href: "#album-" + al.id, id: "alOpen" }, "Open Album")),
@@ -1377,7 +1404,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const one = songs.length === 1;
     const close = sheet("Delete from library", h("h3", {}, `Delete ${what}?`),
       h("p", { class: "note", style: "margin-top:6px" }, one ? `“${songs[0].t}” by ${songs[0].a}` : plural(songs.length, "song")),
-      h("p", { class: "note" }, `${one ? "The file goes" : "The files go"} to the Recycle Bin, so you can put ${one ? "it" : "them"} back from there. ${one ? "It leaves" : "They leave"} your library and your playlist files, and Update My Playlists won't download ${one ? "it" : "them"} again.`),
+      h("p", { class: "note" }, `${one ? "The file goes" : "The files go"} to the Recycle Bin, so you can put ${one ? "it" : "them"} back from there. ${one ? "It leaves" : "They leave"} your library and your playlist files, and Update Synced Playlists won't download ${one ? "it" : "them"} again.`),
       h("div", { class: "row", style: "margin-top:10px" },
         h("button", { class: "btn primary danger", type: "button", id: "confirmDelete", onclick: e => {
           e.currentTarget.disabled = true;
@@ -1801,6 +1828,21 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       svgEl("polygon", { points: poly(v.map(() => 1)), class: "grid" }), svgEl("polygon", { points: poly(v.map(() => .5)), class: "grid" }),
       svgEl("polygon", { points: poly(v), fill: color, "fill-opacity": .35, stroke: color, "stroke-width": 1.4 }));
   }
+  // the label shown when hovering a tile's star: what the shape says, in words, then one bar per point.
+  // The values are ranks in your library (0.5 = the middle), so "louder" means louder than most of your songs.
+  const FP_ENDS = [["calmer", "louder"], ["darker", "brighter"], ["looser", "steadier beat"], ["warmer", "brighter sound"],
+    ["slower", "faster"], ["more instrumental", "more vocals"], ["more acoustic", "more electronic"]];
+  const FP_STANDOUT = .12;   // how far from the middle a point has to be to be worth saying
+  function fpTip(v, color) {
+    const said = v.map((x, k) => [Math.abs(x - .5), FP_ENDS[k][x > .5 ? 1 : 0]]).filter(([d]) => d >= FP_STANDOUT)
+      .sort((p, q) => q[0] - p[0]).slice(0, 3).map(([, w]) => w);
+    return h("span", { class: "fp-tip", role: "tooltip" },
+      h("b", {}, "Their sound"),
+      h("span", { class: "fp-say" }, said.length ? `${said.join(", ")} than most of your library` : "Close to the middle of your library"),
+      h("span", { class: "fp-bars" }, FP_AXES.map(([name], k) => [h("span", {}, name),
+        h("span", { class: "fp-bar" }, h("i", { style: `width:${Math.round(v[k] * 100)}%;background:${color}` }))])),
+      h("small", {}, "The star's points, from the top: each one further out = more of it. The line marks your library's middle."));
+  }
   function soundsLike(a, n = 8) {   // [[artist, score]] from the map's similar songs
     const mine = new Set(artistInfo(a).ids.map(i => L.songs[i].id)), score = new Map();
     artistMapSongs(a).forEach(s => s.nb.slice(0, 15).forEach(j => { const o = BX.S[j]; if (!o || mine.has(o.id)) return;
@@ -1809,10 +1851,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
   function artistTile(a) {
     const info = artistInfo(a), hue = genreHue(info.genre);
-    const fp = h("span", { class: "ar-fp" });
-    if (mapReady()) { const songs = artistMapSongs(a); if (songs.length) fp.append(miniRadar(fingerprint(songs), `hsl(${hue},70%,55%)`)); }
+    const fp = h("span", { class: "ar-fp", title: "" });   // title "": the tile's own tooltip would cover the label
+    let tip = null;   // shown while the star is hovered (CSS: .ar-fp:hover + .fp-tip), centred over the picture
+    if (mapReady()) { const songs = artistMapSongs(a); if (songs.length) { const v = fingerprint(songs), col = `hsl(${hue},70%,55%)`; fp.append(miniRadar(v, col)); tip = fpTip(v, col); } }
     return h("a", { class: "avatar ar-tile", href: "#artist-" + a.id, style: `--ring:hsl(${hue},70%,55%)`, title: `${a.name} · mostly ${info.genre}` },
-      h("span", { class: "ar-pic" }, a.albums[0].cover ? h("img", { src: a.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(a.name, "art-ph"), fp),
+      h("span", { class: "ar-pic" }, a.albums[0].cover ? h("img", { src: a.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(a.name, "art-ph"), fp, tip),
       h("span", {}, a.name), h("small", {}, sep(plural(a.songs, "song"), artistGroup ? "" : info.genre)));
   }
   function viewArtists() {
@@ -1952,7 +1995,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 
   // ---------- get music ----------
   // artist: {name, id} narrows song and album searches to one artist (set from an artist's profile)
-  const getState = { q: "", tab: "albums", pick: null, edition: null, chosen: null, mode: "search", path: [], artist: null };
+  const getState = { q: "", tab: "all", pick: null, edition: null, chosen: null, mode: "search", path: [], artist: null };
   let G = null, gLoading = false;   // genres.json: tree + popular albums per genre (ListenBrainz, or Last.fm with a Pro key)
 
   function modeSwitch() {
@@ -2545,17 +2588,19 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   const serviceHost = q => (q.trim().match(/^(?:https?:\/\/)?(open\.spotify\.com|music\.apple\.com)(?:\/|$)/i) || [])[1];
   const isLink = q => isYouTube(q) || !!serviceHost(q);
   const isDemo = q => norm(q).includes("tickets to my downfall") || norm(q).includes("tickets to my");
+  // the same heading in Search and Browse by Genre, so the switch under it stays put
+  const getHead = () => h("div", { class: "head", style: "margin:0;justify-content:center;text-align:center" }, h("div", {}, h("h1", {}, "Get Music"),
+    h("p", { class: "sub" }, "Search, paste a link or browse by genre. phoenixmp3 finds the official album or song, matches it on YouTube Music and tags it properly.")));
   function viewGet() {
     if (getState.mode === "browse") {   // same layout as the Genres tab: chart left, music panel right
-      return h("div", {}, head("Get Music", "Browse by genre: what's popular, and what you already have", modeSwitch()),
-        genreExplorer("get", getState));
+      return h("div", {}, h("div", { class: "hero-search" }, getHead(), modeSwitch()), genreExplorer("get", getState));
     }
     const wrap = h("div", {});
     const input = h("input", { id: "getQ", type: "search", value: getState.q, autocomplete: "off",
       placeholder: "Search for an album, song or artist — or paste a YouTube, Spotify or Apple Music link", "aria-label": "Search or paste a link" });
     const out = h("div", {});
     const tabs = h("div", { class: "seg", role: "group", "aria-label": "Result type" },
-      ["albums", "songs", "artists"].map(t => h("button", { type: "button", "aria-pressed": String(getState.tab === t),
+      ["all", "albums", "songs", "artists"].map(t => h("button", { type: "button", "aria-pressed": String(getState.tab === t),
         onclick: () => { getState.tab = t; getState.pick = null; draw(); } }, t[0].toUpperCase() + t.slice(1))));
     const filterBox = h("div", { class: "artist-filter" });
     function draw() {
@@ -2568,7 +2613,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       if (isLink(q)) { tabs.hidden = true; out.replaceChildren(linkCard(q)); return; }
       tabs.hidden = false;
       if (IN_APP) { out.replaceChildren(liveResults(q)); return; }
-      if (getState.pick != null && getState.tab === "albums" && isDemo(q)) { out.replaceChildren(releaseView()); return; }
+      if (getState.pick != null && ["all", "albums"].includes(getState.tab) && isDemo(q)) { out.replaceChildren(releaseView()); return; }
       out.replaceChildren(resultsList(q));
     }
     // In the app every search asks MusicBrainz (one request a second), so wait until typing stops
@@ -2580,13 +2625,11 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     });
     input.addEventListener("paste", () => setTimeout(() => { getState.q = input.value; draw(); }, 0));
     wrap.append(h("div", { class: "hero-search" },
-      h("div", { class: "head", style: "margin:0;justify-content:center;text-align:center" }, h("div", {}, h("h1", {}, "Get Music"),
-        h("p", { class: "sub" }, "Type what you want to hear. phoenixmp3 finds the official album or song, matches it on YouTube Music and tags it properly."))),
+      getHead(),
       modeSwitch(),
       h("div", { class: "big-input" }, icon("search"), input),
-      h("div", { class: "tries" }, (IN_APP ? [["mazzy star", "artists"], ["tickets to my downfall", "albums"], ["fade into you", "songs"]]
-        : [["tickets to my downfall"], ["fade into you"], ["https://music.youtube.com/playlist?list=…"]]).map(([t, tab]) =>
-        h("button", { type: "button", onclick: () => { getState.q = t; getState.pick = null; getState.artist = null; if (tab) getState.tab = tab; input.value = t; draw(); } },
+      IN_APP ? null : h("div", { class: "tries" }, ["tickets to my downfall", "fade into you", "https://music.youtube.com/playlist?list=…"].map(t =>   // the mockup's sample searches
+        h("button", { type: "button", onclick: () => { getState.q = t; getState.pick = null; getState.artist = null; input.value = t; draw(); } },
           t.startsWith("http") ? "Paste a link" : t))),
       h("div", { style: "display:flex;justify-content:center" }, tabs), filterBox), out);
     draw();
@@ -2601,7 +2644,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const box = h("div", { class: "results" });
     const lib = libraryMatches(q);
     const libAlbum = name => L.albums.find(al => norm(al.name) === norm(name));
-    if (getState.tab === "albums") {
+    if (getState.tab === "albums" || getState.tab === "all") {
       if (isDemo(q)) {
         DEMO.albums.forEach((r, i) => {
           const mine = libAlbum(r.title);
@@ -2629,7 +2672,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         h("div", {}, h("b", {}, a.name), h("small", {}, `In your library · ${plural(a.songs, "song")}`)), h("span", { class: "chip ok" }, icon("check"), "In library"))));
       if (!ar.length) box.append(h("p", { class: "note", style: "padding:6px 10px" }, "Artist search with their full discography runs live in the app."));
     }
-    if (lib.length && getState.tab === "albums") {
+    if (lib.length && (getState.tab === "albums" || getState.tab === "all")) {
       box.append(h("h2", { class: "section-title" }, "Already in your library"));
       lib.forEach(al => box.append(h("button", { class: "res", type: "button", onclick: () => go("album-" + al.id) }, cover(al),
         h("div", {}, h("b", {}, al.name), h("small", {}, `${al.artist} · ${plural(al.songs.length, "song")}`)), h("span", { class: "chip ok" }, icon("check"), "In library"))));
@@ -2758,21 +2801,52 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       mine ? h("span", { class: "chip ok" }, icon("check"), `In library · ${plural(mine.songs, "song")}`) : null,
       () => go("mbartist-" + r.id));
   }
+  // one search, cached for the session and shared by All and the single tabs
+  function searchRows(tab, q) {
+    const ar = tab !== "artists" && getState.artist ? getState.artist.name : null;
+    const key = ["search", tab, q.toLowerCase(), (ar || "").toLowerCase()].join("\u0000");
+    return ask(key, () => window.pywebview.api.search(tab, q, ar));
+  }
+  const RESULT_ROW = { albums: r => albumResult(r), songs: r => songResult(r), artists: r => artistResult(r) };
+  function libraryRows(q, box) {   // albums you already have that match the search
+    const lib = libraryMatches(q);
+    if (!lib.length) return;
+    box.append(h("h2", { class: "section-title" }, "Already in your library"));
+    lib.forEach(al => box.append(h("button", { class: "res", type: "button", onclick: () => go("album-" + al.id) }, cover(al),
+      h("div", {}, h("b", {}, al.name), h("small", {}, `${al.artist} · ${plural(al.songs.length, "song")}`)), h("span", { class: "chip ok" }, icon("check"), "In library"))));
+  }
   function liveResults(q) {
     const tab = getState.tab, ar = tab !== "artists" && getState.artist ? getState.artist.name : null;
-    const key = ["search", tab, q.toLowerCase(), (ar || "").toLowerCase()].join("\u0000");
-    return h("div", { id: "liveResults" }, later(ask(key, () => window.pywebview.api.search(tab, q, ar)), rows => {
+    if (tab === "all") return allResults(q);
+    return h("div", { id: "liveResults" }, later(searchRows(tab, q), rows => {
       const box = h("div", { class: "results" });
       if (!rows.length) box.append(h("p", { class: "empty" }, `MusicBrainz found no ${tab} for “${q}”${ar ? ` by ${ar}` : ""}.`));
-      rows.forEach(r => box.append(tab === "albums" ? albumResult(r) : tab === "songs" ? songResult(r) : artistResult(r)));
-      const lib = tab === "albums" ? libraryMatches(q) : [];
-      if (lib.length) {
-        box.append(h("h2", { class: "section-title" }, "Already in your library"));
-        lib.forEach(al => box.append(h("button", { class: "res", type: "button", onclick: () => go("album-" + al.id) }, cover(al),
-          h("div", {}, h("b", {}, al.name), h("small", {}, `${al.artist} · ${plural(al.songs.length, "song")}`)), h("span", { class: "chip ok" }, icon("check"), "In library"))));
-      }
+      rows.forEach(r => box.append(RESULT_ROW[tab](r)));
+      if (tab === "albums") libraryRows(q, box);
       return box;
     }, "Searching MusicBrainz…"));
+  }
+  // All (the default): the best few of each kind, each with See All (its own tab); a kind with nothing found drops out
+  const ALL_SHOWN = { artists: 3, albums: 4, songs: 5 };
+  function allResults(q) {
+    const ar = getState.artist ? getState.artist.name : null;
+    const kinds = Object.keys(ALL_SHOWN).filter(k => !(k === "artists" && ar));
+    const box = h("div", { class: "results", id: "liveResults" });
+    const none = h("p", { class: "empty", hidden: true }, `MusicBrainz found nothing for “${q}”${ar ? ` by ${ar}` : ""}.`);
+    const counts = kinds.map(kind => {
+      const name = kind[0].toUpperCase() + kind.slice(1);
+      const rowsP = searchRows(kind, q);
+      const sec = h("section", { class: "all-sec", "aria-label": name },
+        h("div", { class: "all-head" }, h("h2", { class: "section-title" }, name),
+          h("button", { class: "btn ghost small", type: "button", onclick: () => { getState.tab = kind; getState.pick = null; route(); } }, `See All ${name}`)),
+        later(rowsP, rows => { if (!rows.length) sec.remove(); return h("div", {}, rows.slice(0, ALL_SHOWN[kind]).map(RESULT_ROW[kind])); }, `Searching ${kind}…`));
+      box.append(sec);
+      return rowsP.then(rows => rows.length, () => 1);   // a failed search keeps its section, with Try Again
+    });
+    box.append(none);
+    Promise.all(counts).then(n => { if (box.isConnected && !n.some(Boolean)) none.hidden = false; });
+    libraryRows(q, box);
+    return box;
   }
 
   function viewMbArtist(id) {
@@ -2865,7 +2939,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const count = h("b", {});
     const dlBtn = h("button", { class: "btn primary", type: "button", id: "albumDownload",
       onclick: () => startDownload({ kind: "album", release_id: rel.id, picks: [...chosen].sort((a, b) => a - b) }) }, icon("get"), "Download");
-    const refresh = () => { count.textContent = chosen.size ? plural(chosen.size, "song") + " to download" : "Nothing selected"; dlBtn.disabled = !chosen.size; };
+    const refresh = () => { count.textContent = chosen.size ? plural(chosen.size, "song") + " to download" : "Nothing selected"; dlBtn.disabled = !chosen.size; showAll(); };
     box.append(h("button", { class: "btn ghost", type: "button", onclick: () => history.length > 1 ? history.back() : go("get") }, "‹ Back"));
     box.append(h("div", { class: "album-hero", style: "margin-top:12px" }, own ? cover(own) : remoteArt(caa(gid), rel.title),
       h("div", {},
@@ -2884,10 +2958,20 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         + (nElse ? ` · ${nElse} filed under another album` : "")) : null,
       h("span", { class: "chip mute" }, `${plural(tracks.length, "track")}${total ? ` · ${Math.round(total / 60)} min` : ""}`)));
     const discs = rel.discs > 1;
+    // the header box ticks or unticks every track you don't have yet (half-ticked when some are)
+    const pickable = tracks.map((_, i) => i).filter(i => !have[i]), boxes = [];
+    const allCb = h("input", { type: "checkbox", class: "chk", id: "albumAll", "aria-label": "Select all songs", title: "Select all / none", disabled: !pickable.length });
+    allCb.addEventListener("change", () => {
+      pickable.forEach(i => allCb.checked ? chosen.add(i) : chosen.delete(i));
+      boxes.forEach(([i, cb]) => { cb.checked = chosen.has(i); });
+      refresh();
+    });
+    function showAll() { const n = pickable.filter(i => chosen.has(i)).length; allCb.checked = !!n && n === pickable.length; allCb.indeterminate = n > 0 && n < pickable.length; }
     box.append(h("table", { class: "tbl" },
-      h("thead", {}, h("tr", {}, h("th", { style: "width:34px" }, ""), h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, ""), h("th", { class: "time" }, "Time"))),
+      h("thead", {}, h("tr", {}, h("th", { style: "width:34px" }, allCb), h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, ""), h("th", { class: "time" }, "Time"))),
       h("tbody", {}, tracks.map((t, i) => {
         const cb = h("input", { type: "checkbox", class: "chk", "aria-label": "Download " + t.title, checked: chosen.has(i), disabled: have[i] });
+        boxes.push([i, cb]);
         cb.addEventListener("change", () => { cb.checked ? chosen.add(i) : chosen.delete(i); refresh(); });
         const feat = t.artist && norm(t.artist) !== norm(rel.artist) ? t.artist : null;
         return h("tr", { class: "r" + (i === focus ? " focus" : "") }, h("td", {}, cb), h("td", { class: "num" }, discs ? `${t.disc}-${t.n}` : t.n),
@@ -2935,7 +3019,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
         : h("div", { class: "row", style: "margin-top:10px" },
           h("button", { class: "btn", type: "button", onclick: () => toast("Preview lists the songs before anything downloads") }, "Preview"),
           h("button", { class: "btn primary", type: "button", onclick: () => startRun([{ t: "Holocene", a: "Bon Iver", al: "Bon Iver, Bon Iver" }, { t: "White Winter Hymnal", a: "Fleet Foxes", al: "Fleet Foxes" }, { t: "Stick Season", a: "Noah Kahan", al: "Stick Season" }], "YouTube playlist") }, icon("get"), "Download"),
-          h("label", { class: "row note", style: "gap:6px" }, h("input", { type: "checkbox", class: "chk", id: "savePl" }), "Save to My Playlists"))));
+          h("label", { class: "row note", style: "gap:6px" }, h("input", { type: "checkbox", class: "chk", id: "savePl" }), "Save to Synced Playlists"))));
   }
 
   // ---------- real downloads (the app: downloadrun.py, polled) ----------
@@ -3812,7 +3896,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       PL.ids = r.ids.filter(id => BX.byId.has(id));
       PL.name = r.synced ? `${r.name} (my version)` : r.name; PL.from = r.synced ? "" : r.name;
       $("blName").value = PL.name; plChanged();
-      toast(r.synced ? `“${r.name}” is one of My Playlists, which Update rewrites, so saving makes your own copy` : `Opened “${r.name}”` + (r.missing ? ` (${r.missing} songs aren't in your library)` : ""));
+      toast(r.synced ? `“${r.name}” is one of your synced playlists, which Update rewrites, so saving makes your own copy` : `Opened “${r.name}”` + (r.missing ? ` (${r.missing} songs aren't in your library)` : ""));
     }, e => toast(`Couldn't open it (${errText(e)})`));
   }
   function savePlaylist() {
@@ -3904,8 +3988,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const viz = { eras: ["exEras", "Your songs by release year, stacked by genre. Hover for a year's genres; click to list that year's songs."],
       stars: ["exStars", "Each star is an artist, placed where their songs sit on the map and sized by songs; lines join artists that sound alike. Click a star for its sound and songs."],
       tree: ["exTree", "Genre, then map area, then artist: each box is sized by its songs. Click an artist."],
-      sound: ["exSound", "How each genre spreads along one measurement (the line marks its middle). Click a genre to list its songs."],
-      tags: ["exTags", "Your songs' genre tags, sized by how many songs carry them. Click one to light those songs up on the map."] }[which];
+      sound: ["exSound", "How each genre spreads along one measurement (the line marks its middle). Click a genre to list its songs."] }[which];
     if (viz) { old.replaceWith(vizCard(...viz)); watchPane(viz[0]); renderPane(); return; }
     old.replaceWith(mapCard());
     const cv = $("blCv"); wireMap(cv); new ResizeObserver(() => sizeMap()).observe(cv); sizeMap(); showSel(MAP.sel);
@@ -3940,7 +4023,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     const songs = al.songs.map(i => L.songs[i]).sort((a, b) => (a.n || 99) - (b.n || 99) || a.t.localeCompare(b.t)), inPl = new Set(PL.ids);
     box.hidden = false;
     box.replaceChildren(
-      h("button", { type: "button", class: "bl-close ex-x", title: "Close", "aria-label": "Close the album", onclick: () => { box.hidden = true; exAlbum = null; } }, icon("x")),
+      sideTop(() => { box.hidden = true; exAlbum = null; }),
       cover(al),
       h("div", { class: "ex-atitle" }, h("b", {}, al.name), h("span", {}, [al.artist, al.year].filter(Boolean).join(" · "))),
       fingerprintBlock(songs.map(x => BX.byId.get(x.id)).filter(Boolean), "this album"),
@@ -3955,7 +4038,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
 
   // ---------- Explore: more ways to see the library (all follow the genre list on the left) ----------
-  const EX_PANES = [["map", "Map"], ["table", "Table"], ["eras", "Eras"], ["stars", "Artists"], ["tree", "Treemap"], ["sound", "Sound"], ["tags", "Tags"]];
+  const EX_PANES = [["map", "Map"], ["table", "Table"], ["eras", "Eras"], ["stars", "Artists"], ["tree", "Treemap"], ["sound", "Sound"]];
   const shownSongs = () => BX.S.filter(shownSong);
   const svgEl = (tag, attrs = {}, ...kids) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); kids.flat().forEach(k => k != null && e.append(k.nodeType ? k : document.createTextNode(String(k)))); return e; };
   function vizCard(id, note) {   // a pane: the genre list, then a box the pane draws into (it redraws when the box resizes)
@@ -3964,7 +4047,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
     return card;
   }
   function renderPane() {
-    ({ eras: renderEras, stars: renderStars, tree: renderTree, sound: renderSound, tags: renderTags })[TB.pane]?.();
+    ({ eras: renderEras, stars: renderStars, tree: renderTree, sound: renderSound })[TB.pane]?.();
   }
   function watchPane(id) {
     const el = $(id); if (!el) return;
@@ -4285,19 +4368,6 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
       onclick: () => { soundAttr = k; renderSound(); } }, n))), genres.length ? svg : h("p", { class: "note" }, "Not enough songs per genre to draw."));
   }
 
-  // ---- Tags: the library's tags, sized by how many songs carry them; a click lights them up on the map ----
-  function renderTags() {
-    const box = $("exTags"); if (!box) return;
-    const count = new Map(); shownSongs().forEach(s => s.tags.forEach(([t]) => { if (!BX.common.has(t)) count.set(t, (count.get(t) || 0) + 1); }));
-    const top = [...count].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 90);
-    if (!top.length) { box.replaceChildren(h("p", { class: "note" }, "No tags yet.")); return; }
-    const mx = top[0][1], mn = top.at(-1)[1];
-    const size = n => 11 + 22 * Math.sqrt((n - mn) / Math.max(1, mx - mn));
-    box.replaceChildren(h("div", { class: "ex-cloud" }, top.sort((a, b) => a[0].localeCompare(b[0])).map(([t, n]) => h("button", { type: "button", class: "ex-tag",
-      style: `font-size:${size(n).toFixed(1)}px;color:hsl(${genreHue(t)},62%,${isDark() ? 68 : 38}%)`, title: `${t}: ${plural(n, "song")}. Click to light it up on the map`,
-      onclick: () => { showPane("map"); const v = $("blVibe"); if (v) { v.value = t; v.dispatchEvent(new Event("input")); } } }, t))));
-  }
-
   // ---------- Playlist Builder: one playlist, and the tools to grow it ----------
   function viewBuilder() {
     const body = h("div", { class: "pb-body" }, h("div", { class: "empty" }, "Getting your library ready…"));
@@ -4433,7 +4503,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   let plChecking = false;
   function viewPlaylistsApp() {
     const frag = h("div", {});
-    frag.append(head("My Playlists", "YouTube playlists phoenixmp3 keeps in sync",
+    frag.append(head("Synced Playlists", "YouTube playlists phoenixmp3 keeps in sync",
       h("button", { class: "btn", type: "button", id: "addPlaylist", onclick: addPlaylistSheet }, icon("plus"), "Add Playlist"),
       L.playlists.length ? h("button", { class: "btn", type: "button", onclick: () => { if (!plChecking) { plChecks.clear(); route(); } } }, icon("refresh"), "Check Again") : null,
       L.playlists.length ? h("button", { class: "btn primary", type: "button", id: "updateAll",
@@ -4511,7 +4581,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   }
   function removePlaylistSheet(p) {
     const close = sheet("Remove a playlist", h("h3", {}, `Remove ${p.name}?`),
-      h("p", { class: "note", style: "margin-top:6px" }, "It comes out of My Playlists. Songs you downloaded from it stay in your library."),
+      h("p", { class: "note", style: "margin-top:6px" }, "It comes out of Synced Playlists. Songs you downloaded from it stay in your library."),
       h("div", { class: "row" },
         h("button", { class: "btn primary", type: "button", onclick: () => window.pywebview.api.remove_playlist(p.url)
           .then(list => { close(); plChecks.delete(p.url); playlistsChanged(list); toast(`Removed ${p.name}`); }, e => toast(`Couldn't remove it (${errText(e)})`)) }, "Remove"),
@@ -4558,7 +4628,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
             h("td", {}, L.albums[s.alb] ? h("a", { class: "dim", href: "#album-" + s.alb }, s.al) : s.al), h("td", { class: "time" }, mins(s.len))); })))
         : h("div", { class: "empty" }, r.missing ? "None of this playlist's songs are in your library any more." : "This playlist is empty."));
   }
-  function playlistFilesSection() {   // My Playlists page: every playlist file, yours and synced
+  function playlistFilesSection() {   // Synced Playlists page: every playlist file, yours and synced
     const box = h("div", { class: "plist", id: "plFiles" }, h("p", { class: "note" }, "Reading your playlist files…"));
     loadPlFiles().then(list => {
       if (!box.isConnected) return;
@@ -4573,9 +4643,9 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
   function viewPlaylists() {
     if (IN_APP) return viewPlaylistsApp();
     const frag = h("div", {});
-    frag.append(head("My Playlists", "YouTube playlists phoenixmp3 keeps in sync",
+    frag.append(head("Synced Playlists", "YouTube playlists phoenixmp3 keeps in sync",
       h("button", { class: "btn", type: "button", onclick: () => toast("Paste a YouTube or YouTube Music playlist link to keep it in sync") }, icon("plus"), "Add Playlist"),
-      h("button", { class: "btn primary", type: "button", onclick: () => startRun([{ t: "Holocene", a: "Bon Iver", al: "Bon Iver, Bon Iver" }, { t: "Numb", a: "Linkin Park", al: "Meteora" }], "Update My Playlists") }, icon("refresh"), "Update All")));
+      h("button", { class: "btn primary", type: "button", onclick: () => startRun([{ t: "Holocene", a: "Bon Iver", al: "Bon Iver, Bon Iver" }, { t: "Numb", a: "Linkin Park", al: "Meteora" }], "Update Synced Playlists") }, icon("refresh"), "Update All")));
     const covers = L.albums.filter(a => a.cover);
     frag.append(h("div", { class: "plist" }, L.playlists.map((p, i) => h("div", { class: "pcard" },
       h("div", { class: "pmos" }, [0, 1, 2, 3].map(k => h("img", { src: covers[(i * 7 + k * 13) % covers.length].cover, alt: "" }))),
@@ -4744,7 +4814,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Square cover art", "Crops YouTube's widescreen thumbnails to square.", sw("square_art", "sqArt", syncSmall)),
           pref("Small cover art", "300 px instead of 500, for players that struggle with big images.", small),
           pref("Even out loudness", "ReplayGain tags (and iTunes Sound Check), so songs play at the same volume. Tagging gets a bit slower.", sw("replaygain", "rg")),
-          pref("Playlist files", "Writes an .m3u8 for each of My Playlists when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf")),
+          pref("Playlist files", "Writes an .m3u8 for each synced playlist when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf")),
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
           pref("Deleting songs", "Delete (on a song's row or an album page) sends the files to the Recycle Bin, so you can put them back from there.", h("span", {})),
           pref("Set by hand", "Fields you change in Edit (the pencil on a song's row, or Edit on an album) stay as you set them, and so do the tags of music you imported. Unlock them and phoenixmp3 works them out again.", handEdits()),
@@ -4796,7 +4866,7 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
           pref("Square cover art", "Crops YouTube's wide thumbnails to square.", sw("square_art", "sqArt")),
           pref("Small cover art", "Smaller covers for older players like iPods.", sw("small_art", "smArt")),
           pref("Even out loudness", "ReplayGain, so songs play at the same volume.", sw("replaygain", "rg")),
-          pref("Playlist files", "Writes an .m3u8 for each of My Playlists.", sw("playlist_files", "plf")),
+          pref("Playlist files", "Writes an .m3u8 for each synced playlist.", sw("playlist_files", "plf")),
           pref("Listen for vocals and instruments", "Hears singing, rapping, acoustic or electronic instruments and a dance beat, on your computer.", sw("sound_listen", "sndListen")))),
         h("div", { class: "group" }, h("h3", {}, "Genres"), h("div", { class: "card" },
           pref("Look up tags by", "Album keeps every song on an album together.", seg("source", { track: "Song", album: "Album", artist: "Artist" })),

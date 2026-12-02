@@ -72,7 +72,7 @@ closest uploads and why each was turned down ("different version: Classic Versio
 "different artist"). Listen first if you like, then pick one, skip the song, or decide later.
 A pick is downloaded like the rest of its album or playlist. Look Again in Activity opens the list.
 
-If there are YouTube playlists you keep adding songs to, add them in My Playlists. After that,
+If there are YouTube playlists you keep adding songs to, add them in Synced Playlists. After that,
 Update checks those playlists for new songs and downloads them.
 
 ## Looking through it
@@ -92,7 +92,7 @@ Update checks those playlists for new songs and downloads them.
 Circle songs on the Explore map (or pick them from the table) to start a playlist, or open the
 **Playlist Builder**: add songs by search or mood, get suggestions that fit what's already there, and
 save it. Playlists are saved as .m3u8 files in the Playlists folder inside your music folder, so other
-players can use them too. My Playlists lists every playlist file under Playlist Files, and you can
+players can use them too. Synced Playlists lists every playlist file under Playlist Files, and you can
 play or edit any of them.
 
 ## Fixing tags

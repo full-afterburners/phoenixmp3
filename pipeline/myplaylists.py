@@ -1,6 +1,6 @@
-# My Playlists for the new app window (app.pyw): the YouTube playlists saved in
+# Synced Playlists for the new app window (app.pyw): the YouTube playlists saved in
 # playlists.txt (in the pipeline folder; installdir.py moves an older one there), the same file the classic window and
-# its "Add or remove My Playlists" button use. One link per line; a short "# Name"
+# its "Add or remove Synced Playlists" button use. One link per line; a short "# Name"
 # comment right above a link is its name. Adding appends "# Name" + the link, removing
 # takes out the link and its name line, and every other line (your own comments, the
 # instructions at the top) stays as it was. check() asks yt-dlp which songs are new.
@@ -100,7 +100,7 @@ def add(url, name) -> list[dict]:
     with _lock:
         lines = _lines() or core.PLAYLISTS_TEMPLATE.splitlines()
         if any(line.strip().strip('"') == url for line in lines):
-            raise ValueError("that playlist is already in My Playlists")
+            raise ValueError("that playlist is already in Synced Playlists")
         while lines and not lines[-1].strip():
             lines.pop()
         _write(lines + [""] + ([f"# {name}"] if name else []) + [url])
@@ -115,7 +115,7 @@ def remove(url) -> list[dict]:
         at = next((i for i, line in enumerate(lines) if line.strip() and not line.strip().startswith("#")
                    and line.strip().strip('"') == url.strip()), None)
         if at is None:
-            raise ValueError("that playlist isn't in My Playlists")
+            raise ValueError("that playlist isn't in Synced Playlists")
         start = at - 1 if at and _label(lines[at - 1]) else at   # its name line goes too
         _write(lines[:start] + lines[at + 1:])
     return read()
@@ -131,7 +131,7 @@ def _thumb(entry: dict) -> str | None:
 def check(url) -> dict:
     """What Update would get from one saved playlist: new songs, and songs YouTube won't serve."""
     if url not in {p["url"] for p in read()}:
-        raise ValueError("that playlist isn't in My Playlists")
+        raise ValueError("that playlist isn't in Synced Playlists")
     data = core.lookup(url)   # yt-dlp, no download; raises with yt-dlp's reason
     _remember_title(url, (data.get("title") or "").strip()[:MAX_NAME * 2])
     entries = [e for e in (data.get("entries") or [data]) if e and e.get("id")]

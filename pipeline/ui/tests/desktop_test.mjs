@@ -97,6 +97,22 @@ try {
   // ---- live search (real MusicBrainz/Last.fm lookups, read-only), artist profile, album page
   await js(`[...document.querySelectorAll('.mode-switch button')].find(b => b.textContent === 'Search').click()`);
   await waitFor(`!!document.getElementById('getQ')`);
+  const switchTop = () => js(`Math.round(document.querySelector('.mode-switch').getBoundingClientRect().top)`);
+  const searchTop = await switchTop();
+  await js(`[...document.querySelectorAll('.mode-switch button')].find(b => b.textContent === 'Browse by Genre').click()`);
+  await sleep(300);
+  const browseTop = await switchTop();
+  check("the Search / Browse by Genre switch stays in the same place", Math.abs(searchTop - browseTop) <= 1, `search ${searchTop}px, browse ${browseTop}px`);
+  await js(`[...document.querySelectorAll('.mode-switch button')].find(b => b.textContent === 'Search').click()`);
+  await waitFor(`!!document.getElementById('getQ')`);
+  check("no example searches under the search box", await js(`!document.querySelector('.tries')`));
+  await js(`(() => { const i = document.getElementById('getQ'); i.value = 'mazzy star'; i.dispatchEvent(new Event('input')); })()`);
+  check("search starts on All, with artists, albums and songs", await waitFor(`document.querySelector('.seg[aria-label="Result type"] [aria-pressed="true"]')?.textContent === 'All'
+    && document.querySelectorAll('#liveResults .all-sec').length === 3 && document.querySelectorAll('#liveResults .all-sec .res.live').length >= 6`, 60000),
+    await js(`document.getElementById('liveResults')?.innerText.slice(0, 200)`));
+  await js(`[...document.querySelectorAll('#liveResults .all-head button')].find(b => b.textContent === 'See All Albums').click()`);
+  check("See All Albums switches to the Albums tab", await waitFor(`document.querySelector('.seg[aria-label="Result type"] [aria-pressed="true"]')?.textContent === 'Albums'
+    && document.querySelectorAll('#liveResults .res.live').length > 4`, 30000));
   const type = async (text, tab) => js(`(() => {
     [...document.querySelectorAll('.seg button')].find(b => b.textContent === ${JSON.stringify(tab)})?.click();
     const i = document.getElementById('getQ'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input')); })()`);
@@ -114,6 +130,16 @@ try {
   await js(`document.querySelector('#profile .tile').click()`);
   check("an album on the profile opens its page with the track list", await waitFor(`document.querySelectorAll('#albumPage tbody tr').length >= 3`, 60000),
     await js(`document.getElementById('view').innerText.slice(0, 160)`));
+  const ticked = () => js(`[...document.querySelectorAll('#albumPage tbody input.chk')].filter(c => !c.disabled).map(c => c.checked)`);
+  const allBox = `document.getElementById('albumAll')`;
+  if (await js(`!${allBox}.disabled`)) {
+    if (await js(`${allBox}.checked`)) await js(`${allBox}.click()`);
+    check("the header box unticks every song", (await ticked()).every(c => !c) && await js(`/Nothing selected/.test(document.querySelector('#albumPage .sticky-foot b').textContent)`));
+    await js(`${allBox}.click()`);
+    check("the header box ticks every song you don't have", (await ticked()).every(Boolean) && await js(`${allBox}.checked && !${allBox}.indeterminate`));
+    await js(`document.querySelector('#albumPage tbody input.chk:not(:disabled)').click()`);
+    check("unticking one song half-ticks the header box", await js(`${allBox}.indeterminate`) || (await ticked()).length === 1);
+  } else console.log("SKIP  every song on that album is already in the library");
   await js(`document.getElementById('albumArtist').click()`);
   check("the album's artist name leads back to the profile", await waitFor(`document.querySelector('#profile h1')?.textContent === 'Mazzy Star'`, 10000));
   await js(`location.hash = 'get'`);
@@ -338,7 +364,7 @@ try {
     await js(`document.getElementById('toast').textContent`));
   check("after the reload the chart shows the settings actually saved", await waitFor(`document.querySelector('.ochart .ocard[data-name="${g.toLowerCase()}"]')?.classList.contains('on')`, 15000));
 
-  // ---- Preferences and My Playlists (read-only here: saving or editing them would change your files;
+  // ---- Preferences and Synced Playlists (read-only here: saving or editing them would change your files;
   // they're tested in a sandbox copy of the app)
   await js(`location.hash = 'prefs'`);
   const real = await js(`window.pywebview.api.get_settings()`);
@@ -388,11 +414,11 @@ try {
   } else console.log("SKIP  yt-dlp is already the newest, nothing to update");
   await js(`location.hash = 'playlists'`);
   const nLists = await js(`window.pywebview.api.load('data').then(d => d.playlists.length)`);
-  check("My Playlists shows each saved playlist", await waitFor(`document.querySelectorAll('#plist .pcard').length === ${nLists}`, 10000), `${nLists} playlists`);
+  check("Synced Playlists shows each saved playlist", await waitFor(`document.querySelectorAll('#plist .pcard').length === ${nLists}`, 10000), `${nLists} playlists`);
   if (nLists) check("the first playlist gets checked for new songs", await waitFor(`!/Checking/.test(document.querySelector('#plist .pcard .chip').textContent)`, 90000),
     await js(`document.querySelector('#plist .pcard').innerText.split(String.fromCharCode(10)).join(' | ')`));
 
-  check("the sidebar's My Playlists link opens this page", await js(`(() => { const a = document.querySelector('#nav > div:first-child a[href="#playlists"]'); return !!a && a.getAttribute('aria-current') === 'page'; })()`));
+  check("the sidebar's Synced Playlists link opens this page", await js(`(() => { const a = document.querySelector('#nav > div:first-child a[href="#playlists"]'); return !!a && a.getAttribute('aria-current') === 'page'; })()`));
 
   // A MusicBrainz album page counts what you have; tracks filed under another album say where
   const rg = await js(`window.pywebview.api.search('albums', 'Norman Fucking Rockwell', 'Lana Del Rey').then(r => (Array.isArray(r) ? r : r.results || []).find(x => /norman/i.test(x.title))?.id || '')`);
@@ -419,7 +445,7 @@ try {
     check("a playlist file opens as library songs", opened.ids.length > 0 && opened.ids.length + opened.missing >= own.songs - 1, `${own.name}: ${opened.ids.length} songs, ${opened.missing} not in library`);
   }
   const synced = files.find(f => f.synced);   // only with one: any other name would really be saved
-  if (synced) check("saving over one of My Playlists is refused", /My Playlists/.test(await js(`window.pywebview.api.save_playlist_file(${JSON.stringify(synced.name)}, [1], true).then(() => 'saved', e => e.message)`)));
+  if (synced) check("saving over one of Synced Playlists is refused", /synced playlists/i.test(await js(`window.pywebview.api.save_playlist_file(${JSON.stringify(synced.name)}, [1], true).then(() => 'saved', e => e.message)`)));
   else console.log("SKIP  no synced playlist file to try saving over");
 
   // preferences survive a restart: the theme comes back from Python even if WebView2 lost the page's copy

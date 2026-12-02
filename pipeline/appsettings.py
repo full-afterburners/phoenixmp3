@@ -396,7 +396,7 @@ def set_folder(path: str) -> dict:
 def start_fresh(path: str) -> dict:
     """Preferences > Change… > Start a new library there: the old library.db is kept as a backup
     (library-before-<date>.db, next to it) and the new folder starts empty; its songs come in with
-    Scan Music Folder. downloaded.txt stays, so My Playlists don't download old songs again."""
+    Scan Music Folder. downloaded.txt stays, so Synced Playlists don't download old songs again."""
     p = check_folder(path)
     s = core.load_settings()
     if p == core.out_dir(s):

@@ -45,9 +45,9 @@ DEFAULT_MATCHING = "fill"
 RUN_CONFIG = PIPELINE / "run-config.yaml"    # beets config overlay, rebuilt each run
 
 PLAYLISTS_TEMPLATE = """\
-# phoenixmp3 - My Playlists
+# phoenixmp3 - Synced Playlists
 # Put one YouTube / YouTube Music playlist link per line, then save this file.
-# "Update My Playlists" in the app downloads only the songs you don't have yet.
+# "Update Synced Playlists" in the app downloads only the songs you don't have yet.
 # Lines starting with # are ignored, so you can label your playlists:
 #
 # Gym
@@ -384,7 +384,7 @@ def _set_hidden(path: Path, hidden: bool) -> None:
 
 # A copy of the library kept in the music folder itself (BACKUP_DIR), refreshed after every job: the
 # working library.db stays in the app, but a reinstall or another PC pointed at the folder can restore
-# it (appsettings.restore_library), with the download history, My Playlists and settings that go with it.
+# it (appsettings.restore_library), with the download history, Synced Playlists and settings that go with it.
 
 def backup_dir(root: Path) -> Path:
     return root / BACKUP_NAME

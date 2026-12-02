@@ -1,4 +1,4 @@
-# The My Playlists parts of a download (downloadrun.py runs them), i.e. Update My Playlists:
+# The Synced Playlists parts of a download (downloadrun.py runs them), i.e. Update Synced Playlists:
 #  1. list each saved playlist with yt-dlp; songs not in downloaded.txt or
 #     unavailable.txt are new.
 #  2. songs YouTube won't serve (unavailable.txt) get findcopy.py's search for another

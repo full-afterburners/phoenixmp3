@@ -11,7 +11,7 @@
 #    or MP3 V0) so every player can play them (planned: keep their own format by default and convert
 #    only when asked, like Scan Music Folder already does). A song you already have is replaced only when
 #    the folder's copy has a higher bitrate (with "keep the better copy"); the old file goes to the
-#    Recycle Bin and its YouTube link moves into the new file, so My Playlists still find it.
+#    Recycle Bin and its YouTube link moves into the new file, so Synced Playlists still find it.
 #  - relink(): playlist files that listed a replaced song point at its new file.
 #  - strays(): Preferences > Scan Music Folder. Songs put straight into the music folder (which the
 #    library doesn't know); inplace.py adds them where they are (nothing is moved or converted).
@@ -167,7 +167,7 @@ def _convert(src: Path, dst: Path, fmt: str) -> None:
 
 
 def _carry_link(dst: Path, link: str) -> None:
-    """The old copy's YouTube link goes into the new file, so My Playlists find the song by it."""
+    """The old copy's YouTube link goes into the new file, so Synced Playlists find the song by it."""
     if dst.suffix == ".m4a":
         m = mutagen.File(dst)
         m.tags["\xa9cmt"] = [link]

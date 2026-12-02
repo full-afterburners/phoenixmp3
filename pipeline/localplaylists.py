@@ -1,7 +1,7 @@
 # Playlist files for the Playlist Builder: the .m3u8 files in <music folder>\Playlists, the same
-# folder writeplaylists.py fills for My Playlists, so every player and sync tool sees them.
+# folder writeplaylists.py fills for Synced Playlists, so every player and sync tool sees them.
 #  - list(): every playlist file, with how many songs it has and whether it belongs to one of
-#    My Playlists ("synced": Update My Playlists rewrites it, so the builder opens it read-only)
+#    Synced Playlists ("synced": Update Synced Playlists rewrites it, so the builder opens it read-only)
 #  - read(name): its songs as library ids (lines matched to library files; others are counted)
 #  - save(name, ids, replace): writes the file (relative paths, like writeplaylists.py), never over
 #    a synced playlist, and over an existing one only when replace is true
@@ -22,7 +22,7 @@ def folder() -> Path:
 
 
 def _synced_names() -> set[str]:
-    """File names My Playlists writes: from YouTube's titles (and the labels you gave them)."""
+    """File names Synced Playlists writes: from YouTube's titles (and the labels you gave them)."""
     names = {safe_name(t) for t in myplaylists._titles().values() if t}
     names |= {safe_name(p["name"]) for p in myplaylists.read()}
     return {n.lower() for n in names}
@@ -90,7 +90,7 @@ def read(name: str) -> dict:
 def save(name: str, ids, replace: bool = False) -> dict:
     f = _file(name)
     if f.stem.lower() in _synced_names():
-        raise ValueError("that name belongs to one of My Playlists, which Update rewrites: pick another name")
+        raise ValueError("that name belongs to one of your synced playlists, which Update rewrites: pick another name")
     if f.exists() and not replace:
         raise ValueError("a playlist with that name already exists")
     if not isinstance(ids, list) or not ids or len(ids) > MAX_SONGS or \

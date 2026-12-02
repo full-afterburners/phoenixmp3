@@ -493,7 +493,7 @@ class Api:
             return f"your music folder ({st['folder']}) isn't there; plug the drive in, then try again"
         return default
 
-    # ---------- My Playlists ----------
+    # ---------- Synced Playlists ----------
 
     def add_playlist(self, url: str, name: str) -> list:
         return _logged("adding a playlist", myplaylists.add, url, name)
@@ -512,7 +512,7 @@ class Api:
         return _logged("building the playlist map", playlistmap.load)
 
     def playlist_files(self) -> list:
-        """Every .m3u8 in the music folder's Playlists, with whether My Playlists owns it."""
+        """Every .m3u8 in the music folder's Playlists, with whether Synced Playlists owns it."""
         return _logged("listing playlist files", localplaylists.list_all)
 
     def open_playlist_file(self, name: str) -> dict:

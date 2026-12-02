@@ -1,9 +1,9 @@
 # Deletes songs from the library for the app window (app.pyw's delete_songs).
 #  - each file goes to the Windows Recycle Bin (SHFileOperation with undo), so a mistake can be put back
 #  - beets forgets the song (beets remove, without -d: the file is already in the Recycle Bin)
-#  - .m3u8 lines in the music folder's Playlists that point at it are taken out (My Playlists' files
+#  - .m3u8 lines in the music folder's Playlists that point at it are taken out (Synced Playlists' files
 #    are rewritten on their next Update anyway)
-#  - the song's YouTube id stays in downloaded.txt on purpose, so Update My Playlists doesn't download
+#  - the song's YouTube id stays in downloaded.txt on purpose, so Update Synced Playlists doesn't download
 #    a song you deleted again
 # A file that can't be moved to the Recycle Bin (open in a player, say) is left alone, and so is its
 # library entry; the others still go.

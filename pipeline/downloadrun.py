@@ -161,10 +161,10 @@ def parse_job(job) -> dict:
         saved = {p["url"]: p["name"] for p in myplaylists.read()}
         urls = job.get("urls")
         if not isinstance(urls, list) or not urls or not all(isinstance(u, str) and u in saved for u in urls):
-            raise ValueError("those aren't in My Playlists")
+            raise ValueError("those aren't in Synced Playlists")
         urls = list(dict.fromkeys(urls))
         return {"kind": "playlists", "urls": urls, "names": {u: saved[u] for u in urls},
-                "label": saved[urls[0]] if len(urls) == 1 else f"My Playlists ({len(urls)})"}
+                "label": saved[urls[0]] if len(urls) == 1 else f"Synced Playlists ({len(urls)})"}
     if job.get("kind") == "import":
         plan = importfolder.load(job.get("token"))   # the folder's songs, as the last scan found them
         if not isinstance(job.get("better"), bool) or not isinstance(job.get("covers"), bool):
@@ -815,7 +815,7 @@ class DownloadRun:
         return {"songs": st["songs"], "blocked": st["blocked"], "dead": core.record_unavailable(ytlog)}
 
     def _swap_pasted(self, s: dict, plists: list[dict], listed: dict, yt: dict) -> None:
-        """A pasted playlist's songs YouTube won't serve: Update My Playlists' search for another
+        """A pasted playlist's songs YouTube won't serve: Update Synced Playlists' search for another
         upload (playlistrun.swap, the same code), then download what it found."""
         with self._lock:   # failed rows only know the video id; the playlist knows the song
             for x in self._state["songs"]:
@@ -1191,7 +1191,7 @@ class DownloadRun:
                                     retry=job["kind"] in ("album", "service") or (job["kind"] == "links" and bool(plists)))
                 if job["kind"] in ("album", "service") and not yt["blocked"]:
                     get = self._retry_age_gated(job, s, get, yt)
-                if job["kind"] == "links" and plists and not yt["blocked"]:   # Update My Playlists swaps before downloading (check)
+                if job["kind"] == "links" and plists and not yt["blocked"]:   # Update Synced Playlists swaps before downloading (check)
                     self._swap_pasted(s, plists, listed, yt)
                 self._settle_retries()
                 if yt["blocked"]:

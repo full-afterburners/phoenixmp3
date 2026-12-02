@@ -200,8 +200,8 @@ need them. Circling an area
 picks songs spread over it with no artist taking over; Recipe (mood, required and
 banned tags, energy and BPM ranges, songs per artist) drives Refill, which grows the
 playlist from what's in it and stops before the vibe drifts. `localplaylists.py`
-saves playlists as .m3u8 files in `Playlists\`, the same folder My Playlists uses;
-files belonging to My Playlists open as a copy, since Update rewrites them.
+saves playlists as .m3u8 files in `Playlists\`, the same folder Synced Playlists uses;
+files belonging to Synced Playlists open as a copy, since Update rewrites them.
 
 ## The app window
 
@@ -245,9 +245,9 @@ files belonging to My Playlists open as a copy, since Update rewrites them.
   memory only, so closing the app forgets it); Activity lists it under Up Next.
   Stop ends the running one and the next starts; Stop All also empties the
   queue. A download and a genre re-file never run at the same time.
-- My Playlists (`myplaylists.py`) reads and edits `playlists.txt`, keeping
+- Synced Playlists (`myplaylists.py`) reads and edits `playlists.txt`, keeping
   its comments; a "# Name" line right above a link names it. Update runs
-  Update My Playlists as a download job
+  Update Synced Playlists as a download job
   (`playlistrun.py`: list the playlists, look for another copy of songs
   YouTube won't serve, download, tag, write .m3u8 files when that's on).
 - Preferences (`appsettings.py`) go through `core.py`'s
@@ -331,7 +331,7 @@ In `pipeline\`:
   Delete it to retry them.
 - `replaced.txt` lists other uploads found for those songs. Labels sometimes
   pull an upload, and YouTube Music quietly plays a different one while the
-  playlist still points at the old one. Update My Playlists searches YouTube Music
+  playlist still points at the old one. Update Synced Playlists searches YouTube Music
   (`findcopy.py`) and only takes a result by the same artist, the same version
   and within 10 seconds of the original length. A `-` means nothing matched.
   Delete a line to search for that song again.
