@@ -76,7 +76,7 @@ def test_cd_folder_is_an_album():
 
 
 def test_spotify_apple_service_job():
-    _run("service-links/service_test.py", needs_pass=False)
+    _run("service-links/service_test.py")   # service_job.py prints PASS/FAIL (service_test repeats them)
 
 
 def test_synced_spotify_playlist_updates():
