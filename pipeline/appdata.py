@@ -114,13 +114,16 @@ def song_file(song_id) -> Path:
     return p if p.is_absolute() else output_dir(load_settings()) / p
 
 
+LIBRARY_DB = PIPELINE / "library.db"
+
+
 def open_db() -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{(PIPELINE / 'library.db').as_posix()}?mode=ro", uri=True)
+    return sqlite3.connect(f"file:{LIBRARY_DB.as_posix()}?mode=ro", uri=True)
 
 
 def has_library() -> bool:
     """beets makes library.db on the first download; a fresh install has none yet."""
-    return (PIPELINE / "library.db").exists()
+    return LIBRARY_DB.exists()
 
 
 def match_counts() -> dict:

@@ -21,6 +21,9 @@
 #    the genre settings in use (unlock: their hand-set genres too, unlocked first by tageditor.py).
 #  - "move": Preferences > Music folder > Change… > Move my music there: librarymove.py copies the music
 #    folder to the new place, then the settings point at it. Nothing is tagged.
+#  - "sound": Preferences > Listen Again: python -m sound.step --upgrade hears the songs heard by an older
+#    listening version (after an app update; downloads only hear new and changed songs), or --all every
+#    song. Nothing else runs; stopping and starting again carries on (stamps are stored song by song).
 # Every job first waits for the music folder (an unplugged drive): _wait_for_folder.
 #  - "import" (Import a Folder): files copied into newdownloads, then tagged like downloads. With the
 #    keep_tags setting (on by default) their own tags and cover stay: no squareart, identify.py
@@ -33,7 +36,7 @@
 #             the library as they are now, with beets' duplicate check), identify.py --library pending
 #             (songs MusicBrainz/AcoustID didn't answer for last time)
 #   albums:   albums.py (editions, same-named albums, covers, song status), dedupe
-#   then fillgenres, beets write when ReplayGain is on, soundfeatures.
+#   then fillgenres, beets write when ReplayGain is on, the sound step (python -m sound.step).
 # Settings, run-config, download archive, unavailable songs and newdownloads cleanup come from core.py.
 # Album and Spotify / Apple songs with no safe YouTube match go on the "look again" list
 # (missedsongs.py, _keep_misses); a pick comes back as an "album" / "service" job with "picks".
@@ -79,8 +82,9 @@ MAX_QUEUE = 20           # downloads waiting behind the running one
 FINISHED_KEEP = 10       # finished downloads listed in Activity
 FORGET_BATCH = 200       # songs per "beets remove" when an extra music folder is removed
 FOLDER_RECHECK = 30      # seconds between looks for a music folder that isn't there
-SOUND_TOTAL = re.compile(r"\s*sound: to measure (?P<total>\d+)$")            # soundfeatures.py's progress lines
+SOUND_TOTAL = re.compile(r"\s*sound: to measure (?P<total>\d+)$")            # sound.step's progress lines
 SOUND_DONE = re.compile(r"\s*sound: measured (?P<done>\d+) of (?P<total>\d+)$")
+SOUND_MEASURED = re.compile(r"\s*sound: measured (?P<n>\d+) songs?$")             # its last line
 VIDEO_ID = re.compile(r"^[0-9A-Za-z_-]{11}$")
 ID_IN_NAME = re.compile(r"\[([0-9A-Za-z_-]{11})\]")
 AGE_NOTE, REUPLOAD_NOTE = core.AGE_NOTE, core.REUPLOAD_NOTE
@@ -237,6 +241,9 @@ def parse_job(job) -> dict:
         files_only = job.get("files_only") is True
         return {"kind": "covers", "files_only": files_only,
                 "label": "Update covers in your files" if files_only else "Find Better Covers"}
+    if job.get("kind") == "sound":   # Preferences: hear songs again with the current listening version (or every song)
+        every = job.get("all") is True
+        return {"kind": "sound", "all": every, "label": "Listen to every song again" if every else "Listen Again"}
     raise ValueError("unknown kind of download")
 
 
@@ -252,6 +259,7 @@ def _job_key(job: dict) -> str:
     """What makes two checked jobs the same download, to refuse queueing one twice."""
     return json.dumps({"kind": job["kind"], "urls": job.get("urls"), "picks": job.get("picks"), "token": job.get("token"), "dest": job.get("dest"),
                        "folder": job.get("folder"), "every": job.get("every"), "root": job.get("root"), "files_only": job.get("files_only"),
+                       "all": job.get("all"),
                        "release": (job.get("release") or {}).get("id"), "request": job.get("request")}, sort_keys=True)
 
 
@@ -532,7 +540,7 @@ class DownloadRun:
         return p.returncode
 
     def _sound_progress(self, line: str):
-        """soundfeatures.py's "sound: to measure M" / "sound: measured N of M" lines -> the sound step's
+        """sound.step's "sound: to measure M" / "sound: measured N of M" lines -> the sound step's
         counter, so measuring a whole imported library shows how far it is."""
         m = SOUND_TOTAL.match(line) or SOUND_DONE.match(line)
         if m:
@@ -1040,7 +1048,7 @@ class DownloadRun:
         # how each song sounds, for the Playlist Builder (library only; every song that needs it, in this run)
         self._step("sound", "active", 0, n_new)
         self._set(now="Measuring how the songs sound")
-        self._stream([core.PY, str(PIPELINE / "soundfeatures.py"), run_cfg], self._sound_progress)
+        self._stream([core.PY, "-m", "sound.step", run_cfg], self._sound_progress)
         self._step("sound", "done")
         return album_log
 
@@ -1066,6 +1074,25 @@ class DownloadRun:
         if code:
             return "Covers stopped with a problem (see the log)"
         return f"Covers: {said[-1]}" if said else "Covers checked"
+
+    def _listen_again(self, job: dict, run_cfg: str) -> str:
+        """Preferences > Listen Again: sound.step --upgrade (songs heard by an older listening version)
+        or --all (every song). Returns the summary."""
+        self._step("sound", "active", 0, 0)
+        self._set(now="Listening to every song again" if job["all"] else "Listening to songs again")
+        said: list[str] = []
+
+        def on_line(line: str):
+            m = SOUND_MEASURED.match(line)
+            if m:
+                said.append(m["n"])
+            return self._sound_progress(line)
+        code = self._stream([core.PY, "-m", "sound.step", run_cfg, "--all" if job["all"] else "--upgrade"], on_line)
+        self._step("sound", "done")
+        if code:
+            return "Listening stopped with a problem (see the log)"
+        n = int(said[-1]) if said else 0
+        return f"Listened to {core.plural(n, 'song')} again" if n else "Every song was already heard"
 
     def _rematch(self, job: dict, s: dict, run_cfg: str) -> str:
         """Preferences > Songs without a match: identify.py --library on the unmatched songs (or every
@@ -1231,6 +1258,10 @@ class DownloadRun:
                 self._set(summary=self._covers(job, run_cfg))
                 result = "done"
                 return
+            if job["kind"] == "sound":
+                self._set(summary=self._listen_again(job, run_cfg))
+                result = "done"
+                return
             imported = None
             if job["kind"] == "import":   # music you already have: copied (or converted) in, then tagged like downloads
                 self._step("find", "active")
@@ -1341,7 +1372,8 @@ def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
                or (job["kind"] == "edit" and key != "tag")
                or (job["kind"] == "regenre" and key != "genres")
                or (job["kind"] in ("move", "forget") and key != "find")
-               or (job["kind"] == "covers" and key != "albums"))
+               or (job["kind"] == "covers" and key != "albums")
+               or (job["kind"] == "sound" and key != "sound"))
     name = "Covers" if key == "albums" and job["kind"] == "covers" else name
     name = "Remove" if key == "find" and job["kind"] == "forget" else name
     name = ("Check" if key == "find" and playlists else "Copy" if key == "find" and job["kind"] in ("import", "move")

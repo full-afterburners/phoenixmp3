@@ -71,6 +71,8 @@ try:
     import missedsongs  # noqa: E402
     import myplaylists  # noqa: E402
     import playlistmap  # noqa: E402
+    from sound import playlist as sound_playlist  # noqa: E402
+    from sound import table as sound_table  # noqa: E402
     import tageditor  # noqa: E402
     import updates  # noqa: E402
 except Exception:
@@ -310,6 +312,11 @@ class Api:
     def match_counts(self) -> dict:
         """{"total", "unmatched"}: songs without a MusicBrainz match (Preferences > Check Unmatched Songs)."""
         return _logged("counting unmatched songs", appdata.match_counts)
+
+    def sound_counts(self) -> dict:
+        """{"total", "now", "older", "never"}: songs heard by this listening version, an older one, or never
+        (Preferences > Listen Again)."""
+        return _logged("counting heard songs", sound_table.heard_counts)
 
     def get_settings(self) -> dict:
         return _logged("reading settings", appsettings.get)
@@ -556,6 +563,11 @@ class Api:
     def playlist_map(self) -> dict:
         """The map of the library (areas, positions, similar songs, sound); built once per library change."""
         return _logged("building the playlist map", playlistmap.load)
+
+    def playlist_model(self, ids: list) -> dict:
+        """What the playlist model makes of these songs (sound.playlist.answer): suggestions, misfits, sure,
+        recipe words and the mode it used. Read-only, so it doesn't wait for downloads."""
+        return _logged("asking the playlist model", sound_playlist.answer, ids)
 
     def playlist_files(self) -> list:
         """Every .m3u8 in the music folder's Playlists, with whether Synced Playlists owns it."""

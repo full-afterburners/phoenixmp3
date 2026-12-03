@@ -22,7 +22,7 @@ Write-Host "Building $AppName v$Version" -ForegroundColor Cyan
 
 foreach ($need in "python\pythonw.exe", "bin\ffmpeg.exe", "bin\ffprobe.exe", "bin\deno.exe",
                   "bin\fpcalc.exe", "libs\beets", "yt-dlp-master\yt_dlp\__main__.py",
-                  "models\yamnet.npz", "models\yamnet_class_map.csv") {
+                  "models\yamnet.npz", "models\yamnet_class_map.csv", "models\sound_fp.npz") {
     if (-not (Test-Path (Join-Path $Pipeline $need))) { throw "Missing pipeline\$need" }
 }
 
@@ -49,13 +49,16 @@ $Code = "core.py", "squareart.py", "cleantitles.py", "identify.py", "tagnames.py
         "app.pyw", "appdata.py", "appsettings.py", "installdir.py", "genrerules.py", "musicinfo.py", "downloadrun.py",
         "myplaylists.py", "playlistrun.py", "updates.py",
         # the Playlist Builder
-        "soundfeatures.py", "soundtags.py", "playlistmap.py", "localplaylists.py", "librarydelete.py", "importfolder.py",
+        "playlistmap.py", "localplaylists.py", "librarydelete.py", "importfolder.py",
         # the music folder anywhere: moving it, and music put in it by hand (added where it is)
         "librarymove.py", "inplace.py", "cdmatch.py"
 foreach ($f in $Code) { Copy-Item (Join-Path $Pipeline $f) (Join-Path $Stage "pipeline") }
 # Our own beets plugins (config.yaml's pluginpath)
 New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\beetsplugins") | Out-Null
 Copy-Item (Join-Path $Pipeline "beetsplugins\versionguard.py") (Join-Path $Stage "pipeline\beetsplugins")
+# The sound subsystem: its own folder (sound\README.md), run as python -m sound.step
+New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\sound") | Out-Null
+Copy-Item (Join-Path $Pipeline "sound\*.py"), (Join-Path $Pipeline "sound\README.md") (Join-Path $Stage "pipeline\sound")
 # The window's page: index.html, the sample search data and the bundled font (not the tests).
 $UiFiles = "ui\index.html", "ui\demo.json", "ui\fonts\inter-latin-wght-normal.woff2",
            "ui\fonts\inter-latin-ext-wght-normal.woff2", "ui\fonts\OFL.txt"

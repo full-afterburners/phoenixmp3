@@ -417,6 +417,23 @@ try {
     check("the button checks the unmatched songs straight away", await waitFor(`window.__jobs.length === 2`, 5000) &&
       await js(`JSON.stringify(window.__jobs[1]) === JSON.stringify({kind: 'rematch', every: false, redo_edited: false})`), await js(`JSON.stringify(window.__jobs[1])`));
   }
+  // Listen Again: the count is the library's (read-only); starting is faked (a real run re-hears every song)
+  const sc = await js(`window.pywebview.api.sound_counts()`);
+  check("Listen Again shows how many songs were heard the old way", await waitFor(`/heard the old way|not heard yet|Every song heard|No songs yet/.test(document.getElementById('heardCount')?.textContent || '')`, 10000),
+    await js(`document.getElementById('heardCount').textContent + ' · ' + JSON.stringify(${JSON.stringify(sc)})`));
+  const listenOn = await js(`document.getElementById('sndListen')?.checked !== false`);
+  await js(`window.__jobs = []; document.getElementById('listenAgain').click()`);
+  if (!listenOn) {
+    check("with listening off, Listen Again says to turn it on", await waitFor(`/Turn on Listen/.test(document.body.innerText)`, 5000));
+  } else if (sc.older || sc.never) {
+    check("Listen Again starts a sound job", await waitFor(`window.__jobs.length === 1`, 5000) &&
+      await js(`JSON.stringify(window.__jobs[0]) === JSON.stringify({kind: 'sound'})`), await js(`JSON.stringify(window.__jobs[0])`));
+  } else {
+    check("with every song heard, it asks before listening to all again", await waitFor(`!!document.getElementById('confirmListenAll')`, 5000));
+    await js(`document.getElementById('confirmListenAll').click()`);
+    check("confirming starts a sound job for every song", await waitFor(`window.__jobs.length === 1`, 5000) &&
+      await js(`JSON.stringify(window.__jobs[0]) === JSON.stringify({kind: 'sound', all: true})`), await js(`JSON.stringify(window.__jobs[0])`));
+  }
   // Updates: the real check (asks GitHub, writes cache/updates.json); installing is faked so the test
   // never changes your yt-dlp
   check("Updates shows the installed yt-dlp", await waitFor(`/yt-dlp/.test(document.getElementById('updatesCard')?.innerText || '') && /\\d{4}\\.\\d+\\.\\d+/.test(document.getElementById('updatesCard').innerText)`, 15000),

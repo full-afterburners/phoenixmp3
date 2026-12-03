@@ -5346,6 +5346,35 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
       () => { out.textContent = "Not available"; });
     return out;
   }
+  // Preferences > Listen Again: soundfeatures.py --upgrade as a "sound" job, for songs heard by an older
+  // listening version (an app update; downloads only hear new songs). Never greyed out: with none left it
+  // offers to listen to every song again. Needs "Listen for vocals and instruments" on.
+  function listenAgain() {
+    const note = h("span", { class: "note", id: "heardCount" }, "…");
+    const btn = h("button", { class: "btn", type: "button", id: "listenAgain" }, icon("refresh"), "Listen Again");
+    const listening = () => { const on = $("sndListen"); return !on || on.checked; };
+    const everySheet = total => {
+      const close = sheet("Listen to every song again", h("h3", {}, `Listen to ${plural(total, "song")} again?`),
+        h("p", { class: "note", style: "margin-top:6px" }, "Every song is heard again from start to end, on your computer. Nothing in your files changes."),
+        h("p", { class: "note" }, `That takes about ${plural(Math.max(1, Math.round(total * 1.2 / 60)), "minute")}. You can stop it in Activity and carry on later.`),
+        h("div", { class: "row", style: "margin-top:10px" },
+          h("button", { class: "btn primary", type: "button", id: "confirmListenAll", onclick: () => { close(); startDownload({ kind: "sound", all: true }); } }, "Listen Again"),
+          h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
+    };
+    const listenNow = c => {
+      if (!listening()) { toast("Turn on Listen for vocals and instruments first"); return; }
+      if (c && c.total && !c.older && !c.never) everySheet(c.total); else startDownload({ kind: "sound" });
+    };
+    btn.onclick = () => listenNow(null);
+    apiReady.then(() => window.pywebview.api.sound_counts()).then(c => {
+      const waiting = c.older + c.never;
+      note.textContent = !c.total ? "No songs yet" : c.older ? `${plural(c.older, "song")} heard the old way`
+        : c.never ? `${plural(c.never, "song")} not heard yet` : "Every song heard";
+      btn.lastChild.textContent = waiting || !c.total ? "Listen Again" : "Listen to Every Song Again…";
+      btn.onclick = () => listenNow(c);
+    }, e => { note.textContent = `Couldn't count them (${errText(e)})`; });
+    return h("div", { class: "row" }, note, btn);
+  }
   // Preferences > Songs without a match: identify.py --library as a "rematch" job. Never greyed out: with
   // nothing unmatched it offers to check every song again with the current rules.
   function matchCheck() {
@@ -5450,7 +5479,9 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
           pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after each download or import, every new song at once.", soundStatus()),
           pref("Listen for vocals and instruments", "Also hears whether a song has singing or rapping, acoustic or electronic instruments, and a dance beat, "
             + "for the builder's moods and Explore. Done on your computer after downloads and imports, about a second a song. "
-            + "Off: new songs skip it; what was already heard stays.", sw("sound_listen", "sndListen"))),
+            + "Off: new songs skip it; what was already heard stays.", sw("sound_listen", "sndListen")),
+          pref("Listen again", "After an update that listens more closely, songs you already have are heard again only when you ask, "
+            + "so your next download isn't held up. Each song is heard from start to end.", listenAgain())),
         prefGroup("pf-dl", "Downloading", "How phoenixmp3 gets music from YouTube.",
           pref("Pause between songs", "A wait after each song avoids blocking. With no wait, YouTube can start refusing downloads after 50 or so songs.",
             h("div", { class: "range" }, h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs",
