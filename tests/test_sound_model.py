@@ -213,3 +213,23 @@ def test_an_empty_library(tmp_path, monkeypatch):
 def test_no_steady_words_from_a_handful_of_songs():
     t = _table()
     assert sm.answer(_electronic_playlist(t, 4), t)["words"]["steady"] == []
+
+
+def _rewrite_stamp(path, eid, version):
+    """What beets does when it stores a song: the field's row is replaced (a new row id), same length."""
+    db = sqlite3.connect(path)
+    old = db.execute("select value from item_attributes where entity_id = ? and key = 'sound_heard_of'", (eid,)).fetchone()[0]
+    st = json.loads(old)
+    st[0] = version
+    db.execute("delete from item_attributes where entity_id = ? and key = 'sound_heard_of'", (eid,))
+    db.execute("insert into item_attributes (entity_id, key, value) values (?, 'sound_heard_of', ?)", (eid, json.dumps(st)))
+    db.commit()
+    db.close()
+
+
+def test_the_signature_notices_a_version_change_of_the_same_length(library):
+    import playlistmap
+    before, map_before = tb.signature(), playlistmap.signature()
+    _rewrite_stamp(library, 5, soundtags.VERSION + 1)                 # "[2, ...]" -> "[3, ...]": same length
+    assert tb.signature() != before
+    assert playlistmap.signature() != map_before                      # the map must rebuild too

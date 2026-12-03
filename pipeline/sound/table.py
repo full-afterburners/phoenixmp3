@@ -63,7 +63,9 @@ def signature() -> str:
         return "empty"
     with closing(appdata.open_db()) as db:
         a = db.execute("select count(*), coalesce(max(id), 0), coalesce(sum(id), 0) from items").fetchone()
-        b = db.execute("select count(*), coalesce(sum(length(value)), 0) from item_attributes "
+        # sum(id): beets replaces a field's row whenever it stores it (a new row id), so a stamp rewritten
+        # with the same length ("[1, ..." -> "[2, ...") still changes the signature
+        b = db.execute("select count(*), coalesce(sum(length(value)), 0), coalesce(sum(id), 0) from item_attributes "
                        "where key in ('lastfm_key', 'open_tags_key', ?, ?)", (fields.BASIC_STAMP, fields.HEARD_STAMP)).fetchone()
     return hashlib.sha1(json.dumps([a, b, tags.DIMS, listen.VERSION, len(COLUMNS)]).encode()).hexdigest()[:16]
 

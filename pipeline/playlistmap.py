@@ -48,7 +48,9 @@ def signature() -> str:
         return "empty"
     with appdata.open_db() as db:
         a = db.execute("select count(*), coalesce(max(id), 0), coalesce(sum(id), 0) from items").fetchone()
-        b = db.execute("select count(*), coalesce(sum(length(value)), 0) from item_attributes "
+        # sum(id): beets replaces a field's row whenever it stores it (a new row id), so a stamp rewritten
+        # with the same length (a listening version bump: "[1, ..." -> "[2, ...") still changes it
+        b = db.execute("select count(*), coalesce(sum(length(value)), 0), coalesce(sum(id), 0) from item_attributes "
                        "where key in ('lastfm_key', 'open_tags_key', 'sound_of', 'sound_heard_of')").fetchone()
     return hashlib.sha1(json.dumps([a, b, DIMS, NEIGHBOURS]).encode()).hexdigest()[:16]
 
