@@ -180,6 +180,22 @@ def as_text(value) -> str:
     return value.decode("utf-8", "replace") if isinstance(value, bytes) else (value or "")
 
 
+MULTI = "\\␀"   # beets.dbcore.types.MULTI_VALUE_DELIMITER (not imported: the window loads without beets)
+
+
+def guests(artists, artist_ids) -> list[list[str]]:
+    """A song's featured artists as [name, MusicBrainz id or ""]: the credited artists after the first
+    (the song's own artist), from beets' multi-value artists / mb_artistids. Explore's Artists pane
+    draws them as credits."""
+    names, ids = as_text(artists).split(MULTI), as_text(artist_ids).split(MULTI)
+    out, seen = [], {names[0]}
+    for i, name in enumerate(names[1:], 1):
+        if name and name not in seen:
+            seen.add(name)
+            out.append([name, ids[i] if i < len(ids) else ""])
+    return out
+
+
 def cover_cache_file(path: Path) -> Path:
     """Where a file's cover thumbnail is cached. A script that changes a file's embedded art deletes this."""
     return COVERS / (hashlib.sha1(str(path).encode("utf-8")).hexdigest() + ".jpg")
@@ -297,8 +313,8 @@ def _library() -> dict:
     if has_library():
         with open_db() as db:
             rows = db.execute("select id, title, artist, albumartist, album, year, genres, length, added, track, path, "
-                              "mb_artistid, disc, disctotal, tracktotal, mb_releasegroupid, format, bitrate, samplerate, bitdepth "
-                              "from items order by added, id").fetchall()
+                              "mb_artistid, disc, disctotal, tracktotal, mb_releasegroupid, format, bitrate, samplerate, bitdepth, "
+                              "artists, mb_artistids from items order by added, id").fetchall()
             locks = dict(db.execute("select entity_id, value from item_attributes where key = 'phx_locked'").fetchall())
             arts = {i: as_text(v) for i, v in db.execute("select entity_id, value from item_attributes where key = 'phx_art'")}
     else:
@@ -307,7 +323,7 @@ def _library() -> dict:
     discs = defaultdict(dict)        # album key -> {disc: its track count}, where MusicBrainz gave one
     disc_count = defaultdict(int)    # album key -> how many discs the album has
     for (rid, title, artist, aa, album, year, genres, length, added, track, path, aid, disc, disctotal, tracktotal, rg,
-         fmt, bitrate, samplerate, bitdepth) in rows:
+         fmt, bitrate, samplerate, bitdepth, artists, artist_ids) in rows:
         key = ((aa or artist or "").strip(), (album or title or "").strip())
         if tracktotal:
             discs[key][disc or 1] = max(tracktotal, discs[key].get(disc or 1, 0))
@@ -324,6 +340,9 @@ def _library() -> dict:
         lk = lock_names(locks.get(rid))
         if lk:
             songs[-1]["lk"] = lk   # fields set by hand (or kept from an imported file): the lock badge
+        ft = guests(artists, artist_ids)
+        if ft:
+            songs[-1]["ft"] = ft   # featured artists [name, MusicBrainz id]: Explore's credits
         paths.append(full)
     keys = list(groups)
 
