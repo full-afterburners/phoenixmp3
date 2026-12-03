@@ -1,18 +1,24 @@
-# Synced Playlists for the new app window (app.pyw): the YouTube playlists saved in
-# playlists.txt (in the pipeline folder; installdir.py moves an older one there), the same file the classic window and
+# Synced Playlists for the new app window (app.pyw): the YouTube, Spotify and Apple Music
+# playlists saved in playlists.txt (in the pipeline folder; installdir.py moves an older one there), the same file the classic window and
 # its "Add or remove Synced Playlists" button use. One link per line; a short "# Name"
 # comment right above a link is its name. Adding appends "# Name" + the link, removing
 # takes out the link and its name line, and every other line (your own comments, the
-# instructions at the top) stays as it was. check() asks yt-dlp which songs are new.
+# instructions at the top) stays as it was. check() says which songs are new: yt-dlp lists a
+# YouTube playlist; a Spotify / Apple Music one is read like a pasted link (servicelinks.py) and
+# compared with what its last update found (missedsongs.known_places). update_jobs() turns an
+# Update into downloads: one "playlists" job for the YouTube ones, a "service" job per other link.
 import json
 import os
 import threading
 
 import core
 import installdir
+import missedsongs
+import servicelinks
 
 TITLES = installdir.PIPELINE / "cache" / "playlist-titles.json"   # YouTube's names, for unnamed playlists
 MAX_NAME = 40
+NOT_A_PLAYLIST = "that isn't a YouTube, YouTube Music, Spotify or Apple Music playlist link"
 THUMBS = 4
 _lock = threading.Lock()
 
@@ -84,10 +90,24 @@ def _check_url(url) -> str:
     # urlsplit quietly drops line breaks inside a link, so check for them first: one could
     # otherwise write extra lines into playlists.txt
     if not url.isprintable() or any(c.isspace() or c in "\"'<>" for c in url) or url.startswith("#"):
-        raise ValueError("that isn't a YouTube or YouTube Music playlist link")
-    if not core.is_youtube_link(url) or "list=" not in url:
-        raise ValueError("that isn't a YouTube or YouTube Music playlist link")
+        raise ValueError(NOT_A_PLAYLIST)
+    if not ((core.is_youtube_link(url) and "list=" in url) or is_service(url)):
+        raise ValueError(NOT_A_PLAYLIST)
     return url
+
+
+def is_service(url: str) -> bool:
+    """A Spotify or Apple Music playlist link (albums and songs don't change, so they aren't synced)."""
+    found = servicelinks.describe(url)
+    return bool(found) and found[1] == "playlist"
+
+
+def update_jobs(urls: list[str]) -> list[dict]:
+    """Update's downloads: the YouTube playlists together (yt-dlp lists them in one check), then one
+    "service" job per Spotify / Apple playlist, each searched song by song on YouTube Music."""
+    youtube = [u for u in urls if not is_service(u)]
+    return (([{"kind": "playlists", "urls": youtube}] if youtube else [])
+            + [{"kind": "service", "url": u, "synced": True} for u in urls if is_service(u)])
 
 
 def add(url, name) -> list[dict]:
@@ -127,10 +147,29 @@ def _thumb(entry: dict) -> str | None:
     return min(thumbs, key=lambda t: abs((t.get("width") or 320) - 320))["url"]
 
 
+def _check_service(url: str) -> dict:
+    """check() for a Spotify / Apple playlist: songs no update has tried are new; songs an update
+    found no safe match for are waiting in "look again" (missed)."""
+    try:
+        data = servicelinks.read(url)
+    except servicelinks.ReadError as e:
+        raise ValueError(str(e)) from e
+    _remember_title(url, data["title"].strip()[:MAX_NAME * 2])
+    tracks = data["tracks"]
+    videos, waiting = missedsongs.known_places(url, tracks)
+    return {
+        "url": url, "title": data["title"], "total": len(tracks), "service": data["service"], "cut": data["cut"],
+        "new": [{"id": str(i), "title": t["title"]} for i, t in enumerate(tracks) if i not in videos and i not in waiting],
+        "missed": len(waiting), "swapped": 0, "unavailable": 0, "thumbs": [],
+    }
+
+
 def check(url) -> dict:
     """What Update would get from one saved playlist: new songs, and songs YouTube won't serve."""
     if url not in {p["url"] for p in read()}:
         raise ValueError("that playlist isn't in Synced Playlists")
+    if is_service(url):
+        return _check_service(url)
     data = core.lookup(url)   # yt-dlp, no download; raises with yt-dlp's reason
     _remember_title(url, (data.get("title") or "").strip()[:MAX_NAME * 2])
     entries = [e for e in (data.get("entries") or [data]) if e and e.get("id")]

@@ -4835,13 +4835,13 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
   let plChecking = false;
   function viewPlaylistsApp() {
     const frag = h("div", {});
-    frag.append(head("Synced Playlists", "YouTube playlists phoenixmp3 keeps in sync",
+    frag.append(head("Synced Playlists", "YouTube, Spotify and Apple Music playlists phoenixmp3 keeps in sync",
       h("button", { class: "btn", type: "button", id: "addPlaylist", onclick: addPlaylistSheet }, icon("plus"), "Add Playlist"),
       L.playlists.length ? h("button", { class: "btn", type: "button", onclick: () => { if (!plChecking) { plChecks.clear(); route(); } } }, icon("refresh"), "Check Again") : null,
       L.playlists.length ? h("button", { class: "btn primary", type: "button", id: "updateAll",
         onclick: () => startDownload({ kind: "playlists", urls: L.playlists.map(p => p.url) }) }, icon("get"), "Update All") : null));
     if (!L.playlists.length) {
-      frag.append(h("div", { class: "empty" }, "No playlists yet. Add a YouTube or YouTube Music playlist and Update gets its new songs whenever you like."));
+      frag.append(h("div", { class: "empty" }, "No playlists yet. Add a YouTube, Spotify or Apple Music playlist and Update gets its new songs whenever you like."));
       frag.append(h("h2", { class: "section-title" }, "Playlist Files"), playlistFilesSection());
       return frag;
     }
@@ -4856,7 +4856,9 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
     const status = !c || c === "checking" ? h("span", { class: "chip mute" }, "Checking…")
       : c.error ? h("span", { class: "chip bad", title: c.error }, "Couldn't read it")
       : c.new.length ? h("span", { class: "chip acc" }, `${c.new.length} new`) : h("span", { class: "chip ok" }, icon("check"), "Up to date");
-    const desc = ready ? sep(plural(c.total, "song"), c.unavailable ? `${c.unavailable} unavailable` : "", c.swapped ? `${c.swapped} from another copy` : "")
+    const desc = ready ? sep(c.service ? `${c.service} · ${plural(c.total, "song")}${c.cut ? " (the first " + c.total + " only)" : ""}` : plural(c.total, "song"),
+      c.unavailable ? `${c.unavailable} unavailable` : "", c.swapped ? `${c.swapped} from another copy` : "",
+      c.missed ? `${c.missed} not found on YouTube` : "")
       : c && c.error ? c.error : "Looking for new songs…";
     const thumbs = ready ? c.thumbs : [];
     const mos = thumbs.length >= 4 ? h("div", { class: "pmos" }, thumbs.slice(0, 4).map(t => h("img", { src: t, alt: "", loading: "lazy" })))
@@ -4895,7 +4897,7 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
   }
   function playlistsChanged(list) { L.playlists = list; derive(); route(); }
   function addPlaylistSheet() {
-    const url = h("input", { type: "url", id: "plUrl", placeholder: "https://music.youtube.com/playlist?list=…", autocomplete: "off" });
+    const url = h("input", { type: "url", id: "plUrl", placeholder: "https://music.youtube.com/playlist?list=… or open.spotify.com/playlist/…", autocomplete: "off" });
     const name = h("input", { type: "text", id: "plName", placeholder: "Gym", maxlength: 39, autocomplete: "off" });
     const err = h("p", { class: "err", role: "alert" });
     const save = h("button", { class: "btn primary", type: "button", id: "plSave", onclick: () => {
@@ -4906,7 +4908,8 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
     } }, "Add");
     const close = sheet("Add a playlist", h("h3", {}, "Add a Playlist"),
       h("p", { class: "note" }, "Update downloads the songs in it you don't have yet. It stays saved in playlists.txt."),
-      h("label", { class: "field" }, "YouTube or YouTube Music playlist link", url),
+      h("p", { class: "note" }, "Spotify and Apple Music songs are looked for on YouTube Music. The playlist has to be public (on Apple Music, shared), and only its first 100 songs can be read."),
+      h("label", { class: "field" }, "YouTube, Spotify or Apple Music playlist link", url),
       h("label", { class: "field" }, "Name (optional)", name), err,
       h("div", { class: "row" }, save, h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
     [url, name].forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") save.click(); }));
@@ -4944,11 +4947,11 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
     const at = new Map(L.songs.map((s, i) => [s.id, i])), songs = r.ids.map(id => L.songs[at.get(id)]).filter(Boolean);
     const total = songs.reduce((t, s) => t + (s.len || 0), 0);
     const sub = [plural(songs.length, "song"), songs.length ? `${total >= 3600 ? `${Math.floor(total / 3600)} h ` : ""}${Math.round(total % 3600 / 60)} min` : "",
-      r.missing ? `${r.missing} not in your library` : "", r.synced ? "kept in sync with YouTube by Update" : ""].filter(Boolean).join(" · ");
+      r.missing ? `${r.missing} not in your library` : "", r.synced ? "kept in sync by Update" : ""].filter(Boolean).join(" · ");
     return h("div", { class: "plfile" },
       head(r.name, sub,
         h("button", { class: "btn primary", type: "button", id: "plPlay", disabled: !songs.length, onclick: () => playSongs(songs.map(s => s.id)) }, icon("play"), "Play"),
-        h("button", { class: "btn", type: "button", id: "plEdit", title: r.synced ? "Update rewrites this file from YouTube, so the builder works on your own copy" : "Open it in the Playlist Builder to change it",
+        h("button", { class: "btn", type: "button", id: "plEdit", title: r.synced ? "Update rewrites this file, so the builder works on your own copy" : "Open it in the Playlist Builder to change it",
           onclick: () => editInBuilder(r.name) }, icon("list"), r.synced ? "Open a Copy in the Builder" : "Edit in Playlist Builder"),
         h("a", { class: "btn ghost", href: "#playlists" }, "All Playlists")),
       songs.length ? h("table", { class: "tbl", id: "plSongs" },
@@ -4966,7 +4969,7 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
       if (!box.isConnected) return;
       if (!list.length) { box.replaceChildren(h("p", { class: "note" }, "No playlist files yet. Save one from the Playlist Builder, or turn on Playlist files in Preferences so Update writes them.")); return; }
       box.replaceChildren(...list.map(f => h("a", { class: "pcard plf", href: plFileHref(f.name) }, h("div", { class: "pmos" }, placeholder(f.name, "art-ph")),
-        h("div", {}, h("b", {}, f.name), h("p", { class: "note" }, sep(plural(f.songs, "song"), f.synced ? "synced from YouTube" : "yours"))))));
+        h("div", {}, h("b", {}, f.name), h("p", { class: "note" }, sep(plural(f.songs, "song"), f.synced ? "synced" : "yours"))))));
     });
     return box;
   }
@@ -4975,8 +4978,8 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
   function viewPlaylists() {
     if (IN_APP) return viewPlaylistsApp();
     const frag = h("div", {});
-    frag.append(head("Synced Playlists", "YouTube playlists phoenixmp3 keeps in sync",
-      h("button", { class: "btn", type: "button", onclick: () => toast("Paste a YouTube or YouTube Music playlist link to keep it in sync") }, icon("plus"), "Add Playlist"),
+    frag.append(head("Synced Playlists", "YouTube, Spotify and Apple Music playlists phoenixmp3 keeps in sync",
+      h("button", { class: "btn", type: "button", onclick: () => toast("Paste a YouTube, Spotify or Apple Music playlist link to keep it in sync") }, icon("plus"), "Add Playlist"),
       h("button", { class: "btn primary", type: "button", onclick: () => startRun([{ t: "Holocene", a: "Bon Iver", al: "Bon Iver, Bon Iver" }, { t: "Numb", a: "Linkin Park", al: "Meteora" }], "Update Synced Playlists") }, icon("refresh"), "Update All")));
     const covers = L.albums.filter(a => a.cover);
     frag.append(h("div", { class: "plist" }, L.playlists.map((p, i) => h("div", { class: "pcard" },

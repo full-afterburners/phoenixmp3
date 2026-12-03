@@ -48,7 +48,7 @@ RUN_CONFIG = PIPELINE / "run-config.yaml"    # beets config overlay, rebuilt eac
 
 PLAYLISTS_TEMPLATE = """\
 # phoenixmp3 - Synced Playlists
-# Put one YouTube / YouTube Music playlist link per line, then save this file.
+# Put one YouTube / YouTube Music, Spotify or Apple Music playlist link per line, then save this file.
 # "Update Synced Playlists" in the app downloads only the songs you don't have yet.
 # Lines starting with # are ignored, so you can label your playlists:
 #

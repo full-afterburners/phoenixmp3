@@ -113,20 +113,56 @@ def service_list(url: str) -> dict | None:
         return _read(LISTS, {}).get(url)
 
 
+def _song_key(t: dict) -> tuple[str, str]:
+    """A song of a list, wherever it sits: a synced playlist gains and loses songs between updates."""
+    return (t.get("title") or "", t.get("artist") or "")
+
+
+def _old_videos(old: dict) -> dict[tuple[str, str], str]:
+    ids = old.get("ids") or []
+    return {_song_key(t): ids[i] for i, t in enumerate(old.get("tracks") or []) if i < len(ids) and ids[i]}
+
+
+def known_places(url: str, tracks: list[dict]) -> tuple[dict[int, str], set[int]]:
+    """For a synced Spotify / Apple playlist's update: ({place: the video an earlier download used for
+    that song}, {places whose song is waiting in "look again"}), so only songs never tried are searched."""
+    with _lock:
+        videos = _old_videos(_read(LISTS, {}).get(url) or {})
+        waiting = {_song_key(x) for x in songs() if (x.get("origin") or {}).get("url") == url}
+    return ({i: videos[_song_key(t)] for i, t in enumerate(tracks) if _song_key(t) in videos},
+            {i for i, t in enumerate(tracks) if _song_key(t) in waiting})
+
+
+def _repoint_missed(url: str, tracks: list[dict]) -> None:
+    """A link's "look again" songs follow their song to its new place (a pick downloads tracks[i]);
+    one no longer on the list is dropped."""
+    place = {}
+    for i, t in enumerate(tracks):
+        place.setdefault(_song_key(t), i)
+    out = []
+    for x in songs():
+        o = x.get("origin") or {}
+        if o.get("kind") != "service" or o.get("url") != url:
+            out.append(x)
+        elif _song_key(x) in place:
+            i = place[_song_key(x)]
+            out.append({**x, "key": f"service:{url}:{i}", "origin": {**o, "i": i}})
+    _write(MISSED, out)
+
+
 def remember_list(url: str, data: dict, found: dict[int, str]) -> list[str | None]:
-    """Store a Spotify / Apple list after a download: found = {track index: video id}. A place the
-    run found nothing for keeps the video a pick filled it with earlier, if it's still the same song.
-    Returns the videos by place (None: none yet), for the playlist file."""
+    """Store a Spotify / Apple list after a download: found = {track index: video id}. A song the
+    run found nothing for keeps the video an earlier download or pick gave it (matched by title and
+    artist, since a synced playlist's songs move). Returns the videos by place (None: none yet), for
+    the playlist file."""
     with _lock:
         lists = _read(LISTS, {})
-        old = lists.get(url) or {}
-        same = lambda i: (i < len(old.get("tracks") or []) and i < len(data["tracks"])   # noqa: E731
-                          and old["tracks"][i]["title"] == data["tracks"][i]["title"]
-                          and old["tracks"][i]["artist"] == data["tracks"][i]["artist"])
-        ids = [found.get(i) or ((old.get("ids") or [])[i] if same(i) else None) for i in range(len(data["tracks"]))]
+        old = _old_videos(lists.get(url) or {})
+        ids = [found.get(i) or old.get(_song_key(t)) for i, t in enumerate(data["tracks"])]
         lists[url] = {"title": data["title"], "kind": data["kind"], "service": data["service"],
                       "tracks": data["tracks"], "ids": ids}
         _write(LISTS, lists)
+        _repoint_missed(url, data["tracks"])
         return ids
 
 

@@ -72,8 +72,10 @@ closest uploads and why each was turned down ("different version: Classic Versio
 "different artist"). Listen first if you like, then pick one, skip the song, or decide later.
 A pick is downloaded like the rest of its album or playlist. Look Again in Activity opens the list.
 
-If there are YouTube playlists you keep adding songs to, add them in Synced Playlists. After that,
-Update checks those playlists for new songs and downloads them.
+If there are YouTube, Spotify or Apple Music playlists you keep adding songs to, add them in Synced
+Playlists. After that, Update checks those playlists for new songs and downloads them. A Spotify or
+Apple Music playlist has to be public (on Apple Music, shared), only its first 100 songs can be read,
+and only songs it hasn't looked for before are searched for on YouTube Music.
 
 ## Looking through it
 

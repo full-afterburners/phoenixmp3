@@ -79,6 +79,10 @@ def test_spotify_apple_service_job():
     _run("service-links/service_test.py", needs_pass=False)
 
 
+def test_synced_spotify_playlist_updates():
+    _run("service-links/service_test.py", "synced_job.py")
+
+
 def test_look_again_job():
     _run("service-links/service_test.py", "lookagain_job.py", needs_pass=False)
 

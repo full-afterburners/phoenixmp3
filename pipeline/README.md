@@ -169,8 +169,18 @@ A pasted Spotify or Apple Music playlist, album or song link is a `service` down
    MusicBrainz id yet, `identify.py` finds it), and a playlist gets an .m3u8 in
    its own order when playlist files are on.
 
+A Spotify or Apple Music **playlist** can also be saved in Synced Playlists. Update
+then runs it as its own `service` download (`"synced": true`) that searches only the
+songs no earlier update tried: songs are recognised by title and artist (not by
+place, since a synced playlist gains and loses songs), a song downloaded before is
+skipped, one whose video never finished downloading gets that video again without a
+search, and one waiting in Look Again is left for you to pick. The playlist file is
+rewritten in the playlist's current order each time.
+
 Test: `dev/service-links/service_test.py` (a sandbox: a Spotify playlist cut to
-3 songs and an Apple Music song link, really downloaded and tagged).
+3 songs and an Apple Music song link, really downloaded and tagged);
+`service_test.py synced_job.py` updates a saved Spotify playlist three times
+(first songs, one added at the top, nothing new).
 
 ### Look again (songs without a safe match)
 
@@ -265,6 +275,8 @@ files belonging to Synced Playlists open as a copy, since Update rewrites them.
   Update Synced Playlists as a download job
   (`playlistrun.py`: list the playlists, look for another copy of songs
   YouTube won't serve, download, tag, write .m3u8 files when that's on).
+  Saved Spotify / Apple Music playlists each update as their own `service`
+  download (see "Spotify and Apple Music links").
 - Preferences (`appsettings.py`) go through `core.py`'s
   `load_settings()`/`save_settings()` into settings.json.
   The theme is kept in `app-prefs.json`.

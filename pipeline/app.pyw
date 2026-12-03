@@ -109,14 +109,28 @@ class Api:
     def start_download(self, job: dict) -> dict:
         """job: {"kind": "links", "urls": [...]}, {"kind": "service", "url"} (Spotify / Apple Music),
         {"kind": "album", "release_id", "picks": [...]}, {"kind": "playlists", "urls": [...]} and the
-        other kinds in downloadrun.py. Queued behind a running download ("queued": true)."""
-        checked = _logged("checking a download", downloadrun.parse_job, job)   # may ask MusicBrainz: not under the lock
+        other kinds in downloadrun.py. Queued behind a running download ("queued": true).
+        Update Synced Playlists becomes one job for the YouTube playlists and one per Spotify /
+        Apple Music playlist (myplaylists.update_jobs); one of those already queued doesn't stop the rest."""
+        raw = [job]
+        if isinstance(job, dict) and job.get("kind") == "playlists" and isinstance(job.get("urls"), list):
+            raw = myplaylists.update_jobs([u for u in job["urls"] if isinstance(u, str)]) or [job]
+        # may ask MusicBrainz: not under the lock
+        checked = [_logged("checking a download", downloadrun.parse_job, j) for j in raw]
         with self._busy:
             if self._refile.running():
                 raise ValueError("genres are being re-filed; download when that's finished")
             if updates.installing():
                 raise ValueError("yt-dlp is being updated; download again in a minute")
-            return _logged("starting a download", self._downloads.start, checked)
+            answer, refused = None, None
+            for c in checked:
+                try:
+                    answer = _logged("starting a download", self._downloads.start, c)
+                except ValueError as e:   # already running or queued
+                    refused = e
+            if answer is None:
+                raise refused
+            return answer
 
     def delete_songs(self, song_ids: list) -> dict:
         """Files to the Recycle Bin, songs out of the library and the playlist files. Not while a

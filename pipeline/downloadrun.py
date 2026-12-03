@@ -139,6 +139,12 @@ def parse_job(job) -> dict:
         found = servicelinks.describe(url)
         if not found:
             raise ValueError("that isn't a Spotify or Apple Music playlist, album or song link")
+        if job.get("synced") is True:   # Update Synced Playlists: only songs no earlier update tried
+            saved = {p["url"]: p["name"] for p in myplaylists.read()}
+            if url not in saved or not myplaylists.is_service(url):
+                raise ValueError("that isn't in Synced Playlists")
+            return {"kind": "service", "urls": [url], "service": found[0], "what": found[1], "synced": True,
+                    "label": saved[url]}
         if job.get("picks") is None:
             return {"kind": "service", "urls": [url], "service": found[0], "what": found[1], "label": f"{found[0]} {found[1]}"}
         # songs picked in "look again": the link's song list as its last download left it
@@ -161,6 +167,8 @@ def parse_job(job) -> dict:
         urls = job.get("urls")
         if not isinstance(urls, list) or not urls or not all(isinstance(u, str) and u in saved for u in urls):
             raise ValueError("those aren't in Synced Playlists")
+        if any(myplaylists.is_service(u) for u in urls):   # myplaylists.update_jobs() gives those their own jobs
+            raise ValueError("Spotify and Apple Music playlists update as their own downloads")
         urls = list(dict.fromkeys(urls))
         return {"kind": "playlists", "urls": urls, "names": {u: saved[u] for u in urls},
                 "label": saved[urls[0]] if len(urls) == 1 else f"Synced Playlists ({len(urls)})"}
@@ -656,15 +664,22 @@ class DownloadRun:
             except servicelinks.ReadError as e:
                 raise RuntimeError(f"couldn't read the {job['service']} {job['what']}: {e}") from e
             data = {**data, "tracks": data["tracks"][:MAX_TRACKS]}
-            self._set(label=f"{data['title']} · {data['service']}")
+            if not job.get("synced"):   # a synced one keeps its Synced Playlists name
+                self._set(label=f"{data['title']} · {data['service']}")
             self._log(f"  {data['service']} {data['kind']} “{data['title']}”: {core.plural(len(data['tracks']), 'song')}")
             if data["cut"]:
                 self._log(f"  Only the first {len(data['tracks'])} songs could be read: {data['service']} shows no more "
                           "of a playlist to someone who isn't signed in")
         tracks = data["tracks"]
+        if job.get("synced") and not picked:
+            picked = self._synced_todo(job["urls"][0], tracks)
+            if not picked:
+                self._step("find", "done")
+                return {**job, "release": None, "tracks": tracks, "list": data, "picks": {}}, []
         for i, t in enumerate(tracks):
             if not picked or i in picked:
-                self._add_song(i=i, title=t["title"], artist=t["credit"], length=t["length"], state="found" if picked else "queued",
+                self._add_song(i=i, title=t["title"], artist=t["credit"], length=t["length"],
+                               state="found" if (picked or {}).get(i) else "queued",
                                video=(picked or {}).get(i), note=t["album"])
         job = {**job, "release": None, "tracks": tracks, "list": data,
                "picks": picked or {i: None for i in range(len(tracks))}}
@@ -672,6 +687,19 @@ class DownloadRun:
         for i, v in get:
             self._song(lambda x, i=i: x["i"] == i, video=v)
         return job, get
+
+    def _synced_todo(self, url: str, tracks: list[dict]) -> dict[int, str | None]:
+        """A synced Spotify / Apple playlist's update: {place: video or None (search)} for the songs still
+        to get. A song an earlier update downloaded is left out (the playlist file keeps its video); one
+        whose video didn't finish downloading gets that video again without a search; one waiting in
+        "look again" is left to the user (the same search would find nothing again)."""
+        videos, waiting = missedsongs.known_places(url, tracks)
+        have = core.archived_ids()
+        todo = {i: videos.get(i) for i in range(len(tracks)) if i not in waiting and videos.get(i) not in have}
+        held = len(tracks) - len(todo) - len(waiting)
+        self._log(f"  {core.plural(len(todo), 'song')} to get, {held} you have"
+                  + (f", {len(waiting)} waiting in Look Again" if waiting else ""))
+        return todo
 
     def _keep_misses(self, job: dict) -> None:
         """Album and Spotify / Apple songs with no safe YouTube match (or age-restricted with no exact
@@ -1272,7 +1300,9 @@ class DownloadRun:
                     parts.append(f"{tagged['dupes']} already in library")
                 self._set(summary=", ".join(parts))
             else:
-                self._set(summary=_summary(yt, tagged, self.status()["songs"]))
+                songs = self.status()["songs"]
+                self._set(summary="Up to date: no new songs" if job.get("synced") and not songs
+                          else _summary(yt, tagged, songs))
         except Stopped:
             result = "stopped"
             core.clean_raw()   # half-finished files; finished ones stay and are tagged next time
