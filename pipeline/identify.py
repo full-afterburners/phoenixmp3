@@ -288,9 +288,13 @@ class Services:
             return [a.get("name"), a.get("sort_name")] + [x.get("name") for x in a.get("aliases") or []]
         return {plain(n) for n in self.kept(("aliases", artist_id), fetch) if n}
 
+    def group(self, gid: str) -> dict:
+        """A release group with its releases and its own artist credit (the album artist)."""
+        return self.kept(("group", gid), lambda: self.api._lookup("release-group", gid,
+                                                                  includes=["releases", "artist-credits"]))
+
     def group_releases(self, gid: str) -> list[dict]:
-        return self.kept(("rels", gid), lambda: self.api._lookup("release-group", gid, includes=["releases"])
-                         .get("releases") or [])
+        return self.group(gid).get("releases") or []
 
     def tracks(self, release_id: str) -> list[dict]:
         def fetch():
@@ -638,6 +642,21 @@ def credit(item, guests: list[str] = ()) -> None:
     item.artist_sort = item.albumartist_sort = item.artist
 
 
+def album_artist(group_credit: list, item) -> str:
+    """The album's main artist: the first on its release group's credit, the same for every song on it
+    (Gershwin's "Rhapsody in Blue / An American in Paris" has two orchestras; each song's own main artist
+    split it into two albums, in the window and on an iPod). The song's own spelling when that first
+    artist is the song's main artist ("Ye", not "Kanye West")."""
+    first = next((c for c in group_credit or [] if isinstance(c, dict)), None)
+    if not first:
+        return item.artist
+    a = first.get("artist") or {}
+    if (a.get("id") and a["id"] == item.mb_artistid) \
+            or plain(item.artist) in {plain(n) for n in (a.get("name"), first.get("name")) if n}:
+        return item.artist
+    return a.get("name") or first.get("name") or item.artist
+
+
 def identify(svc, item) -> dict:
     """Decide one song in place. Returns {"status", "how", "notes"}."""
     hint, file_title = item.album or "", item.title or ""
@@ -673,6 +692,8 @@ def identify(svc, item) -> dict:
             item.title = t["title"]   # spelled as on the album ("Hash Pipe", not the recording's "Hashpipe")
             keep_notes(item, file_title)
         credit(item, guests)
+        item.albumartist = item.albumartist_sort = album_artist(
+            svc.group(g["id"]).get("artist_credit") or g.get("artist_credit"), item)
         notes.append(f'{(g.get("primary_type") or "").lower()} "{item.album}"')
     else:
         rec = svc.recording(item.mb_trackid)
@@ -892,7 +913,7 @@ def pin_on(item, pin: dict) -> None:
 
 def pinned_home(svc, item, gid: str):
     """(group, release, track) of the album the user picked, or None when the song isn't on it."""
-    g = svc.kept(("group", gid), lambda: svc.api._lookup("release-group", gid))
+    g = svc.group(gid)
     found = on_group(svc, {**g, "id": gid}, item)
     return ({**g, "id": gid}, *found) if found else None
 

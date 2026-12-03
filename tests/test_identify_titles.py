@@ -124,3 +124,26 @@ def test_release_order_prefers_the_standard_release():
             {"id": "us", "status": "Official", "title": "X", "country": "US", "date": "2010-02-01"}]
     assert [r["id"] for r in sorted(rels, key=lambda r: identify.release_order(r, "X"))] == \
         ["us", "jp", "note", "deluxe", "promo"]
+
+
+GERSHWIN = [{"name": "George Gershwin", "artist": {"id": "gg", "name": "George Gershwin"}, "joinphrase": "; "},
+            {"name": "Columbia Symphony Orchestra", "artist": {"id": "cso", "name": "Columbia Symphony Orchestra"}},
+            {"name": "New York Philharmonic", "artist": {"id": "nyp", "name": "New York Philharmonic"}}]
+
+
+@pytest.mark.parametrize("credit, artist, artist_id, expected", [
+    # one album, songs by different performers: all get the album's own first artist
+    (GERSHWIN, "Columbia Symphony Orchestra", "cso", "George Gershwin"),
+    (GERSHWIN, "New York Philharmonic", "nyp", "George Gershwin"),
+    # a collaboration album: Kanye's songs on Watch the Throne go under its first artist too
+    ([{"name": "JAY-Z", "artist": {"id": "jz", "name": "JAY-Z"}, "joinphrase": " & "},
+      {"name": "Kanye West", "artist": {"id": "kw", "name": "Kanye West"}}], "Kanye West", "kw", "JAY-Z"),
+    # the album's artist is the song's own: the song's spelling stays (credited "Kylie", alias "Ye")
+    ([{"name": "Kylie", "artist": {"id": "km", "name": "Kylie Minogue"}}], "Kylie Minogue", "km", "Kylie Minogue"),
+    ([{"name": "Kanye West", "artist": {"id": "kw", "name": "Kanye West"}}], "Ye", "kw", "Ye"),
+    ([{"name": "Olivia Rodrigo", "artist": {"id": "or", "name": "Olivia Rodrigo"}}], "olivia rodrigo", "", "olivia rodrigo"),
+    ([], "Someone", "x", "Someone"),   # MusicBrainz gave no credit: the song's artist
+])
+def test_album_artist(credit, artist, artist_id, expected):
+    item = SimpleNamespace(artist=artist, mb_artistid=artist_id)
+    assert identify.album_artist(credit, item) == expected
