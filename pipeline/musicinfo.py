@@ -18,6 +18,7 @@ import time
 import urllib.parse
 import urllib.request
 from collections import defaultdict
+from contextlib import closing
 from pathlib import Path
 
 import core
@@ -252,7 +253,7 @@ def _library_artist_ids() -> set[str]:
     if not appdata.has_library():
         return set()
     try:
-        with appdata.open_db() as db:
+        with closing(appdata.open_db()) as db:
             return {appdata.as_text(a) for (a,) in db.execute("select distinct mb_artistid from items") if a}
     except Exception:   # noqa: BLE001 - only a ranking hint; a busy or odd database mustn't break search
         return set()

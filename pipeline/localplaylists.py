@@ -7,6 +7,7 @@
 #    a synced playlist, and over an existing one only when replace is true
 import json
 import os
+from contextlib import closing
 from pathlib import Path
 
 import appdata
@@ -34,7 +35,7 @@ def _library_paths() -> tuple[dict, dict]:
     if not appdata.has_library():
         return by_path, by_id
     out = appdata.output_dir(load_settings())
-    with appdata.open_db() as db:
+    with closing(appdata.open_db()) as db:
         for rid, path, length, artist, title in db.execute("select id, path, length, artist, title from items"):
             p = Path(appdata.as_text(path))
             p = p if p.is_absolute() else out / p

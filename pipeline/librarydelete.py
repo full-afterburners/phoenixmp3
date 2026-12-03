@@ -9,6 +9,7 @@
 # library entry; the others still go.
 import ctypes
 import subprocess
+from contextlib import closing
 from ctypes import wintypes
 from pathlib import Path
 
@@ -44,7 +45,7 @@ def delete(song_ids) -> dict:
     if not appdata.has_library():
         raise ValueError("there's no library yet")
     out_dir = appdata.output_dir(core.load_settings())
-    with appdata.open_db() as db:
+    with closing(appdata.open_db()) as db:
         rows = db.execute(f"select id, path, artist, title from items where id in ({','.join('?' * len(song_ids))})", song_ids).fetchall()
     gone, files, failed = [], [], []
     for rid, path, artist, title in rows:

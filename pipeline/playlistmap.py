@@ -18,6 +18,7 @@ import hashlib
 import json
 import math
 import threading
+from contextlib import closing
 
 import numpy as np
 
@@ -46,7 +47,7 @@ def signature() -> str:
     """Changes whenever songs, their tags or their measurements change."""
     if not appdata.has_library():
         return "empty"
-    with appdata.open_db() as db:
+    with closing(appdata.open_db()) as db:
         a = db.execute("select count(*), coalesce(max(id), 0), coalesce(sum(id), 0) from items").fetchone()
         # sum(id): beets replaces a field's row whenever it stores it (a new row id), so a stamp rewritten
         # with the same length (a listening version bump: "[1, ..." -> "[2, ...") still changes it

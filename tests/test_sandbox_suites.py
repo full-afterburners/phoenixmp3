@@ -84,7 +84,7 @@ def test_synced_spotify_playlist_updates():
 
 
 def test_look_again_job():
-    _run("service-links/service_test.py", "lookagain_job.py", needs_pass=False)
+    _run("service-links/service_test.py", "lookagain_job.py")   # prints PASS/FAIL (service_test repeats them)
 
 
 def test_listening_model_matches_yamnet():

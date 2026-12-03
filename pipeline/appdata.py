@@ -106,7 +106,7 @@ def song_file(song_id) -> Path:
         raise ValueError("bad song id")
     if not has_library():
         raise ValueError("there's no library yet")
-    with open_db() as db:
+    with closing(open_db()) as db:
         row = db.execute("select path from items where id = ?", (song_id,)).fetchone()
     if not row:
         raise ValueError("that song isn't in the library any more")
@@ -314,7 +314,7 @@ def _library() -> dict:
     out_dir = output_dir(settings)
     rows = []
     if has_library():
-        with open_db() as db:
+        with closing(open_db()) as db:
             rows = db.execute("select id, title, artist, albumartist, album, year, genres, length, added, track, path, "
                               "mb_artistid, disc, disctotal, tracktotal, mb_releasegroupid, format, bitrate, samplerate, bitdepth, "
                               "artists, mb_artistids from items order by added, id").fetchall()
@@ -392,7 +392,7 @@ def song_tags() -> dict[int, set[str]]:
     """Per song id, every tag kept by fillgenres (Last.fm and open data) plus the song's own genres."""
     if not has_library():
         return {}
-    with open_db() as db:
+    with closing(open_db()) as db:
         rows = db.execute("select id, genres from items").fetchall()
         attrs = db.execute("select entity_id, key, value from item_attributes where key in (%s)"
                            % ",".join("?" * len(TAG_FIELDS)), TAG_FIELDS).fetchall()

@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 
 import mutagen
@@ -87,7 +88,7 @@ def scan(folder: str) -> dict:
         raise ValueError("that's your music folder already; pick the folder you want to bring in")
     lib = {}
     if appdata.has_library():
-        with appdata.open_db() as db:
+        with closing(appdata.open_db()) as db:
             for rid, a, t, path, comments, br in db.execute("select id, artist, title, path, comments, bitrate from items"):
                 p = Path(appdata.as_text(path))
                 lib.setdefault(_key(a, t), {"id": rid, "path": str(p if p.is_absolute() else out_dir / p),
@@ -257,7 +258,7 @@ def strays(root: int | None = None, deep: bool = True) -> list[Path]:
                and (n == 0 or core.root_state(n, s) in ("ok", "unclaimed"))]
     known = set()
     if appdata.has_library():
-        with appdata.open_db() as db:
+        with closing(appdata.open_db()) as db:
             for (path,) in db.execute("select path from items"):
                 p = Path(appdata.as_text(path))
                 known.add(os.path.normcase(str(p if p.is_absolute() else out_dir / p)))
@@ -298,7 +299,7 @@ def relink(links: dict) -> int:
         return 0
     out_dir = appdata.output_dir(core.load_settings())
     moves = {}
-    with appdata.open_db() as db:
+    with closing(appdata.open_db()) as db:
         for path, comments in db.execute("select path, comments from items where comments like '%youtu%'"):
             if comments in links:
                 p = Path(appdata.as_text(path))
