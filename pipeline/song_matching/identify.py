@@ -658,7 +658,17 @@ def album_artist(group_credit: list, item) -> str:
 
 
 def identify(svc, item) -> dict:
-    """Decide one song in place. Returns {"status", "how", "notes"}."""
+    """Decide one song in place. Returns {"status", "how", "notes"}. Its length stays the file's own:
+    beets' apply_metadata copies MusicBrainz's length too, and a re-check (--library) would store it.
+    Put back only at the end, so the album choice compares the lengths it always has."""
+    length = item.length
+    try:
+        return _decide(svc, item)
+    finally:
+        item.length = length
+
+
+def _decide(svc, item) -> dict:
     hint, file_title = item.album or "", item.title or ""
     found, how = find_recording(svc, item)
     if not found:
