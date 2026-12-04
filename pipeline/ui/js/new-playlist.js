@@ -17,7 +17,19 @@
   const NP_NOISE = new Set(["a", "an", "the", "and", "with", "of", "for", "to", "some", "songs", "song", "music", "like", "vibes", "vibe", "kind"]);
   // picks: songs you chose; kept/skipped: your answers; batch: the 8 on screen ({id, v: "" | "yes" | "no"}); passed: shown
   // and left unanswered by Others (they come back later); manual: the by-hand list
-  const NP = { picks: [], kept: [], skipped: new Set(), passed: new Set(), batch: [], held: new Map(), mood: "", words: "", area: null,
+  // Running: songs whose measured tempo is within NP_RUN.gap of your pace's steps a minute (or half of it), loud with a
+  // clear beat (ranked in your library). A song measured at HALF your stride is either a fast song the tempo reader halved
+  // (Basket Case at 88) or a slow song (Slow Dancing in the Dark at 89): tempo can't tell them apart, so those also need a
+  // driving, danceable beat (heard dance + pulse, halfDance; songs not heard yet: a very clear beat, halfBeat). cadence 0 = off.
+  const NP_RUN = { start: 165, min: 120, max: 220, gap: .04, energy: .55, beat: .45, halfDance: .45, halfBeat: .6 };
+  const NP_PACES = [["Easy jog", 155], ["Steady run", 165], ["Fast run", 175], ["Sprint", 185]];
+  function npRunTest(c) {
+    const at = (s, k) => Math.abs(s.bpm * k - c) / c <= NP_RUN.gap;
+    return s => s.bpm > 0 && s.e >= NP_RUN.energy && s.d >= NP_RUN.beat
+      && (at(s, 1) || at(s, .5) || (at(s, 2) && (s.ls ? s.dn >= NP_RUN.halfDance : s.d >= NP_RUN.halfBeat)));
+  }
+  const npPaceName = c => (NP_PACES.find(([, v]) => v === c) || [`${c} steps a minute`])[0];
+  const NP = { picks: [], kept: [], skipped: new Set(), passed: new Set(), batch: [], held: new Map(), mood: "", words: "", area: null, cadence: 0,
     q: "", round: 0, how: "", lean: "", ask: 0, manual: [], lib: { tab: "albums", q: "", open: -1 } };
 
   // ---- the playlist model (sound_measuring/playlist.py through Api.playlist_model). Outside the app (the mockup)
@@ -84,8 +96,8 @@
       npVocab = { forS: BX.S, heard }; }
     return npVocab;
   }
-  const npFilters = () => { const t = npReadWords(NP.words).filter(w => w.test).map(w => w.test); if (NP.mood) t.push(s => inMood(s, MOODS[NP.mood])); return t; };
-  const npHasInput = () => NP.picks.length || NP.kept.length || NP.mood || NP.area || npReadWords(NP.words).some(w => w.test);
+  const npFilters = () => { const t = npReadWords(NP.words).filter(w => w.test).map(w => w.test); if (NP.mood) t.push(s => inMood(s, MOODS[NP.mood])); if (NP.cadence) t.push(npRunTest(NP.cadence)); return t; };
+  const npHasInput = () => NP.picks.length || NP.kept.length || NP.mood || NP.area || NP.cadence || npReadWords(NP.words).some(w => w.test);
   const npMine = () => [...NP.picks, ...NP.kept];
   function npPool() {   // every song a start could reach before any answers (partial: nothing has all of it, the closest)
     const tests = npFilters(), done = new Set([...npMine(), ...NP.skipped]);
@@ -98,6 +110,7 @@
     return { songs, partial };
   }
   async function npNextBatch() {
+    if (!npHasInput()) { ++NP.ask; NP.batch = []; NP.held = new Map(); NP.round = 0; npRenderAll(); return; }   // nothing to go on: no 8, nothing lit
     const ask = ++NP.ask, yes = npMine(), no = [...NP.skipped], { songs } = npPool(), reach = new Set(songs.map(s => s.id));
     let order;
     if (!yes.length) {   // only a mood, words or an area: the most typical first
@@ -139,7 +152,7 @@
   function npOthers() { NP.batch.filter(b => !b.v).forEach(b => NP.passed.add(b.id)); npNextBatch(); }
   // "Start a playlist from this" (a right-click anywhere): a fresh start with these songs picked
   function npStartFrom(ids, label) {
-    Object.assign(NP, { picks: ids.filter(id => BX.byId.has(id) || !BX.S.length), kept: [], skipped: new Set(), passed: new Set(), batch: [], mood: "", words: "", area: null, round: 0 });
+    Object.assign(NP, { picks: ids.filter(id => BX.byId.has(id) || !BX.S.length), kept: [], skipped: new Set(), passed: new Set(), batch: [], mood: "", words: "", area: null, cadence: 0, round: 0 });
     if (label) toast(`New playlist from ${label}`);
     go("builder-new");
   }
@@ -155,7 +168,7 @@
       opt("manual", "Build manually", "An empty list next to your library. Add albums, artists and songs yourself.", null));
   }
   function npTop(active) {
-    return h("div", { class: "np-top" }, h("h1", {}, "New Playlist"), npModeSwitch(active),
+    return h("div", { class: "np-top" }, h("h1", {}, "New Playlist"), npModeSwitch(active), openButton(),
       PL.ids.length ? h("a", { class: "btn ghost small", href: "#builder", title: `Back to “${PL.name}” in the Playlist Builder` }, "Back to the Builder") : null);
   }
   function npStartView() {   // one screen: ways in | the 8 over the map | your playlist (each column scrolls inside itself)
@@ -169,6 +182,7 @@
             h("p", { class: "np-note" }, "Or click songs on the map, or right-click anything in the app.")),
           h("section", { class: "np-card" }, h("h3", {}, "A mood", h("small", {}, "songs in your library")),
             h("div", { class: "np-chips", id: "npMoods" }), h("p", { class: "np-say", id: "npSay" })),
+          h("section", { class: "np-card np-fold", id: "npRunCard" }),
           h("section", { class: "np-card" }, h("h3", {}, "Describe it", h("small", {}, "in a few words")),
             h("label", { class: "np-in" }, icon("tag"), h("input", { id: "npWords", type: "search", placeholder: "chill electronic, sad piano, loud guitars…", autocomplete: "off",
               "aria-label": "Describe the playlist in a few words", value: NP.words, oninput: e => { NP.words = e.target.value; npRenderWords(); npInputsChanged(); } })),
@@ -177,7 +191,7 @@
         h("section", { class: "np-stage np-col", "aria-label": "Songs to choose from" },
           h("div", { class: "np-sum" }, h("div", { class: "np-count", id: "npCount" }), h("div", { class: "np-used", id: "npUsed" })),
           h("div", { id: "npBatchBox" }),
-          h("div", { class: "np-layouts" }, npLayoutSwitch(), npHideToggle(npInputsChanged)),
+          h("div", { class: "np-layouts" }, npLayoutSwitch(), npMapKey("the 8 to answer"), npHideToggle(npInputsChanged)),
           npMapBox("Click a song to pick it · draw a loop round an area · right-click for more")),
         h("section", { class: "np-plcol np-col", "aria-label": "Your playlist" },
           h("div", { class: "np-plhead" }, h("h3", {}, "Your playlist"), h("small", { id: "npPlSum" })),
@@ -224,6 +238,24 @@
       onclick: () => { NP.mood = NP.mood === m ? "" : m; npRenderMoods(); npInputsChanged(); } }, m, h("small", {}, BX.S.filter(s => inMood(s, MOODS[m])).length))));
     $("npSay").textContent = NP.mood ? `${NP.mood[0].toUpperCase()}${NP.mood.slice(1)}: ${MOODS[NP.mood].say}, measured against the rest of your library.` : "";
   }
+  function npRenderRun() {   // folded by default (an edge case): "Running playlist" and a +
+    const card = $("npRunCard"); if (!card) return;
+    const open = prefGet("phx-np-run-open", "") === "1", saved = +prefGet("phx-np-cadence", NP_RUN.start) || NP_RUN.start;
+    const head = h("button", { type: "button", class: "np-foldhead", "aria-expanded": String(open), onclick: () => { prefSet("phx-np-run-open", open ? "" : "1"); npRenderRun(); } },
+      h("b", {}, "Running playlist"), h("small", {}, NP.cadence ? npPaceName(NP.cadence) : "songs that match your stride"), h("span", { class: "np-foldicon", "aria-hidden": "true" }, open ? "−" : "+"));
+    if (!open) { card.replaceChildren(head); return; }
+    const use = c => { NP.cadence = NP.cadence === c ? 0 : c; if (NP.cadence) prefSet("phx-np-cadence", String(c)); npRenderRun(); npInputsChanged(); };
+    const exact = NP.cadence && !NP_PACES.some(([, v]) => v === NP.cadence);
+    card.replaceChildren(head,
+      h("div", { class: "np-chips" }, NP_PACES.map(([name, c]) => h("button", { type: "button", class: "np-chip", "aria-pressed": String(NP.cadence === c),
+        title: `About ${c} steps a minute`, onclick: () => use(c) }, name, h("small", {}, BX.S.filter(npRunTest(c)).length)))),
+      h("details", { class: "np-exact", open: exact || null }, h("summary", {}, "Know your steps a minute?"),
+        h("div", { class: "np-run" }, h("input", { type: "number", min: NP_RUN.min, max: NP_RUN.max, value: exact ? NP.cadence : saved, "aria-label": "Your steps a minute",
+          onchange: e => { const c = Math.round(Math.min(NP_RUN.max, Math.max(NP_RUN.min, +e.target.value || NP_RUN.start))); NP.cadence = 0; use(c); } }),
+          h("span", {}, "steps a minute"),
+          h("small", { class: "np-note" }, "Count your steps for 15 seconds while running, times 4."))),
+      h("p", { class: "np-note" }, "Songs whose beat matches your stride (or half or double it), and that are loud with a clear beat."));
+  }
   function npRenderWords() {
     const box = $("npRead"); if (!box) return;
     box.replaceChildren(...npReadWords(NP.words).map(w => h("span", { class: "np-word" + (w.test ? "" : " off") }, h("b", {}, w.phrase), h("span", {}, w.say))));
@@ -240,7 +272,8 @@
     $("npUsed").replaceChildren(...[   // (replaceChildren prints a null as "null")
       NP.mood ? chip("Mood", NP.mood, () => { NP.mood = ""; npRenderMoods(); npInputsChanged(); }) : null,
       words.length ? chip("Words", words.map(w => w.phrase).join(", "), () => { NP.words = ""; $("npWords").value = ""; npRenderWords(); npInputsChanged(); }) : null,
-      NP.area ? chip("Area", plural(NP.area.ids.size, "song"), () => { NP.area = null; npInputsChanged(); }) : null].filter(Boolean));
+      NP.area ? chip("Area", plural(NP.area.ids.size, "song"), () => { NP.area = null; npInputsChanged(); }) : null,
+      NP.cadence ? chip("Running", npPaceName(NP.cadence), () => { NP.cadence = 0; npRenderRun(); npInputsChanged(); }) : null].filter(Boolean));
     $("npPlSum").textContent = n ? `${plural(n, "song")} · ${npTotal(npMine())}` : "";
     $("npFootNote").textContent = n ? "Open it to name, order and save it; suggestions keep learning there." : "";
     $("npDone").disabled = !n;

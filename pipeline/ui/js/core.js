@@ -130,7 +130,8 @@
     const fn = folderState && folderState.first_run ? viewFolder : VIEWS[name] || viewRecent;
     document.querySelectorAll(".nav a").forEach(a => {
       const target = a.getAttribute("href").slice(1);
-      const match = target === name || (name === "album" && target === "albums") || (name === "artist" && target === "artists") || (name === "genre" && target === "genres") || (name === "playlist" && target === "playlists") || (name.startsWith("mb") && target === "get");
+      // a sidebar playlist lights up for its own page only (one without a file links to #playlists, like the Synced Playlists link)
+      const match = a.closest("#navPlaylists") ? target === raw : target === name || (name === "album" && target === "albums") || (name === "artist" && target === "artists") || (name === "genre" && target === "genres") || (name === "playlist" && target === "playlists") || (name.startsWith("mb") && target === "get");
       a.toggleAttribute("aria-current", match); if (match) a.setAttribute("aria-current", "page");
     });
     $("app").classList.remove("open");

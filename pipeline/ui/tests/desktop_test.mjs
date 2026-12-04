@@ -550,7 +550,7 @@ try {
   await rclick('#view a[href^="#artist-"]');
   check("right-click an artist: Start a playlist from them", /Start a playlist from /.test(await menuText()), await menuText());
   await js(`document.querySelector('.ctx-menu button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-  await js(`localStorage.setItem('phx-builder', ${JSON.stringify(keptPL ?? "")}); ${keptPL == null ? "localStorage.removeItem('phx-builder');" : ""}`);
+  await js(`(k => { const s = k ? JSON.parse(k) : null; Object.assign(PL, { ids: s?.ids || [], name: s?.name || 'New playlist', from: s?.from || '', skips: new Set(s?.skips || []), past: [] }); if (k == null) localStorage.removeItem('phx-builder'); else localStorage.setItem('phx-builder', k); })(${JSON.stringify(keptPL)})`);   // the playlist you were building, in memory and stored (nothing may save over it later)
   const files = await js(`window.pywebview.api.playlist_files()`);
   check("it lists the playlist files", Array.isArray(files) && files.length > 0, files.map(f => `${f.name}${f.synced ? "*" : ""}`).join(", "));
   const own = files.find(f => !f.synced) || files[0];

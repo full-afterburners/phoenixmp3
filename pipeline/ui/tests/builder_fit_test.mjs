@@ -68,7 +68,7 @@ try {
   }
   await send("Emulation.clearDeviceMetricsOverride");
   check("no script errors", !errors.length, errors.slice(0, 3).join(" | "));
-  await js(keptPL == null ? `localStorage.removeItem('phx-builder')` : `localStorage.setItem('phx-builder', ${JSON.stringify(keptPL)})`);
+  await js(`(k => { const s = k ? JSON.parse(k) : null; Object.assign(PL, { ids: s?.ids || [], name: s?.name || 'New playlist', from: s?.from || '', skips: new Set(s?.skips || []), past: [] }); if (k == null) localStorage.removeItem('phx-builder'); else localStorage.setItem('phx-builder', k); })(${JSON.stringify(keptPL)})`);
   await js(`delete document.documentElement.dataset.theme; applyTheme(theme)`);
 } finally {
   ws.close(); await stop();

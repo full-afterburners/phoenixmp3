@@ -260,14 +260,16 @@
     const ctx = cv.getContext("2d"), dark = isDark(); ctx.setTransform(STARS.dpr, 0, 0, STARS.dpr, 0, 0); ctx.clearRect(0, 0, STARS.W, STARS.H);
     const P = STARS.nodes.map(starXY), hov = STARS.hover, credits = starLinks === "credits";
     const onPath = new Set((STARS.path || []).map(([i]) => i)), pathLink = ([a, b]) => onPath.has(a) && onPath.has(b) && Math.abs(STARS.path.findIndex(p => p[0] === a) - STARS.path.findIndex(p => p[0] === b)) === 1;
-    const near = new Set(hov >= 0 ? STARS.links.filter(([a, b]) => a === hov || b === hov).flatMap(([a, b]) => [a, b]) : onPath);
-    const focus = hov >= 0 || onPath.size > 0;
-    STARS.links.forEach(l => { const [a, b, w] = l, on = hov >= 0 ? a === hov || b === hov : pathLink(l), guest = STARS.nodes[a].guest || STARS.nodes[b].guest;
+    // the star in focus: the one under the pointer, else the clicked one (its connections stay lit), unless a path is shown
+    const mid = hov >= 0 ? hov : onPath.size ? -1 : STARS.pick;
+    const near = new Set(mid >= 0 ? STARS.links.filter(([a, b]) => a === mid || b === mid).flatMap(([a, b]) => [a, b]) : onPath);
+    const focus = mid >= 0 || onPath.size > 0;
+    STARS.links.forEach(l => { const [a, b, w] = l, on = mid >= 0 ? a === mid || b === mid : pathLink(l), guest = STARS.nodes[a].guest || STARS.nodes[b].guest;
       ctx.strokeStyle = on ? cssVar("--accent") : credits && !guest ? (dark ? "rgba(255,110,130,.38)" : "rgba(220,40,70,.32)") : (dark ? "rgba(255,255,255,.10)" : "rgba(0,0,0,.10)");
       ctx.globalAlpha = focus && !on ? .45 : 1; ctx.lineWidth = on ? 2 : credits && !guest ? 1 + Math.min(2, (w - 1) * .5) : 1;
       ctx.beginPath(); ctx.moveTo(...P[a]); ctx.lineTo(...P[b]); ctx.stroke(); });
     ctx.globalAlpha = 1;
-    STARS.nodes.forEach((n, i) => { const [x, y] = P[i], hue = genreHue(n.genre), dim = focus && i !== hov && !near.has(i), big = i === hov || i === STARS.pick;
+    STARS.nodes.forEach((n, i) => { const [x, y] = P[i], hue = genreHue(n.genre), dim = focus && i !== mid && !near.has(i), big = i === hov || i === STARS.pick;
       ctx.save(); ctx.globalAlpha = dim ? .3 : 1;
       if (n.guest) { ctx.strokeStyle = `hsl(${hue},60%,${dark ? 70 : 42}%)`; ctx.lineWidth = 1.3; ctx.fillStyle = cssVar("--sunk"); ctx.beginPath(); ctx.arc(x, y, starR(n) + (big ? 1.5 : 0), 0, 7); ctx.fill(); ctx.stroke(); }
       else { ctx.shadowColor = `hsl(${hue},80%,60%)`; ctx.shadowBlur = big ? 16 : 6; ctx.fillStyle = `hsl(${hue},72%,${dark ? 64 : 48}%)`; ctx.beginPath(); ctx.arc(x, y, starR(n) + (big ? 2 : 0), 0, 7); ctx.fill(); }
@@ -279,7 +281,7 @@
       const n = STARS.nodes[i], [x, y] = P[i], ty = y - starR(n) - 5, w = ctx.measureText(n.name).width, bx = [x - w / 2 - 3, ty - 11, x + w / 2 + 3, ty + 2];
       const wanted = i === hov || i === STARS.pick || near.has(i) || (n.songs.length >= 2 && !(focus && credits));
       if (!wanted || (i !== hov && placed.some(b => bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1]))) return;
-      placed.push(bx); ctx.lineWidth = 3.5; ctx.strokeStyle = cssVar("--sunk"); ctx.strokeText(n.name, x, ty); ctx.fillStyle = cssVar(i === hov || near.has(i) ? "--ink" : "--ink-2"); ctx.fillText(n.name, x, ty);
+      placed.push(bx); ctx.lineWidth = 3.5; ctx.strokeStyle = cssVar("--sunk"); ctx.strokeText(n.name, x, ty); ctx.fillStyle = cssVar(i === mid || near.has(i) ? "--ink" : "--ink-2"); ctx.fillText(n.name, x, ty);
     });
   }
   function wireStars(cv, box) {

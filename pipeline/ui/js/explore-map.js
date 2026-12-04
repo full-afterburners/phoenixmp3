@@ -131,7 +131,8 @@
       ctx.save(); ctx.translate(lo[0] - 22, (lo[1] + hi[1]) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center";
       ctx.fillText(MAP.axes === "custom" ? `${ay[1]}    ${ay[0].toLowerCase()}    ${ay[2]}` : "calmer    energy    louder", 0, 0); ctx.restore();
     }
-    const mine = new Set(PL.ids.map(id => BX.byId.get(id)).filter(Boolean).map(s => S.indexOf(s)));
+    // (the Builder's playlist isn't marked here: with no key it read as random lit dots; the Builder's own map shows it)
+    const mine = new Set();
     if (mine.size) {   // where the playlist lives: a soft cloud around its songs
       ctx.save(); ctx.globalCompositeOperation = dark ? "lighter" : "multiply";
       mine.forEach(i => { const [x, y] = P[i], g = ctx.createRadialGradient(x, y, 0, x, y, 28);

@@ -23,6 +23,8 @@
     return h("div", { class: "seg", role: "group", "aria-label": "Map layout", id: "npLayout" }, Object.entries(NP_LAYOUTS).map(([k, [name, tip]]) =>
       h("button", { type: "button", "data-k": k, title: tip, "aria-pressed": String(NPM.layout === k), onclick: () => npSetLayout(k) }, name)));
   }
+  // what the map's marks mean: red = your playlist, a glow = the songs the page is showing you now
+  const npMapKey = lit => h("span", { class: "np-key", "aria-hidden": "true", hidden: true }, h("i", { class: "mine" }), "your playlist", h("i", { class: "lit" }), lit);
   function npSetLayout(k) {
     NPM.layout = k; prefSet("phx-np-layout", k);
     document.querySelectorAll("#npLayout button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
@@ -48,6 +50,7 @@
     const dark = isDark(), P = NPM.cur, accent = cssVar("--accent");
     const label = (text, x, y, align = "center") => { g.textAlign = align; g.lineWidth = 4; g.strokeStyle = dark ? "rgba(30,30,32,.85)" : "rgba(255,255,255,.85)";
       g.strokeText(text, x, y); g.fillStyle = dark ? "rgba(245,245,247,.8)" : "rgba(29,29,31,.75)"; g.fillText(text, x, y); };
+    const key = document.querySelector(".np-key"); if (key) key.hidden = !(src.mine.size || src.now.size);   // nothing to explain yet
     const active = src.mine.size || src.now.size || src.reach;
     S.forEach((s, i) => { if (src.mine.has(s.id) || src.now.has(s.id)) return;
       const hue = BX.areas[s.c]?.hue ?? 230;

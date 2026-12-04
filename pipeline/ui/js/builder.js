@@ -6,8 +6,9 @@
 // One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
 "use strict";
   const PL = (() => { try { const s = JSON.parse(localStorage.getItem("phx-builder") || "null");
-    if (s && Array.isArray(s.ids)) return { ids: s.ids, name: s.name || "New playlist", from: s.from || "", skips: new Set(s.skips || []), past: [] }; } catch (e) {}
-    return { ids: [], name: "New playlist", from: "", skips: new Set(), past: [] }; })();
+    if (s && Array.isArray(s.ids)) return { ids: s.ids, name: s.name || "New playlist", from: s.from || "", copyOf: s.copyOf || "", skips: new Set(s.skips || []), past: [] }; } catch (e) {}
+    return { ids: [], name: "New playlist", from: "", copyOf: "", skips: new Set(), past: [] }; })();
+  // from: the file it was opened from or saved as (Save writes it again); copyOf: the synced playlist this is your own copy of
   // model: the last answer for this playlist; keepAnyway: misfits you kept; undo: the list before the last Refill
   const BU = { model: null, ask: 0, sugPage: 0, sugs: [], keepAnyway: new Set(), target: 30, undo: null, q: "", note: "" };
   let saveArmed = "";   // a name the next Save may replace (asked once)
@@ -15,8 +16,8 @@
   const REFILL_DRIFT = 4;   // Refill also stops when a song scores this far below the first picks (log-odds)
 
   // ---- the playlist: every change can be undone (Undo or Ctrl+Z) ----
-  function savePL() { try { localStorage.setItem("phx-builder", JSON.stringify({ ids: PL.ids, name: PL.name, from: PL.from, skips: [...PL.skips] })); } catch (e) {} }
-  function plRemember(label) { PL.past.push({ ids: PL.ids.slice(), name: PL.name, from: PL.from, skips: new Set(PL.skips), label }); if (PL.past.length > 50) PL.past.shift(); }
+  function savePL() { try { localStorage.setItem("phx-builder", JSON.stringify({ ids: PL.ids, name: PL.name, from: PL.from, copyOf: PL.copyOf, skips: [...PL.skips] })); } catch (e) {} }
+  function plRemember(label) { PL.past.push({ ids: PL.ids.slice(), name: PL.name, from: PL.from, copyOf: PL.copyOf, skips: new Set(PL.skips), label }); if (PL.past.length > 50) PL.past.shift(); }
   function plChanged() { savePL(); if ($("npBList")) buChanged(); }
   function plAdd(ids, quiet) {
     const fresh = ids.filter(id => !PL.ids.includes(id) && (BX.byId.has(id) || !BX.S.length));
@@ -30,7 +31,7 @@
   function plRemove(id) { const s = BX.byId.get(id); plRemember(`Removing ${s ? s.t : "a song"}`); PL.ids = PL.ids.filter(x => x !== id); plChanged(); }
   function plUndo() {
     const prev = PL.past.pop(); if (!prev) { toast("Nothing to undo"); return; }
-    Object.assign(PL, { ids: prev.ids, name: prev.name, from: prev.from ?? PL.from, skips: prev.skips || PL.skips });
+    Object.assign(PL, { ids: prev.ids, name: prev.name, from: prev.from ?? PL.from, copyOf: prev.copyOf ?? "", skips: prev.skips || PL.skips });
     if ($("blName")) $("blName").value = PL.name; plChanged(); toast(`${prev.label} undone`);
   }
   addEventListener("keydown", e => {
@@ -41,27 +42,35 @@
   function newPlaylistFrom(ids, skips = []) {
     if (!ids.length) return;
     plRemember("New playlist");
-    Object.assign(PL, { ids: [...new Set(ids)], name: "New playlist", from: "", skips: new Set(skips.filter(id => !ids.includes(id))) });
+    Object.assign(PL, { ids: [...new Set(ids)], name: "New playlist", from: "", copyOf: "", skips: new Set(skips.filter(id => !ids.includes(id))) });
     Object.assign(BU, { model: null, sugPage: 0, keepAnyway: new Set(), undo: null, note: "" });
     saveArmed = ""; savePL(); go("builder");
   }
 
   // ---- open and save playlist files ----
-  function openMenu() {
-    const sel = h("select", { class: "btn small np-open", id: "blOpen", "aria-label": "Open a playlist", onchange: e => { const v = e.target.value; e.target.value = ""; if (v) openPlaylist(v); } },
-      h("option", { value: "" }, "Open…"));
-    const fill = list => sel.append(...list.map(p => h("option", { value: p.name }, `${p.name} (${p.songs})${p.synced ? " · synced" : ""}`)));
-    if (IN_APP) apiReady.then(() => window.pywebview.api.playlist_files()).then(fill, () => {});
-    return sel;
+  // Open a Playlist…: your own files open as themselves (Save writes them again); a synced one opens as your own copy
+  function openButton() {
+    return h("button", { class: "btn small", type: "button", id: "blOpen", title: "Open one of your playlist files to change it",
+      onclick: e => { ctxMenu(e, "Open a playlist", [["Loading your playlists…", () => {}]]); openChoices(); } }, icon("list"), "Open a Playlist…");
+  }
+  async function openChoices() {
+    if (!IN_APP) { ctxFill("Open a playlist", [["(the mockup has no playlist files)", () => {}]]); return; }
+    let files = [];
+    try { files = await apiReady.then(() => window.pywebview.api.playlist_files()); } catch (e) { ctxFill("Open a playlist", [[`Couldn't list them (${errText(e)})`, () => {}]]); return; }
+    const own = files.filter(p => !p.synced).sort((a, b) => b.modified - a.modified), synced = files.filter(p => p.synced);
+    ctxFill("Open a playlist", [...own.map(p => [`${p.name} (${p.songs})`, () => openPlaylist(p.name)]),
+      ...synced.map(p => [`${p.name} (${p.songs}) · synced: opens your own copy`, () => openPlaylist(p.name),
+        "A synced playlist is rewritten by Update, so it opens as your own copy: changes here don't change the synced one"])].concat(files.length ? [] : [["No playlist files yet", () => {}]]));
+    CTX.el.querySelector("button")?.focus();
   }
   function openPlaylist(name) {
     apiReady.then(() => window.pywebview.api.open_playlist_file(name)).then(r => {
       plRemember(`Opening ${r.name}`);
-      Object.assign(PL, { ids: r.ids.filter(id => BX.byId.has(id)), name: r.synced ? `${r.name} (my version)` : r.name, from: r.synced ? "" : r.name, skips: new Set() });
+      Object.assign(PL, { ids: r.ids.filter(id => BX.byId.has(id)), name: r.synced ? `${r.name} (my version)` : r.name, from: r.synced ? "" : r.name, copyOf: r.synced ? r.name : "", skips: new Set() });
       Object.assign(BU, { model: null, sugPage: 0, keepAnyway: new Set(), undo: null, note: "" });
       saveArmed = ""; savePL();
       if ((location.hash || "") === "#builder") route(); else go("builder");
-      toast(r.synced ? `“${r.name}” is one of your synced playlists, which Update rewrites, so saving makes your own copy` : `Opened “${r.name}”` + (r.missing ? ` (${r.missing} songs aren't in your library)` : ""));
+      toast(r.synced ? `Opened your own copy of “${r.name}”: changes here won't change the synced playlist` : `Opened “${r.name}”` + (r.missing ? ` (${r.missing} songs aren't in your library)` : ""));
     }, e => toast(`Couldn't open it (${errText(e)})`));
   }
   function savePlaylist() {
@@ -94,7 +103,7 @@
       }
       const which = arg === "new" ? "start" : arg === "manual" ? "manual" : PL.ids.length || PL.from ? "builder" : "start";
       page.replaceChildren(which === "start" ? npStartView() : which === "manual" ? npManualView() : buView());
-      if (which === "start") { npRenderMoods(); npRenderWords(); npRenderFind(); if (npHasInput() && !NP.batch.length) npNextBatch(); npRenderAll(); }
+      if (which === "start") { npRenderMoods(); npRenderRun(); npRenderWords(); npRenderFind(); if (npHasInput() && !NP.batch.length) npNextBatch(); npRenderAll(); }
       else if (which === "manual") { npRenderLib(); npRenderManual(); }
       else buChanged();
       requestAnimationFrame(fitView);
@@ -122,10 +131,12 @@
           oninput: e => { PL.name = e.target.value; saveArmed = ""; $("blSave").textContent = "Save"; savePL(); } }), h("small", { id: "npBSum" })),
         h("div", { class: "row" },
           h("a", { class: "btn ghost small", href: "#builder-new", title: "Start another playlist (this one stays here until you start the next)" }, "+ New Playlist"),
-          openMenu(),
+          openButton(),
           h("button", { class: "btn small", type: "button", title: "Play it in your music player", onclick: () => PL.ids.length && playSongs(PL.ids.slice()) }, icon("play"), "Play"),
           h("button", { class: "btn small", type: "button", id: "blUndo", onclick: plUndo }, "Undo"),
-          h("button", { class: "btn primary", type: "button", id: "blSave", onclick: savePlaylist, title: "Saves to your music folder's Playlists, for any player" }, "Save"))),
+          h("button", { class: "btn small", type: "button", id: "blClear", title: "Drop this playlist and start a new one (a saved file isn't touched; Undo brings it back)", onclick: buClear }, "Clear"),
+          h("button", { class: "btn primary", type: "button", id: "blSave", onclick: savePlaylist, title: "Saves to your music folder's Playlists, for any player" }, "Save")),
+        PL.copyOf ? h("p", { class: "np-copynote", id: "npCopyNote" }, icon("link"), `Your own copy of the synced playlist “${PL.copyOf}”. Changes here don't change the synced one, which Update keeps in step with its source; Save makes a separate file.`) : null),
       h("div", { class: "np-bfit" },
         h("section", { class: "np-plcol np-col", "aria-label": "The playlist" },
           h("label", { class: "np-in" }, icon("search"), h("input", { type: "search", placeholder: "Add songs: search your library", autocomplete: "off", value: BU.q, id: "npPlFind",
@@ -144,7 +155,7 @@
         h("div", { class: "np-col np-colstack" },
           h("section", { class: "np-card" }, h("h3", {}, "What holds it together"), h("div", { id: "npHold" })),
           h("section", { class: "np-card" }, h("h3", {}, "Worth a second look", h("small", {}, "may not quite fit")), h("div", { id: "npMis" })),
-          h("section", { class: "np-card grow" }, h("div", { class: "np-layouts" }, npLayoutSwitch()), npMapBox("Click a song to add or remove it")))));
+          h("section", { class: "np-card grow" }, h("div", { class: "np-layouts" }, npLayoutSwitch(), npMapKey("this page of suggestions")), npMapBox("Click a song to add or remove it")))));
   }
   function buSource() {
     return { mine: new Set(PL.ids), now: new Set(BU.sugs), gone: PL.skips, picked: null, reach: null, loop: null,
@@ -264,6 +275,14 @@
     BU.note = `Added ${plural(add.length, "song")}.` + (PL.ids.length < BU.target ? ` Stopped at ${PL.ids.length}: the next ones fit noticeably worse. Refill again to go further, or turn some down first.` : "");
     plChanged();
     if ($("npRefillNote")) $("npRefillNote").textContent = BU.note;
+  }
+  function buClear() {   // back to a blank New Playlist; the dropped one comes back with Undo there
+    const was = PL.name || "the playlist";
+    plRemember(`Clearing ${was}`);
+    Object.assign(PL, { ids: [], name: "New playlist", from: "", copyOf: "", skips: new Set() });
+    Object.assign(BU, { model: null, sugPage: 0, keepAnyway: new Set(), undo: null, note: "" });
+    saveArmed = ""; savePL(); go("builder-new");
+    toast(`Cleared “${was}”`, { label: "Undo", run: () => { plUndo(); go("builder"); } });
   }
   function buUndoRefill() {
     if (!BU.undo) return;

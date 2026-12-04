@@ -215,7 +215,23 @@
 .ctx-menu { max-height: min(70vh, 480px); overflow-y: auto; }
 .ctx-menu button:disabled { opacity: .5; cursor: default; }
 .np-in input[type="search"] { width: auto; height: 100%; }
-.np-top .np-open { width: auto; max-width: 220px; }
 .np-hide { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; margin-left: auto; }
 .np-hide input { accent-color: var(--accent); margin: 0; }
 .np-card > .np-hide { margin: -2px 0 0; }
+.np-key { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-3); }
+.np-key i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-left: 6px; }
+.np-key i.mine { background: var(--accent); box-shadow: 0 0 0 1.5px var(--ink); }
+.np-key i.lit { background: hsl(200 75% 55%); box-shadow: 0 0 0 4px hsl(200 80% 60% / .25); }
+.np-copynote { flex-basis: 100%; margin: -4px 0 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+.np-copynote svg { width: 14px; height: 14px; flex: none; color: var(--accent); }
+.np-key[hidden] { display: none; }
+.np-run { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.np-run input { width: 70px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; padding: 0 6px; }
+.np-fold { gap: 8px; }
+.np-foldhead { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.np-foldhead b { font-size: 14px; }
+.np-foldhead small { color: var(--ink-3); font-size: 12px; }
+.np-foldicon { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; color: var(--ink-2); font-size: 15px; line-height: 1; }
+.np-foldhead:hover .np-foldicon, .np-foldhead:focus-visible .np-foldicon { border-color: var(--accent); color: var(--accent); }
+.np-exact summary { font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
+.np-exact .np-run { margin-top: 6px; }
