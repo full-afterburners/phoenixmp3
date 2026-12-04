@@ -1,0 +1,112 @@
+// Opens every page of the real app window and fails on any script error: every route in VIEWS, each
+// Albums view (wall / grid / shelf), each Explore pane, and the pages that take an argument (an album,
+// artist, genre, playlist file, a MusicBrainz artist and album), picked from links the app shows.
+// Read-only like desktop_test.mjs: nothing is downloaded, edited or saved; the Albums view and the
+// Explore pane you had are put back. Built as the safety net for splitting index.html (2026-12-03).
+//   node pipeline/ui/tests/pages_test.mjs        (Node 22+; the app window must be closed)
+import { spawn, execFileSync } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PIPELINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const PORT = 9337;
+const SETTLE_MS = 900;   // a page draws some parts after its data arrives
+const results = [];
+const check = (name, ok, extra = "") => { results.push(!!ok); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  (" + extra + ")" : ""}`); };
+
+const proc = spawn(path.join(PIPELINE, "python", "pythonw.exe"), ["app.pyw", "--debug-port", String(PORT)], { cwd: PIPELINE, stdio: "ignore" });
+async function stop() {   // close like a user would, so WebView2 saves its storage
+  try { execFileSync("taskkill", ["/PID", String(proc.pid), "/T"], { stdio: "ignore" }); } catch {}
+  for (let i = 0; i < 20 && proc.exitCode === null; i++) await sleep(250);
+  try { execFileSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
+}
+
+let page;
+for (let i = 0; i < 160 && !page; i++) {
+  try { page = (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).find(t => t.type === "page" && t.url.includes("?desktop")); } catch {}
+  if (!page) await sleep(250);
+}
+if (!page) { console.log("FAIL  app window never showed up on the debug port"); await stop(); process.exit(1); }
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise(r => ws.addEventListener("open", r, { once: true }));
+let id = 0; const pending = new Map(); const errors = [];
+ws.addEventListener("message", m => {
+  const d = JSON.parse(m.data);
+  if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
+  if (d.method === "Runtime.exceptionThrown") {
+    const x = d.params.exceptionDetails;
+    errors.push((x.exception && x.exception.description || x.text || "error").split("\n").slice(0, 2).join(" "));
+  }
+});
+const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const js = async expr => (await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
+const waitFor = async (expr, ms = 15000) => { for (let t = 0; t < ms; t += 200) { if (await js(expr)) return true; await sleep(200); } return false; };
+await send("Runtime.enable");
+
+check("the library loads", await waitFor(`!!document.querySelector('#view') && !document.querySelector('#view .empty') && document.querySelectorAll('#view .head h1, #view h1').length > 0`, 40000));
+
+// One page: go there, let it draw, and report any script error it threw.
+async function visit(label, hash, ready = `document.querySelector('#view').children.length > 0`) {
+  const before = errors.length;
+  await js(`location.hash = ${JSON.stringify(hash)}`);
+  const drawn = await waitFor(`location.hash === ${JSON.stringify(hash)} && (${ready})`);
+  await sleep(SETTLE_MS);
+  const errs = errors.slice(before);
+  check(`${label} (${hash}) draws without script errors`, drawn && !errs.length, errs.join(" | ").slice(0, 300) || (drawn ? "" : "never drew"));
+}
+const firstHref = prefix => js(`(document.querySelector('#view a[href^="${prefix}"]') || {}).getAttribute?.('href') || ''`);
+
+for (const name of ["recent", "albums", "artists", "songs", "genres", "get", "activity", "playlists", "prefs", "folder", "builder", "explore"])
+  await visit(name, "#" + name);
+
+// pages with an argument, from links on the pages above
+await visit("recent", "#recent");   // its tiles link to album pages (the colour wall opens a side panel)
+const album = await firstHref("#album-");
+if (album) await visit("an album page", album); else check("an album link to open", false);
+await visit("artists", "#artists");
+const artist = await firstHref("#artist-");
+if (artist) {
+  await visit("an artist page", artist);
+  const mb = await js(`(document.getElementById('profileBtn') || document.querySelector('#view a[href^="#mbartist-"]') || {}).getAttribute?.('href') || ''`);
+  if (mb && mb.startsWith("#mbartist-")) await visit("their MusicBrainz profile", mb, `!!document.querySelector('#profile h1') || !!document.querySelector('#view .empty')`);
+  else check("a MusicBrainz profile link on the artist page", false, String(mb));
+  const mbAlbum = await waitFor(`!!document.querySelector('#view a[href^="#mbalbum-"]')`, 20000) ? await firstHref("#mbalbum-") : "";
+  if (mbAlbum) await visit("an album from MusicBrainz", mbAlbum, `!!document.querySelector('#albumPage') || !!document.querySelector('#view .empty')`);
+  else check("an album link on the MusicBrainz profile", false);
+} else check("an artist link to open", false);
+await visit("genres", "#genres", `!!document.querySelector('.ochart .ocard[data-name]')`);
+const genreName = await js(`document.querySelector('.ochart .ocard[data-name]').dataset.name`);
+if (genreName) await visit("a genre page", "#genre-" + encodeURIComponent(genreName)); else check("a genre in the chart", false);
+await visit("synced playlists", "#playlists");
+const plist = await waitFor(`!!document.querySelector('#view a[href^="#playlist-"]')`, 8000) ? await firstHref("#playlist-") : "";
+if (plist) await visit("a playlist file", plist); else check("a playlist file link (Playlist Files)", false);
+
+// every Albums view, then the one you had
+await visit("albums", "#albums", `!!document.querySelector('#albumView button[aria-pressed="true"]')`);
+const myView = await js(`document.querySelector('#albumView button[aria-pressed="true"]').dataset.view`);
+for (const v of ["wall", "grid", "shelf"]) {
+  const before = errors.length;
+  await js(`document.querySelector('#albumView button[data-view="${v}"]').click()`);
+  await sleep(SETTLE_MS * 2);
+  check(`Albums as ${v} without script errors`, errors.length === before, errors.slice(before).join(" | ").slice(0, 300));
+}
+await js(`document.querySelector('#albumView button[data-view="${myView}"]').click()`);
+check("your Albums view is put back", await waitFor(`document.querySelector('#albumView button[aria-pressed="true"]').dataset.view === ${JSON.stringify(myView)}`, 3000), myView);
+
+// every Explore pane, then the one you had
+await visit("explore", "#explore", `!!document.querySelector('#view [data-pane][aria-pressed="true"]')`);
+const myPane = await js(`document.querySelector('#view [data-pane][aria-pressed="true"]').dataset.pane`);
+for (const p of ["map", "table", "eras", "stars", "tree", "sound"]) {
+  const before = errors.length;
+  await js(`document.querySelector('#view [data-pane="${p}"]').click()`);
+  await sleep(SETTLE_MS * 2);
+  check(`Explore's ${p} pane without script errors`, errors.length === before, errors.slice(before).join(" | ").slice(0, 300));
+}
+await js(`document.querySelector('#view [data-pane="${myPane}"]').click()`);
+check("your Explore pane is put back", await waitFor(`document.querySelector('#view [data-pane][aria-pressed="true"]').dataset.pane === ${JSON.stringify(myPane)}`, 3000), myPane);
+
+check("no script errors anywhere in the run", errors.length === 0, errors.join(" | ").slice(0, 400));
+await stop();
+console.log(`\n${results.filter(Boolean).length}/${results.length} passed`);
+process.exit(results.every(Boolean) ? 0 : 1);
