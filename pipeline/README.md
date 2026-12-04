@@ -219,10 +219,12 @@ gets tagged on the next run.
 `cache/soundmodel.npz` until the library changes): one row per song with its whole-song
 sound numbers and the map's tag summary, each ranked within your library. Asked about a
 playlist (`Api.playlist_model`), it learns that playlist from its songs against the rest
-of the library in a few hundredths of a second and answers with suggestions, the songs
-that fit least, how sure it is, and words for what sets the playlist apart. Songs not
-heard by the current listening version count as not measured; with fewer than 3 measured
-songs it learns from tags alone. (The builder's screens don't use it yet.)
+of the library in a few hundredths of a second and answers with a ranking of songs to
+suggest, the songs that fit least (where each would sit among the library if the model
+never saw it), where Refill should stop, how sure it is, and words for what sets the
+playlist apart. Songs you turned down count three times against; with 1 or 2 songs it
+ranks by nearness in the table. Songs not heard by the current listening version count
+as not measured; with fewer than 3 measured songs it learns from tags alone.
 
 The window's Playlist Builder page makes playlists from a map of your library.
 `playlistmap.py` builds the map from the kept tags (Last.fm's and the open-data ones) and the measured sound

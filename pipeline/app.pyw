@@ -564,10 +564,11 @@ class Api:
         """The map of the library (areas, positions, similar songs, sound); built once per library change."""
         return _logged("building the playlist map", playlistmap.load)
 
-    def playlist_model(self, ids: list) -> dict:
-        """What the playlist model makes of these songs (sound_measuring.playlist.answer): suggestions, misfits, sure,
-        recipe words and the mode it used. Read-only, so it doesn't wait for downloads."""
-        return _logged("asking the playlist model", sound_playlist.answer, ids)
+    def playlist_model(self, ids: list, skips: list | None = None, exclude: list | None = None, judge: bool = True) -> dict:
+        """What the playlist model makes of these songs (sound_measuring.playlist.answer): the ranking (never a
+        skipped or excluded song; skips teach it too), misfits, the Refill floor, sure, recipe words and the mode
+        it used. judge=False skips the held-out rounds (the keep/skip loop). Read-only, so it doesn't wait for downloads."""
+        return _logged("asking the playlist model", sound_playlist.answer, ids, None, skips or [], exclude or [], bool(judge))
 
     def playlist_files(self) -> list:
         """Every .m3u8 in the music folder's Playlists, with whether Synced Playlists owns it."""

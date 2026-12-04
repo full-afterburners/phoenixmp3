@@ -81,7 +81,80 @@ def test_a_planted_odd_song_is_the_first_misfit():
     odd = int(t.ids[int(np.argmin(t.sound[:, ELECTRONIC].astype(float)))])
     a = sm.answer(pl + [odd], t)
     assert a["misfits"][0][0] == odd
-    assert {i for i, _ in a["misfits"]} == set(pl + [odd])
+    # a misfit = held out, it would sit below MISFIT_PLACE among the library's others (a place is 0-1)
+    assert all(0 <= p < sm.MISFIT_PLACE for _, p in a["misfits"])
+    assert len(a["misfits"]) <= len(pl) // 2          # most of a clear playlist's own songs aren't flagged
+
+
+def test_skips_push_songs_like_them_down():
+    t = _table()
+    pl = _electronic_playlist(t)
+    bright = tb.COLUMNS.index("sound_bright")
+    first = sm.answer(pl, t)
+    # the user turns down the bright ones among the first suggestions
+    skips = [i for i, _ in first["suggest"][:40] if t.sound[i - 1, bright] > 0.3][:8]
+    assert len(skips) >= 4
+    after = sm.answer(pl, t, skips=skips)
+    top = lambda a: [i for i, _ in a["suggest"][:20]]
+    assert not set(top(after)) & set(skips)
+    assert np.mean([t.sound[i - 1, bright] for i in top(after)]) < np.mean([t.sound[i - 1, bright] for i in top(first)])
+
+
+def test_a_skipped_song_that_is_in_the_playlist_counts_as_in_it():
+    t = _table()
+    pl = _electronic_playlist(t)
+    assert sm.answer(pl, t, skips=pl[:3]) == sm.answer(pl, t)
+
+
+def test_excluded_songs_are_never_suggested():
+    t = _table()
+    pl = _electronic_playlist(t)
+    shown = [i for i, _ in sm.answer(pl, t)["suggest"][:8]]
+    assert not set(i for i, _ in sm.answer(pl, t, exclude=shown)["suggest"]) & set(shown)
+
+
+def test_under_three_songs_the_nearest_in_the_table_come_first():
+    t = _table()
+    a = sm.answer([5], t)
+    X = np.hstack([t.sound, t.tags]).astype(float)
+    d = ((X - X[4]) ** 2).sum(1)
+    d[4] = np.inf
+    assert a["mode"] == "near" and a["suggest"][0][0] == int(np.argmin(d)) + 1
+    assert all(i != 5 for i, _ in a["suggest"]) and a["misfits"] == [] and a["sure"] is None
+
+
+def test_under_three_songs_skips_push_away_too():
+    t = _table()
+    near = [i for i, _ in sm.answer([5], t)["suggest"][:8]]
+    skipped, shown = sm.answer([5], t, skips=near), sm.answer([5], t, exclude=near)
+    assert not set(i for i, _ in skipped["suggest"]) & set(near)
+    X = np.hstack([t.sound, t.tags]).astype(float)
+    away = X[[i - 1 for i in near]].mean(0)
+    gap = lambda a: np.mean([((X[i - 1] - away) ** 2).sum() for i, _ in a["suggest"][:8]])
+    assert gap(skipped) > gap(shown)      # turned down: the next 8 move away from them; only shown: they don't
+
+
+def test_the_refill_floor_sits_below_most_of_the_playlist():
+    t = _table()
+    a = sm.answer(_electronic_playlist(t), t)
+    scores = [z for _, z in a["suggest"]]
+    assert a["floor"] is not None
+    assert scores[0] > a["floor"] > scores[-1]          # some suggestions fit as well as the playlist's weakest, not all
+
+
+def test_judge_false_skips_the_held_out_rounds():
+    t = _table()
+    pl = _electronic_playlist(t)
+    a, b = sm.answer(pl, t), sm.answer(pl, t, judge=False)
+    assert b["suggest"] == a["suggest"] and b["misfits"] == [] and b["sure"] is None and b["floor"] is None
+
+
+def test_the_ranking_is_long_enough_for_the_page_to_filter(monkeypatch):
+    monkeypatch.setattr(sm, "RANK_TOP", 50)
+    t = _table()
+    a = sm.answer(_electronic_playlist(t), t)
+    assert len(a["suggest"]) == 50
+    assert [z for _, z in a["suggest"]] == sorted((z for _, z in a["suggest"]), reverse=True)
 
 
 def test_same_answer_twice():
@@ -107,7 +180,8 @@ def test_modes_follow_what_is_measured():
     assert sm.answer([1, 2, 3, 4], t)["measured"] == 2
     t2 = _table(measured=measured, tagged=np.zeros(N, bool))
     assert sm.answer([1, 2, 3, 4], t2)["mode"] == "fallback"           # nothing to learn from
-    assert sm.answer([1, 2], _table())["mode"] == "fallback"            # under 3 songs
+    assert sm.answer([1, 2], _table())["mode"] == "near"                # under 3 songs: nearest in the table
+    assert sm.answer([], _table())["mode"] == "fallback"                # no songs at all
 
 
 def test_tags_mode_never_suggests_untagged_songs():
@@ -125,6 +199,10 @@ def test_unknown_ids_are_ignored_and_bad_input_refused():
     for bad in (None, "1,2", [1, "2"], [True, 2], list(range(sm.MAX_IDS + 1))):
         with pytest.raises(ValueError):
             sm.answer(bad, t)
+        with pytest.raises(ValueError):
+            sm.answer(pl, t, skips=bad)
+        with pytest.raises(ValueError):
+            sm.answer(pl, t, exclude=bad)
 
 
 def test_a_playlist_of_the_whole_library_has_nothing_to_learn_against():

@@ -27,7 +27,7 @@ tags.py   every song's tags + stored numbers; the 32-number tag summary
 table.py  one ranked row per song (105 sound columns + 32 tag columns), cached in cache/soundmodel.npz
         │
         ▼
-playlist.py  answer(ids): suggestions, misfits, sure, recipe words      ← app.pyw Api.playlist_model
+playlist.py  answer(ids, skips, exclude): ranking, misfits, floor, sure, words  ← app.pyw Api.playlist_model
 ```
 
 Outside users, all at the edges:
@@ -48,7 +48,7 @@ Outside users, all at the edges:
 | `listen.py` | YAMNet ported to numpy (weights in `models/yamnet.npz`), `patch_starts` (one 0.96 s patch in four, at most 90), `Model.hear`, `pack`/`unpack` (half floats, base64), the fixed 32-direction table `models/sound_fp.npz` |
 | `tags.py` | `read_library`, `tag_summary` (shared with the map) |
 | `table.py` | `matrix()`, `signature()`, `rank_z`, `heard_counts()` |
-| `playlist.py` | `fit` (L2 logistic, Newton), `answer`, recipe words |
+| `playlist.py` | `fit` (weighted L2 logistic, Newton), `answer`: the ranking (skips count `SKIP_WEIGHT` 3 as others; 1-2 songs = `near`, the nearest in the table), held-out places (misfit below `MISFIT_PLACE` 0.75), the Refill `floor`, recipe words. Checked by `dev/gui-mockup/new-playlist/sim/check_python.py` (G1) and `speed.py` (G2: under 2 s at a million songs) |
 | `fields.py` | Every field name |
 
 ## Versions and re-measuring
