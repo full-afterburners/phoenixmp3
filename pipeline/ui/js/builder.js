@@ -1,187 +1,76 @@
-// Playlist Builder: the playlist, the map, Recipe, files, the song table and the Builder page.
+// Playlist Builder: the playlist being built (PL: kept in localStorage until saved, Undo for every change), open and
+// save .m3u8 files, and the Builder view: the playlist | suggestions and Refill | what holds it together, what may
+// not fit, the map. Suggestions, misfits and Refill's stopping point come from the playlist model
+// (npModel: sound_measuring/playlist.py), learning from the songs you turned down too. Routes: #builder (this
+// playlist, or New Playlist when it's empty), #builder-new and #builder-manual (new-playlist.js).
 // One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
 "use strict";
   const PL = (() => { try { const s = JSON.parse(localStorage.getItem("phx-builder") || "null");
-    if (s && Array.isArray(s.ids)) return { ids: s.ids, name: s.name || "New playlist", from: s.from || "", past: [] }; } catch (e) {}
-    return { ids: [], name: "New playlist", from: "", past: [] }; })();
-  const RX = { tags: new Map(), mood: "", e0: "", e1: "", b0: "", b1: "", cap: 3, size: 50, open: false, filled: false };
+    if (s && Array.isArray(s.ids)) return { ids: s.ids, name: s.name || "New playlist", from: s.from || "", skips: new Set(s.skips || []), past: [] }; } catch (e) {}
+    return { ids: [], name: "New playlist", from: "", skips: new Set(), past: [] }; })();
+  // model: the last answer for this playlist; keepAnyway: misfits you kept; undo: the list before the last Refill
+  const BU = { model: null, ask: 0, sugPage: 0, sugs: [], keepAnyway: new Set(), target: 30, undo: null, q: "", note: "" };
   let saveArmed = "";   // a name the next Save may replace (asked once)
-
-  function savePL() { try { localStorage.setItem("phx-builder", JSON.stringify({ ids: PL.ids, name: PL.name, from: PL.from })); } catch (e) {} }
-
+  const MISFITS_SHOWN = 3;
+  const REFILL_DRIFT = 4;   // Refill also stops when a song scores this far below the first picks (log-odds)
 
   // ---- the playlist: every change can be undone (Undo or Ctrl+Z) ----
-  function plRemember(label) { PL.past.push({ ids: PL.ids.slice(), name: PL.name, from: PL.from, label }); if (PL.past.length > 50) PL.past.shift(); }
-  function plChanged() { savePL(); renderPl(); drawMap(); if (RX.open) renderRecipe(); if (TB.pane === "table") renderTable(); renderSuggest(); drawMini(); }
+  function savePL() { try { localStorage.setItem("phx-builder", JSON.stringify({ ids: PL.ids, name: PL.name, from: PL.from, skips: [...PL.skips] })); } catch (e) {} }
+  function plRemember(label) { PL.past.push({ ids: PL.ids.slice(), name: PL.name, from: PL.from, skips: new Set(PL.skips), label }); if (PL.past.length > 50) PL.past.shift(); }
+  function plChanged() { savePL(); if ($("npBList")) buChanged(); }
   function plAdd(ids, quiet) {
-    const fresh = ids.filter(id => BX.byId.has(id) && !PL.ids.includes(id));
-    if (!fresh.length) { if (!quiet) toast("Already in the playlist"); return; }
-    plRemember(fresh.length === 1 ? `Adding ${BX.byId.get(fresh[0]).t}` : `Adding ${fresh.length} songs`);
-    PL.ids.push(...fresh); plChanged();
-    if (!quiet) toast(fresh.length === 1 ? `Added ${BX.byId.get(fresh[0]).t}` : `Added ${fresh.length} songs`);
+    const fresh = ids.filter(id => !PL.ids.includes(id) && (BX.byId.has(id) || !BX.S.length));
+    if (!fresh.length) { if (!quiet) toast("Already in the playlist"); return 0; }
+    const one = BX.byId.get(fresh[0]);
+    plRemember(fresh.length === 1 ? `Adding ${one ? one.t : "a song"}` : `Adding ${fresh.length} songs`);
+    PL.ids.push(...fresh); fresh.forEach(id => PL.skips.delete(id)); plChanged();
+    if (!quiet) toast(fresh.length === 1 && one ? `Added ${one.t} to “${PL.name}”` : `Added ${plural(fresh.length, "song")} to “${PL.name}”`);
+    return fresh.length;
   }
   function plRemove(id) { const s = BX.byId.get(id); plRemember(`Removing ${s ? s.t : "a song"}`); PL.ids = PL.ids.filter(x => x !== id); plChanged(); }
   function plUndo() {
     const prev = PL.past.pop(); if (!prev) { toast("Nothing to undo"); return; }
-    PL.ids = prev.ids; PL.name = prev.name; PL.from = prev.from ?? PL.from; if ($("blName")) $("blName").value = PL.name; plChanged(); toast(`${prev.label} undone`);
+    Object.assign(PL, { ids: prev.ids, name: prev.name, from: prev.from ?? PL.from, skips: prev.skips || PL.skips });
+    if ($("blName")) $("blName").value = PL.name; plChanged(); toast(`${prev.label} undone`);
   }
   addEventListener("keydown", e => {
     if (!(location.hash || "").startsWith("#builder") || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.target.matches?.("input, textarea")) return;
     e.preventDefault(); plUndo();
   });
-  function blRow(s, act) {
-    return h("div", { class: "bl-row" }, songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)),
-      act === "add" ? h("button", { type: "button", title: "Add to the playlist", "aria-label": `Add ${s.t}`, onclick: () => plAdd([s.id]) }, icon("plus"))
-        : h("button", { type: "button", title: "Take it out", "aria-label": `Remove ${s.t}`, onclick: () => plRemove(s.id) }, icon("x")));
-  }
-  const PL_SHOW = 300;
-  function renderPl() {
-    const list = $("blPlList"); if (!list) return;
-    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean), total = songs.reduce((t, s) => t + (s.len || 0), 0);
-    $("blPlMeta").textContent = (songs.length ? `${plural(songs.length, "song")} · ${total >= 3600 ? `${Math.floor(total / 3600)} h ` : ""}${Math.round(total % 3600 / 60)} min` : "Empty")
-      + (PL.from ? ` · from “${PL.from}”` : "");
-    $("blClose").hidden = !songs.length && !PL.from && PL.name === "New playlist";
-    const row = s => h("div", { class: "pb-row" }, songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)), h("span", { class: "dim" }, s.al || ""),
-      h("span", { class: "dim" }, mins(s.len || 0)), h("button", { type: "button", title: "Take it out", "aria-label": `Remove ${s.t}`, onclick: () => plRemove(s.id) }, icon("x")));
-    list.replaceChildren(...(songs.length ? songs.slice(0, PL_SHOW).map(row)
-      : [h("p", { class: "note pb-empty" }, "Empty. Find songs to add, pick a mood on the right, or circle songs on the map in Explore.")]),
-      ...(songs.length > PL_SHOW ? [h("p", { class: "note" }, `…and ${songs.length - PL_SHOW} more`)] : []));   // (replaceChildren prints a null)
-    $("blSave").disabled = !songs.length;
-    $("blUndo").disabled = !PL.past.length;
-  }
-
-
-  // ---- Recipe: rules the playlist follows; Refill grows it without drifting, Clean Up takes out what breaks them ----
-  const rNum = (v, dflt) => (v === "" || v == null || isNaN(+v)) ? dflt : +v;   // a blank box means no limit
-  function recipeDefaults() {   // start from what the playlist already is
-    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
-    if (!songs.length) return false;
-    const q = (f, a, b) => { const v = songs.map(f).sort((x, y) => x - y); return [v[Math.floor(v.length * a)], v[Math.ceil(v.length * b) - 1]]; };
-    const [e0, e1] = q(s => s.e, .05, .95), [b0, b1] = q(s => s.bpm, .05, .95);
-    Object.assign(RX, { e0: Math.max(0, Math.floor(e0 * 100) - 5), e1: Math.min(100, Math.ceil(e1 * 100) + 5),
-      b0: Math.max(30, b0 - 5), b1: Math.min(260, b1 + 5), size: Math.max(songs.length + 10, 30) });
-    return true;
-  }
-  function fitsRecipe(x) {
-    const e = x.e * 100;
-    if (e < rNum(RX.e0, 0) || e > rNum(RX.e1, 100)) return false;
-    if (x.bpm && (x.bpm < rNum(RX.b0, 0) || x.bpm > rNum(RX.b1, 999))) return false;
-    if (RX.mood && !inMood(x, MOODS[RX.mood])) return false;
-    const need = [...RX.tags].filter(([, st]) => st === "need").map(([t]) => t);
-    if (need.length && !need.some(t => x.tm.has(t))) return false;   // required tags: any one of them
-    for (const [t, st] of RX.tags) if (st === "ban" && x.tm.has(t)) return false;
-    return true;
-  }
-  function refill() {
-    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean), target = rNum(RX.size, 50), cap = rNum(RX.cap, 3) || 3, S = BX.S;
-    if (!songs.length && !RX.tags.size && !RX.mood) { toast("Pick a mood, require a tag or add a song first, so Refill knows the vibe"); return; }
-    if (songs.length >= target) { toast(`Already ${songs.length} of ${target}. Raise Size to add more`); return; }
-    const per = new Map(); songs.forEach(x => per.set(x.a, (per.get(x.a) || 0) + 1));
-    // candidates: the playlist's similar-song lists first (quick in any library); the whole library only if that runs dry
-    const near = new Set(); songs.forEach(x => (x.nb || []).forEach(j => near.add(S[j])));
-    if (!songs.length) S.forEach(c => { if (fitsRecipe(c)) near.add(c); });
-    const taken = new Set(PL.ids), need = [...RX.tags].filter(([, st]) => st === "need").map(([t]) => t), moodTags = RX.mood ? MOODS[RX.mood].tags : [];
-    const bonus = c => 0.3 * need.filter(t => c.tm.has(t)).length + 0.15 * moodTags.filter(t => c.tm.has(t)).length;
-    let pool = [...near].filter(c => c && !taken.has(c.id) && fitsRecipe(c));
-    if (pool.length < target - songs.length) pool = pool.concat(S.filter(c => !near.has(c) && !taken.has(c.id) && fitsRecipe(c)));
-    const anchor = songs.slice(0, 12), base = songs.slice(-20), add = [], scores = [];   // the first songs keep the vibe from drifting
-    if (!base.length) pool.sort((a, b) => bonus(b) - bonus(a));
-    pool = pool.slice(0, 1500);   // the best-placed candidates are plenty; keeps Refill quick in a big library
-    let stoppedEarly = false;
-    while (songs.length + add.length < target && pool.length) {
-      let bi = -1, bv = -Infinity;
-      const ref = [...anchor, ...base];
-      pool.forEach((c, k) => { if ((per.get(c.a) || 0) >= cap) return; const v = (ref.length ? ref.reduce((t, o) => t + vibeSim(c, o), 0) / ref.length : 0) + bonus(c); if (v > bv) { bv = v; bi = k; } });
-      if (bi < 0) break;
-      // stop rather than change the vibe: once picks are much weaker than the early ones, the rest sounds different
-      const early = scores.slice(0, 10).sort((x, y) => x - y)[Math.min(4, scores.length - 1)];
-      if (scores.length >= 8 && bv < 0.66 * early) { stoppedEarly = true; break; }
-      scores.push(bv);
-      const c = pool.splice(bi, 1)[0];
-      per.set(c.a, (per.get(c.a) || 0) + 1); add.push(c.id); taken.add(c.id);
-      if (anchor.length < 12) anchor.push(c); else { base.push(c); if (base.length > 20) base.shift(); }
-    }
-    if (!add.length) { toast("Nothing else in your library fits these rules. Loosen a range or a tag"); return; }
-    plRemember("Refill"); PL.ids.push(...add); plChanged();
-    const n = songs.length + add.length, short = n < target;
-    toast(`Added ${plural(add.length, "song")} that fit` + (!short ? "" : stoppedEarly ? `. Stopped at ${n}: the next ones would change the vibe. Refill again to go further` : `; that's all that fit (${n} of ${target})`));
-  }
-  function cleanUp() {
-    const cap = rNum(RX.cap, 3) || 3, per = new Map(), keep = new Set(), songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
-    const typical = x => songs.reduce((t, o) => t + (o === x ? 0 : vibeSim(x, o)), 0);
-    songs.slice().sort((a, b) => typical(b) - typical(a)).forEach(x => { if (!fitsRecipe(x) || (per.get(x.a) || 0) >= cap) return; per.set(x.a, (per.get(x.a) || 0) + 1); keep.add(x.id); });
-    const gone = PL.ids.length - keep.size;
-    if (!gone) { toast("Every song already follows the rules"); return; }
-    plRemember("Clean Up"); PL.ids = PL.ids.filter(id => keep.has(id)); plChanged();
-    toast(`Removed ${plural(gone, "song")} that broke the rules`);
-  }
-  function renderRecipe() {
-    const box = $("blRecipe"); if (!box) return;
-    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
-    $("blMoods").replaceChildren(...MOOD_CHIPS.map(m => h("button", { type: "button", class: RX.mood === m ? "need" : "", "aria-pressed": String(RX.mood === m), title: MOODS[m].say,
-      onclick: () => { RX.mood = RX.mood === m ? "" : m; renderRecipe(); } }, m)));
-    const tags = [...new Set([...RX.tags.keys(), ...vibeTags(songs, 8)])];
-    $("blRTags").replaceChildren(...tags.map(t => h("button", { type: "button", class: RX.tags.get(t) || "", "aria-pressed": String(RX.tags.has(t)),
-      title: { need: "Required: songs need this tag (or another required one). Click to ban it", ban: "Banned: no song may have it. Click to clear" }[RX.tags.get(t)] || "Click to require this tag",
-      onclick: () => { const st = RX.tags.get(t); if (!st) RX.tags.set(t, "need"); else if (st === "need") RX.tags.set(t, "ban"); else RX.tags.delete(t); renderRecipe(); } }, t)));
-    const broken = songs.filter(x => !fitsRecipe(x)).length, fit = BX.S.filter(fitsRecipe).length;
-    $("blRStatus").textContent = `${plural(songs.length, "song")} now${broken ? ` · ${broken} break the rules` : ""} · ${fit.toLocaleString()} in your library fit`;
-  }
-  function recipePanel() {
-    const num = (key, label, min, max) => h("input", { type: "number", min, max, value: RX[key], "aria-label": label, placeholder: "any",
-      oninput: e => { RX[key] = e.target.value; renderRecipe(); } });
-    const res = h("div", { class: "bl-res", id: "blTagRes", hidden: true });
-    const add = h("input", { type: "search", placeholder: "Add a tag (shoegaze, 80s, female vocalists…)", "aria-label": "Add a tag to the recipe", autocomplete: "off",
-      oninput: e => {
-        const q = e.target.value.trim().toLowerCase();
-        const found = q.length < 2 ? [] : [...BX.tagCount].filter(([t]) => !BX.common.has(t) && t.includes(q)).sort((a, b) => b[1] - a[1]).slice(0, 8);
-        res.hidden = !found.length;
-        res.replaceChildren(...found.map(([t, n]) => h("button", { type: "button", onclick: () => { RX.tags.set(t, "need"); e.target.value = ""; res.hidden = true; renderRecipe(); } }, t, h("span", {}, plural(n, "song")))));
-      } });
-    return h("div", { class: "bl-recipe", id: "blRecipe", hidden: !RX.open },
-      h("h4", {}, "MOOD (for your library)"), h("div", { class: "bl-chips", id: "blMoods" }),
-      h("h4", {}, "TAGS · click: require, again: ban"), h("div", { class: "bl-chips", id: "blRTags" }), h("div", { class: "bl-addtag" }, add, res),
-      h("div", { class: "bl-ranges" },
-        "Energy", num("e0", "Lowest energy, 0 to 100", 0, 100), "to", num("e1", "Highest energy, 0 to 100", 0, 100),
-        "BPM", num("b0", "Slowest tempo in BPM", 30, 260), "to", num("b1", "Fastest tempo in BPM", 30, 260),
-        "Per artist", num("cap", "Most songs per artist", 1, 50), "Size", num("size", "Songs to aim for", 1, 2000)),
-      h("div", { class: "row" }, h("button", { class: "btn primary small", type: "button", id: "blRefill", onclick: refill, title: "Add songs like the playlist that follow these rules" }, "Refill"),
-        h("button", { class: "btn small", type: "button", onclick: cleanUp, title: "Take out songs that break these rules (and extra songs past the per-artist limit)" }, "Clean Up")),
-      h("p", { class: "note", id: "blRStatus" }));
+  // A playlist from songs picked elsewhere (New Playlist, Explore, a right-click): the Builder takes over (Undo brings the old one back)
+  function newPlaylistFrom(ids, skips = []) {
+    if (!ids.length) return;
+    plRemember("New playlist");
+    Object.assign(PL, { ids: [...new Set(ids)], name: "New playlist", from: "", skips: new Set(skips.filter(id => !ids.includes(id))) });
+    Object.assign(BU, { model: null, sugPage: 0, keepAnyway: new Set(), undo: null, note: "" });
+    saveArmed = ""; savePL(); go("builder");
   }
 
   // ---- open and save playlist files ----
   function openMenu() {
-    const sel = h("select", { class: "btn", id: "blOpen", "aria-label": "Open a playlist", onchange: e => { const v = e.target.value; e.target.value = ""; if (v) openPlaylist(v); } },
-      h("option", { value: "" }, "Open…"), h("option", { value: "\u0000new" }, "New playlist"));
+    const sel = h("select", { class: "btn small np-open", id: "blOpen", "aria-label": "Open a playlist", onchange: e => { const v = e.target.value; e.target.value = ""; if (v) openPlaylist(v); } },
+      h("option", { value: "" }, "Open…"));
     const fill = list => sel.append(...list.map(p => h("option", { value: p.name }, `${p.name} (${p.songs})${p.synced ? " · synced" : ""}`)));
     if (IN_APP) apiReady.then(() => window.pywebview.api.playlist_files()).then(fill, () => {});
     return sel;
   }
-  function closePlaylist() {
-    if (!PL.ids.length && !PL.from && PL.name === "New playlist") return;
-    const was = PL.from || PL.name;
-    plRemember(`Closing ${was}`); PL.ids = []; PL.name = "New playlist"; PL.from = ""; saveArmed = "";
-    $("blName").value = PL.name; $("blSave").textContent = "Save"; plChanged();
-    toast(`Closed “${was}”. Undo brings it back`);
-  }
   function openPlaylist(name) {
-    if (name === "\u0000new") { plRemember("New playlist"); PL.ids = []; PL.name = "New playlist"; PL.from = ""; $("blName").value = PL.name; plChanged(); return; }
     apiReady.then(() => window.pywebview.api.open_playlist_file(name)).then(r => {
       plRemember(`Opening ${r.name}`);
-      PL.ids = r.ids.filter(id => BX.byId.has(id));
-      PL.name = r.synced ? `${r.name} (my version)` : r.name; PL.from = r.synced ? "" : r.name;
-      $("blName").value = PL.name; plChanged();
+      Object.assign(PL, { ids: r.ids.filter(id => BX.byId.has(id)), name: r.synced ? `${r.name} (my version)` : r.name, from: r.synced ? "" : r.name, skips: new Set() });
+      Object.assign(BU, { model: null, sugPage: 0, keepAnyway: new Set(), undo: null, note: "" });
+      saveArmed = ""; savePL();
+      if ((location.hash || "") === "#builder") route(); else go("builder");
       toast(r.synced ? `“${r.name}” is one of your synced playlists, which Update rewrites, so saving makes your own copy` : `Opened “${r.name}”` + (r.missing ? ` (${r.missing} songs aren't in your library)` : ""));
     }, e => toast(`Couldn't open it (${errText(e)})`));
   }
   function savePlaylist() {
     const name = (PL.name || "").trim();
-    if (!name) { toast("Give the playlist a name first"); $("blName").focus(); return; }
+    if (!name) { toast("Give the playlist a name first"); $("blName")?.focus(); return; }
     if (!IN_APP) { toast(`Would save “${name}” with ${plural(PL.ids.length, "song")} to Playlists`); return; }
     const replace = name === PL.from || saveArmed === name;
     apiReady.then(() => window.pywebview.api.save_playlist_file(name, PL.ids, replace)).then(r => {
-      PL.from = r.name; saveArmed = ""; savePL(); $("blSave").textContent = "Save";
+      PL.from = r.name; saveArmed = ""; savePL(); inPlaylistsChanged(); if ($("blSave")) $("blSave").textContent = "Save";
       toast(`Saved “${r.name}” (${plural(r.songs, "song")}) in your Playlists folder`);
     }, e => {
       const msg = errText(e);
@@ -189,96 +78,189 @@
       toast(`Couldn't save (${msg})`);
     });
   }
-  // A new playlist from songs picked in Explore: the builder takes over (Undo there brings back the old one)
-  function newPlaylistFrom(ids) {
-    if (!ids.length) return;
-    plRemember("New playlist"); PL.ids = ids.slice(); PL.name = "New playlist"; PL.from = ""; saveArmed = ""; savePL();
-    toast(`New playlist with ${plural(ids.length, "song")}`); go("builder");
-  }
 
-  // ---------- Playlist Builder: one playlist, and the tools to grow it ----------
-  function viewBuilder() {
-    const body = h("div", { class: "pb-body" }, h("div", { class: "empty" }, "Getting your library ready…"));
-    const page = h("div", { class: "builder" }, head("Playlist Builder", "Start from a mood, a few songs, or songs circled in Explore. Refill and Suggestions grow it.", openMenu()), body);
+  // ---- the page ----
+  function viewBuilder(arg) {
+    const page = h("div", { class: "builder" }, h("div", { class: "empty" }, "Getting your library ready…"));
     builderData().then(() => {
       if (!page.isConnected) return;
-      if (BX.S.length < 8) { body.replaceChildren(h("div", { class: "empty" }, "The builder needs a few more songs. Download some, then come back.")); return; }
-      RX.open = true; if (!RX.filled) RX.filled = recipeDefaults();
-      body.replaceChildren(plPanel(), h("div", { class: "pb-side" }, startCard(), h("section", { class: "pb-card" }, h("h3", {}, "Recipe"), recipePanel()), suggestCard(), miniCard()));
-      renderPl(); renderRecipe(); renderSuggest(); drawMini();
+      if (BX.S.length < 8) { page.replaceChildren(h("div", { class: "empty" }, "The Playlist Builder needs a few more songs. Download some, then come back.")); return; }
+      PL.ids = PL.ids.filter(id => BX.byId.has(id));
       if (pendingOpen) { const n = pendingOpen; pendingOpen = null; openPlaylist(n); }   // "Edit in Playlist Builder" on a playlist's page
-    }, e => body.replaceChildren(h("div", { class: "empty" }, `Couldn't read your library (${errText(e)}).`)));
+      const which = arg === "new" ? "start" : arg === "manual" ? "manual" : PL.ids.length || PL.from ? "builder" : "start";
+      page.replaceChildren(which === "start" ? npStartView() : which === "manual" ? npManualView() : buView());
+      if (which === "start") { npRenderMoods(); npRenderWords(); npRenderFind(); if (npHasInput() && !NP.batch.length) npNextBatch(); npRenderAll(); }
+      else if (which === "manual") { npRenderLib(); npRenderManual(); }
+      else buChanged();
+      requestAnimationFrame(fitView);
+    }, e => page.replaceChildren(h("div", { class: "empty" }, `Couldn't read your library (${errText(e)}).`)));
     return page;
   }
-  function startCard() {
-    const res = h("div", { class: "bl-res", id: "pbFindRes", hidden: true });
-    const find = h("input", { type: "search", id: "pbFind", placeholder: "Find a song or artist to add", "aria-label": "Find songs to add", autocomplete: "off",
-      oninput: e => {
-        const words = norm(e.target.value).split(" ").filter(Boolean), inPl = new Set(PL.ids);
-        const hits = words.length && e.target.value.trim().length > 1 ? BX.S.filter(s => !inPl.has(s.id) && words.every(w => norm(`${s.t} ${s.a}`).includes(w))).slice(0, 8) : [];
-        res.hidden = !hits.length;
-        res.replaceChildren(...hits.map(s => h("button", { type: "button", onclick: () => { plAdd([s.id]); e.target.value = ""; res.hidden = true; e.target.focus(); } }, `${s.t} · ${s.a}`)));
-      } });
-    return h("section", { class: "pb-card" }, h("h3", {}, "Add songs"),
-      h("div", { class: "bl-addtag" }, find, res),
-      h("p", { class: "note" }, "Or start from a mood: Refill picks songs that fit it in your library."),
-      h("div", { class: "bl-chips" }, MOOD_CHIPS.map(m => h("button", { type: "button", title: MOODS[m].say, onclick: () => { RX.mood = m; renderRecipe(); refill(); } }, m))),
-      h("a", { class: "btn ghost small", href: "#explore", style: "justify-self:start" }, "Circle songs on the map in Explore →"));
+  // a page marked "fit" fills the window under the top bar and its columns scroll inside themselves (no page scroll)
+  const FIT_MIN_WIDTH = 980;
+  function fitView() {
+    const el = view.firstElementChild?.firstElementChild, on = !!el && el.classList.contains("fit") && innerWidth > FIT_MIN_WIDTH;
+    view.classList.toggle("np-fitview", on);
+    if (!el) return;
+    if (!on) { el.style.removeProperty("--np-h"); return; }
+    const cs = getComputedStyle(view);
+    el.style.setProperty("--np-h", `${view.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)}px`);
   }
-  // Suggestions: songs most like the playlist (similar-song lists of its songs, scored against a sample of them)
-  const SUG = { skip: 0 };
-  function suggestCard() {
-    return h("section", { class: "pb-card" }, h("div", { class: "pb-cardhead" }, h("h3", {}, "Suggestions"),
-      h("button", { class: "btn ghost small", type: "button", title: "Show the next ones", onclick: () => { SUG.skip += 8; renderSuggest(); } }, icon("refresh"), "More")),
-      h("div", { class: "bl-list", id: "pbSuggest" }));
-  }
-  function renderSuggest() {
-    const box = $("pbSuggest"); if (!box) return;
-    const songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
-    if (!songs.length) { box.replaceChildren(h("p", { class: "note" }, "Add a few songs and songs like them show up here.")); return; }
-    const inPl = new Set(PL.ids), cand = new Set(), sample = songs.slice(-25);
-    songs.slice(-40).forEach(s => s.nb.forEach(j => { const c = BX.S[j]; if (c && !inPl.has(c.id)) cand.add(c); }));
-    const scored = [...cand].map(c => { let best = null, bv = -1, tot = 0; sample.forEach(o => { const v = vibeSim(c, o); tot += v; if (v > bv) { bv = v; best = o; } }); return [c, tot / sample.length, best]; })
-      .sort((a, b) => b[1] - a[1]);
-    if (SUG.skip >= scored.length) SUG.skip = 0;
-    const shown = scored.slice(SUG.skip, SUG.skip + 8);
-    if (!shown.length) { box.replaceChildren(h("p", { class: "note" }, "Nothing close left to suggest. Try Refill with a looser Recipe.")); return; }
-    box.replaceChildren(...shown.map(([c, , like]) => h("div", { class: "bl-row" }, songCover(c), h("div", {}, h("b", {}, c.t), h("span", {}, `${c.a} · like ${like.t}`)),
-      h("button", { type: "button", title: "Add to the playlist", "aria-label": `Add ${c.t}`, onclick: () => plAdd([c.id], true) }, icon("plus")))));
-  }
-  // the mini map: where the playlist sits in the library (click to open Explore)
-  function miniCard() {
-    return h("section", { class: "pb-card" }, h("div", { class: "pb-cardhead" }, h("h3", {}, "Where it sits"), h("a", { class: "btn ghost small", href: "#explore" }, "Open Explore →")),
-      h("canvas", { id: "pbMini", class: "pb-mini", title: "Your library, with this playlist's songs lit. Click to explore", onclick: () => go("explore") }),
-      h("div", { id: "pbFp" }));
-  }
-  function drawMini() {
-    const cv = $("pbMini"); if (!cv) return;
-    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; if (!r.width) return;
-    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-    const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const inPl = new Set(PL.ids), pad = 10, X = v => pad + v * (r.width - 2 * pad), Y = v => pad + v * (r.height - 2 * pad), dark = isDark();
-    ctx.fillStyle = dark ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.14)";
-    BX.S.forEach(s => { if (!inPl.has(s.id)) { ctx.beginPath(); ctx.arc(X(s.x), Y(s.y), 1.6, 0, 7); ctx.fill(); } });
-    ctx.fillStyle = cssVar("--accent");
-    BX.S.forEach(s => { if (inPl.has(s.id)) { ctx.beginPath(); ctx.arc(X(s.x), Y(s.y), 2.8, 0, 7); ctx.fill(); } });
-    const fp = $("pbFp"), songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);   // the playlist's sound, against the library's
-    if (fp) fp.replaceChildren(...(songs.length ? [fingerprintBlock(songs, "this playlist")] : []));
-  }
-  function plPanel() {
-    return h("section", { class: "pb-main", "aria-label": "The playlist" },
-      h("div", { class: "pb-plhead" },
-        h("div", { class: "bl-namerow" }, h("input", { class: "bl-name", id: "blName", value: PL.name, "aria-label": "Playlist name",
-          oninput: e => { PL.name = e.target.value; saveArmed = ""; $("blSave").textContent = "Save"; savePL(); } }),
-          h("button", { type: "button", class: "bl-close", id: "blClose", title: "Close this playlist and start a new one (Undo brings it back; a saved file isn't touched)",
-            "aria-label": "Close this playlist", onclick: closePlaylist }, icon("x"))),
-        h("p", { class: "note", id: "blPlMeta" }),
+  addEventListener("resize", () => { if (view.classList.contains("np-fitview") || $("npMap")) fitView(); });
+  addEventListener("hashchange", () => requestAnimationFrame(fitView));   // leaving the Builder gives the page its padding back
+
+  function buView() {   // one screen: your playlist | suggestions and Refill | what holds it together, second look, the map
+    NPM.src = buSource();
+    return h("div", { class: "np fit" },
+      h("div", { class: "np-top" }, h("div", { class: "np-btitle" },
+        h("input", { class: "np-plname", id: "blName", value: PL.name, "aria-label": "Playlist name",
+          oninput: e => { PL.name = e.target.value; saveArmed = ""; $("blSave").textContent = "Save"; savePL(); } }), h("small", { id: "npBSum" })),
         h("div", { class: "row" },
-          h("button", { class: "btn primary", type: "button", id: "blSave", onclick: savePlaylist }, "Save"),
+          h("a", { class: "btn ghost small", href: "#builder-new", title: "Start another playlist (this one stays here until you start the next)" }, "+ New Playlist"),
+          openMenu(),
           h("button", { class: "btn small", type: "button", title: "Play it in your music player", onclick: () => PL.ids.length && playSongs(PL.ids.slice()) }, icon("play"), "Play"),
           h("button", { class: "btn small", type: "button", id: "blUndo", onclick: plUndo }, "Undo"),
-          h("button", { class: "btn small", type: "button", onclick: () => { if (!PL.ids.length) return; plRemember("Clear"); const n = PL.ids.length; PL.ids = []; plChanged(); toast(`Cleared ${plural(n, "song")}. Undo brings them back`); } }, "Clear"),
-          h("span", { class: "note", style: "margin-left:auto" }, "Saves to your music folder's Playlists, for any player."))),
-      h("div", { class: "bl-pllist pb-list", id: "blPlList" }));
+          h("button", { class: "btn primary", type: "button", id: "blSave", onclick: savePlaylist, title: "Saves to your music folder's Playlists, for any player" }, "Save"))),
+      h("div", { class: "np-bfit" },
+        h("section", { class: "np-plcol np-col", "aria-label": "The playlist" },
+          h("label", { class: "np-in" }, icon("search"), h("input", { type: "search", placeholder: "Add songs: search your library", autocomplete: "off", value: BU.q, id: "npPlFind",
+            "aria-label": "Search your library to add songs", oninput: e => { BU.q = e.target.value; buRenderFind(); } })),
+          h("div", { class: "np-res", id: "npPlRes" }), h("div", { class: "np-plscroll" }, h("div", { class: "np-blist", id: "npBList" })),
+          h("p", { class: "np-note" }, "Drag to reorder · right-click for more")),
+        h("div", { class: "np-col np-colstack" },
+          h("section", { class: "np-card grow" }, h("div", { class: "np-batchhead" }, h("h3", {}, "Suggestions"),
+            h("button", { class: "btn ghost small", type: "button", onclick: () => { BU.sugPage++; buRenderSugs(); NPM.src = buSource(); npDraw(); } }, icon("refresh"), "More")),
+            h("div", { class: "np-grow", id: "npSugs" })),
+          h("section", { class: "np-card" }, h("h3", {}, "Refill"),
+            h("div", { class: "np-refill" }, "Grow it to", h("input", { type: "number", min: 1, max: 2000, value: BU.target, "aria-label": "Songs to grow to", oninput: e => { BU.target = +e.target.value || BU.target; } }), "songs",
+              h("button", { class: "btn small primary", type: "button", id: "npRefill", onclick: buRefill }, "Refill"), h("button", { class: "btn small", type: "button", id: "npUndo", hidden: !BU.undo, onclick: buUndoRefill }, "Undo")),
+            h("p", { class: "np-note", id: "npRefillNote" }, BU.note || "Adds the best fits, a couple per artist in each 8, and stops early when the next ones fit noticeably worse."))),
+        h("div", { class: "np-col np-colstack" },
+          h("section", { class: "np-card" }, h("h3", {}, "What holds it together"), h("div", { id: "npHold" })),
+          h("section", { class: "np-card" }, h("h3", {}, "Worth a second look", h("small", {}, "may not quite fit")), h("div", { id: "npMis" })),
+          h("section", { class: "np-card grow" }, h("div", { class: "np-layouts" }, npLayoutSwitch()), npMapBox("Click a song to add or remove it")))));
   }
-
+  function buSource() {
+    return { mine: new Set(PL.ids), now: new Set(BU.sugs), gone: PL.skips, picked: null, reach: null, loop: null,
+      state: id => PL.ids.includes(id) ? "in the playlist" : PL.skips.has(id) ? "turned down" : "",
+      click: id => { if (PL.ids.includes(id)) plRemove(id); else plAdd([id], true); },
+      menu: (e, s) => buSongMenu(e, s) };
+  }
+  function buSongMenu(e, s) {
+    const inPl = PL.ids.includes(s.id);
+    ctxMenu(e, `${s.t} · ${s.a}`, [
+      [inPl ? "Take it out of the playlist" : "Add to the playlist", () => inPl ? plRemove(s.id) : plAdd([s.id], true)],
+      !inPl ? ["Not this: suggestions learn from it", () => { PL.skips.add(s.id); plChanged(); }] : null,
+      [`Start a new playlist from “${s.t}”`, () => npStartFrom([s.id], `“${s.t}”`)],
+      ...playlistMenuItems([s.id], { builder: false })].filter(Boolean));
+  }
+  // ask the model about the playlist, then draw everything that depends on it
+  async function buChanged() {
+    buRenderList();
+    const ask = ++BU.ask;
+    if ($("npSugs") && PL.ids.length) $("npSugs").prepend(h("p", { class: "np-busy" }, "Thinking…"));
+    try { BU.model = PL.ids.length ? await npModel(PL.ids, [...PL.skips], [], true) : null; } catch (e) { BU.model = null; toast(`Couldn't ask the playlist model (${errText(e)})`); }
+    if (ask !== BU.ask || !$("npBList")) return;
+    buRenderList(); buRenderFind(); buRenderHold(); buRenderMis(); buRenderSugs();
+    if ($("npUndo")) $("npUndo").hidden = !BU.undo;
+    if ($("blUndo")) $("blUndo").disabled = !PL.past.length;
+    NPM.src = buSource(); npDraw();
+  }
+  function buMisfits() {   // held out, the model would place these below MISFIT_PLACE among your other songs: worst first
+    return (BU.model?.misfits || []).filter(([id]) => PL.ids.includes(id) && !BU.keepAnyway.has(id)).slice(0, MISFITS_SHOWN);
+  }
+  function buRenderFind() {
+    const box = $("npPlRes"), q = norm(BU.q); if (!box) return;
+    if (q.length < 2) { box.replaceChildren(); return; }
+    const words = q.split(" "), inPl = new Set(PL.ids);
+    const hits = BX.S.filter(s => { const t = norm(`${s.t} ${s.a}`); return words.every(w => t.includes(w)); }).slice(0, 6);
+    box.replaceChildren(...(hits.length ? hits.map(s => h("button", { type: "button", onclick: () => { if (!inPl.has(s.id)) plAdd([s.id], true); BU.q = ""; $("npPlFind").value = ""; buRenderFind(); } },
+      npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)), h("small", {}, inPl.has(s.id) ? "In it" : "Add"))) : [h("p", { class: "np-note" }, "Nothing in your library matches that.")]));
+  }
+  let buDragFrom = -1;
+  function buRenderList() {
+    const box = $("npBList"); if (!box) return;
+    const mis = new Set(buMisfits().map(([id]) => id)), songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
+    box.replaceChildren(...(songs.length ? songs.map((s, k) =>
+      h("div", { class: "np-brow", draggable: "true", oncontextmenu: e => buSongMenu(e, s),
+        ondragstart: e => { buDragFrom = k; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; },
+        ondragend: e => { e.currentTarget.classList.remove("drag"); box.querySelectorAll(".over").forEach(x => x.classList.remove("over")); },
+        ondragover: e => { e.preventDefault(); e.currentTarget.classList.add("over"); }, ondragleave: e => e.currentTarget.classList.remove("over"),
+        ondrop: e => { e.preventDefault(); if (buDragFrom < 0 || buDragFrom === k) return; plRemember("Moving a song");
+          const [moved] = PL.ids.splice(buDragFrom, 1); PL.ids.splice(k, 0, moved); buDragFrom = -1; savePL(); buRenderList(); } },
+        h("span", { class: "grip", "aria-hidden": "true" }, "⋮⋮"), h("span", { class: "n" }, k + 1), h("span", { class: "t" }, h("b", {}, s.t), h("span", {}, ` · ${s.a}`)),
+        mis.has(s.id) ? h("span", { class: "np-flag", title: "The playlist model places it low even when it learns without it" }, "doesn't quite fit") : h("span", {}),
+        h("span", { class: "len" }, s.len ? mins(s.len) : ""),
+        h("button", { class: "np-x", type: "button", "aria-label": `Take ${s.t} out`, onclick: () => plRemove(s.id) }, icon("x"))))
+      : [h("div", { class: "np-empty" }, "Empty for now. Search above, click songs on the map, or add suggestions.")]));
+    $("npBSum").textContent = (songs.length ? `${plural(songs.length, "song")} · ${npTotal(PL.ids)}` : "No songs yet") + (PL.from ? ` · saved as “${PL.from}”` : "");
+  }
+  function buRenderHold() {
+    const box = $("npHold"); if (!box) return;
+    const m = BU.model, words = m?.words || {}, leans = (words.leans || []).map(w => w[0]), steady = (words.steady || []).map(w => w[0]), like = words.like || [];
+    if (PL.ids.length < 3) { box.replaceChildren(h("p", {}, "Add a few songs and it says what they have in common.")); return; }
+    const sure = m?.sure ?? null;
+    const say = sure == null ? "Add a couple more songs and it can tell how clear the sound is." : sure >= .9 ? "Clear sound: suggestions should land close."
+      : sure >= .8 ? "Fairly clear sound." : sure >= .7 ? "A mixed sound: some suggestions will miss."
+      : "Hard to pin down by sound: it's held together by something else (a mood, a memory). Add a few more songs that belong; suggestions stay rough until then.";
+    box.replaceChildren(...[   // (replaceChildren prints a null as "null")
+      leans.length ? h("div", { class: "np-leans" }, leans.map(w => h("span", {}, w))) : h("p", {}, m?.mode === "tags" ? "Its songs haven't been listened to yet, so it goes by tags." : "Nothing stands out from the rest of your library yet."),
+      steady.length ? h("p", {}, "Keeps steady on ", h("b", {}, steady.join(", ")), ".") : null,
+      like.length ? h("p", {}, "Sounds like ", h("b", {}, like.join(", ")), ".") : null,
+      sure != null ? h("div", { class: "np-sure" }, h("div", { class: "np-meter", title: `How well its own songs stand out (0.5 = not at all, 1 = completely): ${sure.toFixed(2)}` },
+        h("i", { style: `width:${Math.max(4, Math.min(100, (sure - .5) / .5 * 100))}%` })), h("small", { class: "np-note" }, sure.toFixed(2))) : null,
+      h("p", {}, say)].filter(Boolean));
+  }
+  function buRenderMis() {
+    const box = $("npMis"); if (!box) return;
+    if (PL.ids.length < 5) { box.replaceChildren(h("p", {}, "From 5 songs it points out any that don't sound like the rest. Nothing is ever taken out for you.")); return; }
+    const list = buMisfits();
+    if (!list.length) { box.replaceChildren(h("p", {}, "Everything fits.")); return; }
+    box.replaceChildren(...list.map(([id]) => { const s = BX.byId.get(id); if (!s) return null;
+      return h("div", { class: "np-sug", oncontextmenu: e => buSongMenu(e, s) }, npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)),
+        h("div", { class: "row" },
+          h("button", { class: "btn small", type: "button", onclick: () => { BU.keepAnyway.add(id); buRenderMis(); buRenderList(); } }, "Keep It"),
+          h("button", { class: "btn small", type: "button", onclick: () => { plRemember(`Removing ${s.t}`); PL.ids = PL.ids.filter(x => x !== id); PL.skips.add(id); plChanged(); } }, "Remove"))); }).filter(Boolean));
+  }
+  const buRanked = () => (BU.model?.suggest || []).filter(([id]) => !PL.ids.includes(id) && !PL.skips.has(id));
+  function buRenderSugs() {
+    const box = $("npSugs"); if (!box) return;
+    if (!PL.ids.length) { box.replaceChildren(h("p", {}, "Add a song and songs like it show up here.")); BU.sugs = []; return; }
+    const all = npBatches(buRanked().map(([id]) => id), BU.sugPage + 1);
+    if (BU.sugPage >= all.length) BU.sugPage = Math.max(0, all.length - 1);
+    BU.sugs = all[BU.sugPage] || [];
+    const how = NP_HOW[BU.model?.mode] || "";
+    box.replaceChildren(h("p", { class: "np-note" }, how ? `Picked by ${how}${PL.skips.size ? `, learning from ${plural(PL.skips.size, "song")} you turned down` : ""}. A couple per artist.` : "Nothing to go on yet."),
+      ...BU.sugs.map(id => { const c = BX.byId.get(id); if (!c) return null;
+        return h("div", { class: "np-sug", oncontextmenu: e => buSongMenu(e, c) }, npCover(c), h("div", {}, h("b", {}, c.t), h("span", {}, c.a)),
+          h("div", { class: "yn" },
+            h("button", { class: "no", type: "button", "aria-label": `Not ${c.t}`, title: "Not this: suggestions learn from it", onclick: () => { PL.skips.add(id); plChanged(); } }, icon("x")),
+            h("button", { class: "yes", type: "button", "aria-label": `Add ${c.t}`, title: "Add it to the playlist", onclick: () => plAdd([id], true) }, icon("plus")))); }).filter(Boolean));
+  }
+  function buRefill() {
+    const m = BU.model, need = BU.target - PL.ids.length;
+    if (need <= 0) { toast(`Already ${PL.ids.length} songs. Raise the number to add more`); return; }
+    if (!PL.ids.length || !m) { toast("Add a song first, so Refill knows the sound"); return; }
+    const score = new Map(buRanked()), add = [], first = [];
+    batches: for (const b of npBatches(buRanked().map(([id]) => id), Math.ceil(need / NP_BATCH) + 2)) {
+      for (const id of b) {
+        if (add.length >= need) break batches;
+        const z = score.get(id);   // stop rather than drift: below the playlist's own weakest songs, or far below the first picks
+        if (first.length < NP_BATCH) first.push(z);
+        const early = first.slice().sort((a, c) => c - a)[Math.min(3, first.length - 1)];
+        if (add.length >= NP_BATCH && ((m.floor != null && z < m.floor) || z < early - REFILL_DRIFT)) break batches;
+        add.push(id);
+      }
+    }
+    if (!add.length) { toast("Nothing else fits well enough. Add a few songs that belong, or turn some suggestions down"); return; }
+    BU.undo = PL.ids.slice(); plRemember("Refill");
+    PL.ids.push(...add);
+    BU.note = `Added ${plural(add.length, "song")}.` + (PL.ids.length < BU.target ? ` Stopped at ${PL.ids.length}: the next ones fit noticeably worse. Refill again to go further, or turn some down first.` : "");
+    plChanged();
+    if ($("npRefillNote")) $("npRefillNote").textContent = BU.note;
+  }
+  function buUndoRefill() {
+    if (!BU.undo) return;
+    plRemember("Undo Refill"); PL.ids = BU.undo; BU.undo = null; BU.note = "Refill undone."; plChanged();
+    if ($("npRefillNote")) $("npRefillNote").textContent = BU.note;
+  }

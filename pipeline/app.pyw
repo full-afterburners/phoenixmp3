@@ -580,6 +580,14 @@ class Api:
     def save_playlist_file(self, name: str, song_ids: list, replace: bool = False) -> dict:
         return _logged("saving a playlist file", localplaylists.save, name, song_ids, bool(replace))
 
+    def add_to_playlist(self, name: str, song_ids: list) -> dict:
+        """Right-click > Add to playlist: appends to one of your own playlist files (never a synced one)."""
+        return _logged("adding to a playlist file", localplaylists.add, name, song_ids)
+
+    def playlist_membership(self) -> dict:
+        """{song id: [playlist names]} for the Songs page's In playlists filter and column."""
+        return _logged("reading which songs are in playlists", localplaylists.membership)
+
     # ---------- the music folder and the files around the app ----------
 
     def open_music_folder(self) -> None:

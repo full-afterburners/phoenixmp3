@@ -469,8 +469,39 @@ try {
   await js(`location.hash = 'explore'`);
   check("Explore gets its map from Python", await waitFor(`!!document.getElementById('blCv') && document.getElementById('blCv').width > 0`, 60000),
     await js(`document.getElementById('view').innerText.slice(0, 160)`));
-  await js(`location.hash = 'builder'`);
-  check("the Playlist Builder opens with Recipe and Suggestions", await waitFor(`!!document.getElementById('blRecipe') && !!document.getElementById('pbSuggest')`, 30000));
+  // New Playlist and the Builder on the real playlist model. The playlist being built lives in this profile's
+  // localStorage (yours): kept here and put back before the window closes. Add to playlist is faked (no file written).
+  const keptPL = await js(`localStorage.getItem('phx-builder')`);
+  await js(`window.pywebview.api.add_to_playlist = (name, ids) => { window.__added = { name, ids }; return Promise.resolve({ name, added: ids.length, already: 0 }); }`);
+  await js(`location.hash = 'builder-new'`);
+  check("New Playlist opens blank, two ways to build, sound measurements first", await waitFor(`document.querySelectorAll('.np-mode').length === 2 && document.querySelector('.np-mode').getAttribute('aria-pressed') === 'true' && /Give it a song/.test(document.getElementById('npBatchBox')?.innerText || '')`, 60000),
+    await js(`document.getElementById('view').innerText.slice(0, 120)`));
+  await js(`[...document.querySelectorAll('#npMoods .np-chip')].sort((a, b) => +b.querySelector('small').textContent - +a.querySelector('small').textContent)[0].click()`);
+  check("a mood brings 8 songs to keep or skip", await waitFor(`document.querySelectorAll('.np-dec').length === 8`, 15000));
+  for (let k = 0; k < 8; k++) { await js(`document.querySelectorAll('.np-dec')[${k}].querySelector(${JSON.stringify(k % 3 === 2 ? ".no" : ".yes")}).click()`); await sleep(40); }
+  check("answering all 8 asks the playlist model for the next 8", await waitFor(`/picked by the playlist model/.test(document.querySelector('.np-learn')?.innerText || '') && document.querySelectorAll('.np-dec:not(.kept):not(.skipped)').length > 0`, 30000),
+    await js(`document.querySelector('.np-learn')?.innerText`));
+  const kept = await js(`NP.kept.length + NP.picks.length`);
+  check("kept songs make the playlist list", await js(`document.querySelectorAll('#npPl .np-simple li').length`) === kept, `${kept} kept`);
+  check("New Playlist fits the window (no page scroll)", await js(`(v => v.scrollHeight - v.clientHeight)(document.getElementById('view'))`) <= 1);
+  await js(`document.getElementById('npDone').click()`);
+  check("Open in Playlist Builder: suggestions, what holds it together, the map", await waitFor(`document.querySelectorAll('#npBList .np-brow').length === ${kept} && document.querySelectorAll('#npSugs .np-sug').length > 0 && !/Add a few/.test(document.getElementById('npHold').innerText) && document.getElementById('npMap')?.width > 0`, 30000),
+    await js(`document.getElementById('npHold')?.innerText.split(String.fromCharCode(10)).join(' | ')`));
+  check("the Builder fits the window (no page scroll)", await js(`(v => v.scrollHeight - v.clientHeight)(document.getElementById('view'))`) <= 1);
+  await js(`document.querySelector('.np-refill input').value = ${kept + 16}; document.querySelector('.np-refill input').dispatchEvent(new Event('input')); document.getElementById('npRefill').click()`);
+  check("Refill grows it (or says why it stopped)", await waitFor(`document.querySelectorAll('#npBList .np-brow').length > ${kept} && /Added/.test(document.getElementById('npRefillNote').innerText)`, 30000),
+    await js(`document.getElementById('npRefillNote').innerText`));
+  await js(`document.querySelector('#npBList .np-brow').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }))`);
+  check("right-click a song: a menu with Add to playlist", await waitFor(`!document.querySelector('.ctx-menu').hidden && /Add to playlist/.test(document.querySelector('.ctx-menu').innerText)`, 3000));
+  await js(`[...document.querySelectorAll('.ctx-menu button')].find(b => /Add to playlist/.test(b.textContent)).click()`);
+  check("Add to playlist lists your own playlist files, not synced ones", await waitFor(`document.querySelectorAll('.ctx-menu button').length > 1 && /New playlist from these/.test(document.querySelector('.ctx-menu').innerText)`, 10000),
+    await js(`document.querySelector('.ctx-menu').innerText.split(String.fromCharCode(10)).join(' | ')`));
+  const ownFile = await js(`window.pywebview.api.playlist_files().then(f => (f.find(p => !p.synced) || {}).name || '')`);
+  if (ownFile) {
+    await js(`[...document.querySelectorAll('.ctx-menu button')].find(b => b.textContent === ${JSON.stringify(ownFile)})?.click()`);
+    check("picking one adds the song to that file", await waitFor(`window.__added && window.__added.name === ${JSON.stringify(ownFile)} && window.__added.ids.length === 1`, 5000));
+  } else console.log("SKIP  no playlist file of your own to add to");
+  await js(`localStorage.setItem('phx-builder', ${JSON.stringify(keptPL ?? "")}); ${keptPL == null ? "localStorage.removeItem('phx-builder');" : ""}`);
   const files = await js(`window.pywebview.api.playlist_files()`);
   check("it lists the playlist files", Array.isArray(files) && files.length > 0, files.map(f => `${f.name}${f.synced ? "*" : ""}`).join(", "));
   const own = files.find(f => !f.synced) || files[0];

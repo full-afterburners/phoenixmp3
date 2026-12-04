@@ -198,6 +198,11 @@
     }
     MAP.pool = ids.length; return out;
   }
+  function blRow(s, act) {   // a circled song: add it to the Builder's playlist, or take it out
+    return h("div", { class: "bl-row" }, songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)),
+      act === "add" ? h("button", { type: "button", title: "Add to the playlist", "aria-label": `Add ${s.t}`, onclick: () => plAdd([s.id]) }, icon("plus"))
+        : h("button", { type: "button", title: "Take it out", "aria-label": `Remove ${s.t}`, onclick: () => plRemove(s.id) }, icon("x")));
+  }
   function showSel(idx) {
     MAP.sel = idx;
     const panel = $("blSel"); if (!panel) return;
@@ -293,6 +298,7 @@
 
 
   // ---- the song table: every song with how it sounds, sortable and filterable ----
+  const rNum = (v, dflt) => (v === "" || v == null || isNaN(+v)) ? dflt : +v;   // a blank box means no limit
   const TB = { pane: (() => { try { return localStorage.getItem("phx-builder-pane") === "table" ? "table" : "map"; } catch (e) { return "map"; } })(),
     sort: "e", dir: -1, q: "", bpm0: "", bpm1: "", e0: "", limit: 300 };
   const TB_COLS = [   // key, header, sort value, first click direction, tooltip

@@ -31,7 +31,6 @@
   };
   Object.assign(MOODS, { rain: MOODS.rainy, relax: MOODS.calm, relaxing: MOODS.calm, pump: MOODS.gym, hype: MOODS.energetic, upbeat: MOODS.happy,
     unplugged: MOODS.acoustic, "hip hop": MOODS.rap, edm: MOODS.electronic });
-  const MOOD_CHIPS = ["rainy", "calm", "sad", "happy", "focus", "acoustic", "gym", "party"];
   const BX = { forL: null, loading: null, S: [], byId: new Map(), areas: [], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
   const genreHue = g => { const k = g.toLowerCase(); if (k in FAMILY_HUE) return FAMILY_HUE[k]; let x = 0; for (const c of k) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
   function builderData() {

@@ -1,6 +1,5 @@
-/* Explore and the Playlist Builder: page layouts, the album side panel, the song table's scroller. index.html loads the css/ files in a fixed order: later rules win ties. */
-/* ---------- Playlist Builder ---------- */
-.bl-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+/* Explore: page layouts, the album side panel, the song table's scroller. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* ---------- Explore ---------- */
 .ex-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
 .ex-album { width: 260px; position: sticky; top: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 110px); overflow: hidden; }
 .ex-album > * { flex: none; }

@@ -1,4 +1,4 @@
-/* The Playlist Builder page, its map and song table; Explore's panes (ridgelines, constellation, treemap). index.html loads the css/ files in a fixed order: later rules win ties. */
+/* Explore's map, song table and panes (ridgelines, constellation, treemap); the old Playlist Builder's rules left with it (2026-12-04). index.html loads the css/ files in a fixed order: later rules win ties. */
 .ex-ridge { display: block; }
 .ex-ridge .lbl { font-size: 12px; fill: var(--ink); font-family: var(--font); }
 .ex-ridge .tick { font-size: 10.5px; fill: var(--ink-3); font-family: var(--font); }
@@ -17,32 +17,7 @@
 .ex-tb span { font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
 .ex-tb small { font-size: 10.5px; opacity: .85; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
 
-.pb-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
-.pb-main { background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.pb-plhead { display: grid; gap: 6px; }
-.pb-plhead .bl-name { font-size: 26px; font-weight: 800; }
-.pb-list { max-height: calc(100vh - 290px); }
-.pb-row { display: grid; grid-template-columns: 38px minmax(0, 2fr) minmax(0, 1.4fr) 48px 28px; gap: 12px; align-items: center; padding: 4px 6px; border-radius: 8px; }
-.pb-row:hover { background: var(--hover); }
-.pb-row .art { width: 38px; height: 38px; border-radius: 5px; font-size: 14px; box-shadow: none; }
-.pb-row > div { display: grid; min-width: 0; }
-.pb-row b, .pb-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pb-row b { font-weight: 500; }
-.pb-row div span { font-size: 12px; color: var(--ink-2); }
-.pb-row .dim { color: var(--ink-2); font-size: 12.5px; }
-.pb-row > span:nth-of-type(2) { text-align: right; font-variant-numeric: tabular-nums; }
-.pb-row button { border: 0; background: none; color: var(--ink-3); width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; }
-.pb-row button:hover, .pb-row button:focus-visible { background: var(--sel); color: var(--ink); }
-.pb-row button svg { width: 14px; height: 14px; }
-.pb-empty { padding: 30px 6px; text-align: center; }
-.pb-side { display: grid; gap: 14px; }
-.pb-card { background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 9px; }
-.pb-card h3 { font-size: 14px; margin: 0; }
-.pb-card .bl-recipe { border: 0; padding: 0; background: none; }
-.pb-cardhead { display: flex; align-items: center; justify-content: space-between; }
-.pb-card .bl-list { max-height: 330px; }
-.pb-mini { width: 100%; height: 170px; border-radius: 9px; background: var(--sunk); cursor: pointer; display: block; }
-@media (max-width: 1100px) { .pb-body, .ex-body { grid-template-columns: minmax(0, 1fr); } .ex-album { position: static; width: auto; } }
+@media (max-width: 1100px) { .ex-body { grid-template-columns: minmax(0, 1fr); } .ex-album { position: static; width: auto; } }
 .bl-map { background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
 .bl-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .bl-vibebox { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); }
@@ -72,7 +47,7 @@
 .bl-groups, .bl-tags { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
 .bl-groups[hidden] { display: none; }
 .bl-groups button { border: 1.5px solid; background: none; border-radius: 99px; height: 22px; padding: 0 9px; font-size: 11.5px; color: var(--ink); }
-.bl-list, .bl-pllist { overflow-y: auto; min-height: 0; display: grid; align-content: start; }
+.bl-list { overflow-y: auto; min-height: 0; display: grid; align-content: start; }
 .bl-list { flex: 1; }
 .bl-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 4px; border-radius: 7px; }
 .bl-row:hover { background: var(--hover); }
@@ -84,33 +59,9 @@
 .bl-row button { border: 0; background: none; color: var(--ink-3); width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; }
 .bl-row button:hover, .bl-row button:focus-visible { background: var(--sel); color: var(--ink); }
 .bl-row button svg { width: 14px; height: 14px; }
-.bl-pl { position: sticky; top: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 110px); min-width: 0; }
-.bl-name { font: inherit; font-size: 19px; font-weight: 750; letter-spacing: -0.02em; border: 1px solid transparent; border-radius: 7px; padding: 3px 6px; margin: -3px -6px; background: none; color: var(--ink); width: calc(100% + 12px); }
-.bl-name:hover, .bl-name:focus { border-color: var(--line); background: var(--sunk); outline: none; }
-.bl-pllist { flex: 1; }
-.bl-namerow { display: flex; align-items: center; gap: 6px; }
-.bl-namerow .bl-name { flex: 1; min-width: 0; width: auto; margin-right: 0; }
 .bl-close { flex: none; width: 28px; height: 28px; border-radius: 7px; border: 0; background: none; color: var(--ink-3); display: grid; place-items: center; }
 .bl-close:hover, .bl-close:focus-visible { background: var(--sel); color: var(--ink); }
 .bl-close svg { width: 15px; height: 15px; }
-.bl-plfoot { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-.bl-recipe { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 9px; background: var(--sunk); }
-.bl-recipe[hidden] { display: none; }
-.bl-recipe h4 { margin: 0; font-size: 11px; color: var(--ink-3); font-weight: 650; letter-spacing: .02em; }
-.bl-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.bl-chips button { height: 24px; border-radius: 99px; border: 1px solid var(--line); background: var(--raised); padding: 0 10px; font-size: 12px; color: var(--ink); }
-.bl-chips button:hover { border-color: var(--ink-3); }
-.bl-chips button.need { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.bl-chips button.ban { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); text-decoration: line-through; }
-.bl-ranges { display: grid; grid-template-columns: auto auto auto auto; gap: 6px 8px; align-items: center; font-size: 12px; color: var(--ink-2); justify-content: start; }
-.bl-ranges input { width: 60px; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; padding: 0 6px; }
-.bl-addtag { position: relative; }
-.bl-addtag input { width: 100%; height: 26px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; font-size: 12px; padding: 0 8px; }
-.bl-res { position: absolute; left: 0; right: 0; top: 30px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-pop); z-index: 5; display: grid; padding: 4px; }
-.bl-res[hidden] { display: none; }
-.bl-res button { border: 0; background: none; text-align: left; padding: 5px 8px; border-radius: 6px; color: var(--ink); display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
-.bl-res button:hover, .bl-res button:focus-visible { background: var(--hover); }
-.bl-res button span { color: var(--ink-3); }
 .bl-split { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; align-items: start; }
 .bl-genres { display: flex; flex-direction: column; gap: 4px; width: max-content; max-width: 150px; height: clamp(420px, calc(100vh - 250px), 820px); min-height: 0; }
 .bl-table .bl-genres { height: clamp(420px, calc(100vh - 290px), 820px); }
@@ -151,7 +102,6 @@
 .bl-bar-v { display: flex; align-items: center; gap: 6px; }
 .bl-bar-v span { flex: 1; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--v), var(--line) var(--v)); }
 .bl-bar-v small { width: 22px; text-align: right; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-@media (max-width: 1100px) { .bl-body { grid-template-columns: minmax(0, 1fr); } .bl-pl { position: static; max-height: none; } .bl-pllist { max-height: 420px; } }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 

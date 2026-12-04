@@ -5,6 +5,8 @@
 #  - read(name): its songs as library ids (lines matched to library files; others are counted)
 #  - save(name, ids, replace): writes the file (relative paths, like writeplaylists.py), never over
 #    a synced playlist, and over an existing one only when replace is true
+#  - add(name, ids): appends songs to one of your own playlists (right-click > Add to playlist)
+#  - membership(): which playlists each song is in (the Songs page's "In playlists" filter and column)
 import json
 import os
 from contextlib import closing
@@ -111,6 +113,56 @@ def save(name: str, ids, replace: bool = False) -> dict:
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
     replace_file(tmp, f)
     return {"name": f.stem, "songs": (len(lines) - 1) // 2}
+
+
+def _check_ids(ids) -> None:
+    if not isinstance(ids, list) or not ids or len(ids) > MAX_SONGS or \
+            not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+        raise ValueError("pick at least one song")
+
+
+def add(name: str, ids) -> dict:
+    """Appends songs to one of your own playlist files (Add to playlist): songs already in it are left out, and
+    every line already there stays as it is (songs not in the library too). Never a synced playlist."""
+    f = _file(name)
+    if f.stem.lower() in _synced_names():
+        raise ValueError("that's one of your synced playlists, which Update rewrites: add to your own playlists only")
+    if not f.exists():
+        raise ValueError("that playlist file isn't there any more")
+    _check_ids(ids)
+    by_path, by_id = _library_paths()
+    have = {by_path.get(os.path.normcase(os.path.abspath(f.parent / ln))) for ln in _lines(f)}
+    wanted = [rid for rid in dict.fromkeys(ids) if rid in by_id]
+    new = [rid for rid in wanted if rid not in have]
+    if new:
+        lines = [ln.rstrip() for ln in f.read_text(encoding="utf-8-sig", errors="replace").splitlines() if ln.strip()]
+        if not lines or lines[0] != "#EXTM3U":
+            lines.insert(0, "#EXTM3U")
+        for rid in new:
+            path, length, artist, title = by_id[rid]
+            lines += [f"#EXTINF:{round(length)},{artist} - {title}", m3u_line(path, f.parent)]
+        tmp = f.with_suffix(".m3u8.tmp")
+        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        replace_file(tmp, f)
+    return {"name": f.stem, "added": len(new), "already": len(wanted) - len(new)}
+
+
+def membership() -> dict:
+    """{song id (as text, for the page): [names of the playlist files it's in]}, synced ones too."""
+    d = folder()
+    if not d.is_dir():
+        return {}
+    by_path, _ = _library_paths()
+    out: dict[str, list] = {}
+    for f in sorted(d.glob("*.m3u8"), key=lambda p: p.stem.lower()):
+        try:
+            lines = _lines(f)
+        except OSError:
+            continue
+        for rid in dict.fromkeys(by_path.get(os.path.normcase(os.path.abspath(f.parent / ln))) for ln in lines):
+            if rid is not None:
+                out.setdefault(str(rid), []).append(f.stem)
+    return out
 
 
 if __name__ == "__main__":
