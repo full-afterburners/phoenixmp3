@@ -53,7 +53,7 @@
 #    change, then a "preview:" summary. The app uses it with --rules to count
 #    exactly what unsaved changes would do.
 #
-#   python fillgenres.py [<run-config.yaml>] [--pretend] [--refile] [--since <time>]
+#   python -m genre_filing.fillgenres [<run-config.yaml>] [--pretend] [--refile] [--since <time>]
 #                        [--rules <folder>] [--preview] [--ids <file.json>]
 import datetime
 import json
@@ -67,9 +67,9 @@ from beets import config
 from beets.library import Item, Library
 
 import core
-import genresources
+from . import genresources
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parents[1]
 SETTINGS = core.load_settings()   # music in a folder whose matching is off: its genre goes in the library only
 JOINERS = re.compile(r"\s*(?:,|&|\+|/|\bx\b|\bvs\.?|\bwith\b|\bf\./|\bfeat\.?|\bft\.?)\s*", re.IGNORECASE)
 

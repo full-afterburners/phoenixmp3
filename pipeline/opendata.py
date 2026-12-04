@@ -16,7 +16,7 @@ import re
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
-from genresources import Down, Refused, _get_json  # noqa: F401 - Down/Refused are part of this module's API
+from genre_filing.genresources import Down, Refused, _get_json  # noqa: F401 - Down/Refused are part of this module's API
 
 LB = "https://api.listenbrainz.org/1"
 QID = re.compile(r"/(Q\d+)$")

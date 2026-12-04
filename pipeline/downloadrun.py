@@ -263,6 +263,14 @@ def _job_key(job: dict) -> str:
                        "release": (job.get("release") or {}).get("id"), "request": job.get("request")}, sort_keys=True)
 
 
+def step_name(cmd: list[str]) -> str:
+    """How a crashed step is named: "beets import" ([PY, -m, beets, -c, cfg, import]), a subsystem step by
+    its module ("song_matching.identify"), a script run by path by its file name."""
+    if cmd[1] != "-m":
+        return Path(cmd[1]).name
+    return f"beets {cmd[5]}" if cmd[2] == "beets" else cmd[2]
+
+
 class DownloadRun:
     """One download at a time, in the background. Downloads started while one runs wait in a
     queue (in memory: closing the app forgets it) and start one after another; the run never
@@ -534,7 +542,7 @@ class DownloadRun:
         self._check()
         # yt-dlp exits with 1 whenever one song failed, which is reported per song
         if p.returncode and not ytdlp and not self._cut:
-            name = f"beets {cmd[5]}" if cmd[1] == "-m" else Path(cmd[1]).name   # [PY, -m, beets, -c, cfg, import]
+            name = step_name(cmd)
             errs = [ln for ln in tail if core.only_problems(ln) and "traceback" not in ln.lower()]
             self._problem(f"{name} crashed: {(errs or list(tail) or [f'exit code {p.returncode}'])[-1]}")
         return p.returncode
@@ -1035,7 +1043,7 @@ class DownloadRun:
 
         self._step("genres", "active", 0, n_new)
         self._set(now="Genres from Last.fm")
-        self._stream([core.PY, str(PIPELINE / "fillgenres.py"), run_cfg], self._counted("genres", ("genre:",)))
+        self._stream([core.PY, "-m", "genre_filing.fillgenres", run_cfg], self._counted("genres", ("genre:",)))
         if s["replaygain"] and since:
             # beets doesn't always write the loudness values into files it couldn't match. This run's songs
             # only: a library-wide write rewrote every MP3 each time, since ID3v2.3 (for older players) has no
@@ -1185,7 +1193,7 @@ class DownloadRun:
                 self._step("genres", done=sum(picked.values()) + len(kept))
             return core.only_problems(line)
 
-        self._stream([core.PY, str(PIPELINE / "fillgenres.py"), run_cfg, "--ids", str(EDIT_IDS)], on_line)
+        self._stream([core.PY, "-m", "genre_filing.fillgenres", run_cfg, "--ids", str(EDIT_IDS)], on_line)
         self._step("genres", "done")
         parts = [f"{core.plural(sum(picked.values()), 'song')} re-filed"
                  + (": " + ", ".join(f"{g} ({n})" for g, n in picked.most_common(3)) if picked else "")]

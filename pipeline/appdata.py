@@ -296,7 +296,7 @@ def read_playlists() -> list[dict]:
 
 def read_genre_list() -> list[str]:
     """The genre list in use (my-genres.txt when you've saved your own, else genres.txt)."""
-    import fillgenres as fg
+    from genre_filing import fillgenres as fg
 
     lines = fg.list_file().read_text(encoding="utf-8").splitlines()
     return [ln.strip() for ln in lines if ln.strip() and not ln.startswith("#")]
@@ -381,7 +381,7 @@ def _library() -> dict:
                        "total": sum(discs[(artist, name)].values())
                        if discs[(artist, name)] and len(discs[(artist, name)]) >= disc_count[(artist, name)] else None,
                        "rg": next((songs[i]["rg"] for i in idxs if songs[i]["rg"]), "")})
-    import genrerules
+    from genre_filing import genrerules
 
     return {"songs": songs, "albums": albums, "playlists": read_playlists(), "genres": read_genre_list(),
             "genre_rules": genrerules.current_rules(),
@@ -417,7 +417,7 @@ def genres() -> dict:
     import yaml
     from beetsplug.lastgenre import flatten_tree
 
-    import fillgenres as fg
+    from genre_filing import fillgenres as fg
 
     tree = PIPELINE / "libs" / "beetsplug" / "lastgenre" / "genres-tree.yaml"
     branches = []

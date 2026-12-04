@@ -17,9 +17,9 @@ from pathlib import Path
 
 import yaml
 
-import fillgenres as fg
+from . import fillgenres as fg
 
-PIPELINE = Path(__file__).resolve().parent
+PIPELINE = Path(__file__).resolve().parents[1]
 PYTHON = PIPELINE / "python" / "python.exe"
 SOURCES = ("track", "album", "artist")
 FAMILIES = ("history", "sound")
@@ -114,7 +114,7 @@ def songs_preview(ids) -> dict:
 
 def _preview(rules_dir: Path | None, ids: Path | None = None) -> tuple[dict, int]:
     """{song id: (genre now, genre after)} for songs a re-file would change, and how many lack kept tags."""
-    cmd = [str(PYTHON), str(PIPELINE / "fillgenres.py"), "--preview"] + (["--rules", str(rules_dir)] if rules_dir else []) \
+    cmd = [str(PYTHON), "-m", "genre_filing.fillgenres", "--preview"] + (["--rules", str(rules_dir)] if rules_dir else []) \
         + (["--ids", str(ids)] if ids else [])
     run = subprocess.run(cmd, cwd=PIPELINE, env=child_env(), capture_output=True, text=True, encoding="utf-8",
                          errors="replace", timeout=300, creationflags=CREATE_NO_WINDOW, check=False)
@@ -173,7 +173,7 @@ class Refile:
             import core
             run_cfg = str(core.write_run_config(core.load_settings()))
             # Popen first: if it fails, the job must not be left marked as running forever
-            self._proc = subprocess.Popen([str(PYTHON), str(PIPELINE / "fillgenres.py"), run_cfg, "--refile"], cwd=PIPELINE,
+            self._proc = subprocess.Popen([str(PYTHON), "-m", "genre_filing.fillgenres", run_cfg, "--refile"], cwd=PIPELINE,
                                           env=child_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                           encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
             self._state = {"running": True, "done": 0, "kept": 0, "errors": [], "code": None}

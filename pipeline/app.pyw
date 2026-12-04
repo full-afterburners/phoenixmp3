@@ -61,7 +61,7 @@ try:
     import appsettings  # noqa: E402
     import core  # noqa: E402
     import downloadrun  # noqa: E402
-    import genrerules  # noqa: E402
+    from genre_filing import genrerules  # noqa: E402
     import installdir  # noqa: E402
     import musicinfo  # noqa: E402
     import importfolder  # noqa: E402
