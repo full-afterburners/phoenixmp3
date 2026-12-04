@@ -1,4 +1,4 @@
-# sound.table and sound.playlist: the ranked table every feature reads (sound + tags per song) and the playlist model on top
+# sound_measuring.table and sound_measuring.playlist: the ranked table every feature reads (sound + tags per song) and the playlist model on top
 # (suggestions, misfits, sure, recipe words). Model tests use a made-up table; the reader uses a temp library.
 import json
 import sqlite3
@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 
 import appdata
-from sound import fields, tags
-from sound import listen as soundtags
-from sound import playlist as sm
-from sound import table as tb
+from sound_measuring import fields, tags
+from sound_measuring import listen as soundtags
+from sound_measuring import playlist as sm
+from sound_measuring import table as tb
 
 N = 400
 ELECTRONIC = tb.COLUMNS.index("sound_electronic")

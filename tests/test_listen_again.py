@@ -1,4 +1,4 @@
-# Preferences > Listen Again: the "sound" job (downloadrun) and the counts the row shows (sound.table.heard_counts).
+# Preferences > Listen Again: the "sound" job (downloadrun) and the counts the row shows (sound_measuring.table.heard_counts).
 import json
 import sqlite3
 
@@ -6,7 +6,7 @@ import pytest
 
 import appdata
 import downloadrun
-from sound import table
+from sound_measuring import table
 
 
 def test_sound_job_parses():

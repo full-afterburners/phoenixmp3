@@ -38,7 +38,7 @@ proxy_tools 0.1.0 (pipeline\\libs\\proxy_tools, used by pywebview) - BSD
     licence, adapted from Werkzeug. https://github.com/jtushman/proxy_tools
 
 YAMNet sound classifier weights (pipeline\\models\\yamnet.npz, used by
-    sound/listen.py) - Apache License 2.0, Copyright The TensorFlow Authors.
+    sound_measuring/listen.py) - Apache License 2.0, Copyright The TensorFlow Authors.
     https://github.com/tensorflow/models/tree/master/research/audioset/yamnet
     Converted from the published yamnet.h5 to numpy arrays (half precision).
     The class names (pipeline\\models\\yamnet_class_map.csv) come from the

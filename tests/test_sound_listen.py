@@ -1,9 +1,9 @@
-# sound.listen: which 0.96 s patches of a song are listened to, how the stored numbers are packed,
+# sound_measuring.listen: which 0.96 s patches of a song are listened to, how the stored numbers are packed,
 # and what hear() returns (the model parts need the bundled models/ files and are skipped without them).
 import numpy as np
 import pytest
 
-from sound import listen as st
+from sound_measuring import listen as st
 
 SECOND = st.SR
 

@@ -1,6 +1,6 @@
-# sound.listen: hears what's in a song (vocals, rapping, acoustic instruments, electronic sounds, dance
-# music) and keeps the listening model's own answer. Used by sound.step; library only: nothing here
-# touches the music files. (Was soundtags.py before the sound subsystem got its own folder.)
+# sound_measuring.listen: hears what's in a song (vocals, rapping, acoustic instruments, electronic sounds, dance
+# music) and keeps the listening model's own answer. Used by sound_measuring.step; library only: nothing here
+# touches the music files. (Was soundtags.py before sound_measuring got its own folder.)
 #
 # It runs YAMNet, Google's AudioSet sound classifier (Apache-2.0, tensorflow/models
 # research/audioset/yamnet), in plain numpy so no machine-learning library is needed: the official
@@ -12,7 +12,7 @@
 #  - model: MobileNet v1 (a 3x3 conv, 13 depthwise-separable blocks, average pool), 521 sigmoid scores
 #  - groups: each GROUPS entry's score per patch is its strongest class, then averaged over the song.
 #    On whole songs YAMNet mostly says "Music", so the numbers are small (0.00-0.2); playlistmap.py
-#    and sound.table rank them within the library, which is what everything uses.
+#    and sound_measuring.table rank them within the library, which is what everything uses.
 # Tried on 50 of the user's songs (2026-12-01): acoustic, electronic and dance sort songs well;
 # rap/spoken mostly; vocals only tell instrumentals from songs with singing.
 # Whole song (version 2, 2026-12-03; Master Plan phase 1): one patch in four across the whole song
@@ -66,7 +66,7 @@ TOP_HEARD = 5
 NOT_HEARD = {"Music", "Musical instrument"}   # true of nearly every song, so never listed
 FIELDS = (*GROUPS, HEARD, FP, CLS)
 if tuple(GROUPS) != fields.HEARD:
-    raise ImportError("sound.listen GROUPS and sound.fields.HEARD list different fields")
+    raise ImportError("sound_measuring.listen GROUPS and sound_measuring.fields.HEARD list different fields")
 
 
 def patch_starts(samples: int, every: int = PATCH_EVERY, cap: int = MAX_PATCHES) -> np.ndarray:

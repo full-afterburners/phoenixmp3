@@ -1,5 +1,5 @@
-# sound.playlist: the playlist model. answer(ids) learns a playlist from its songs against the library's
-# others with a small L2 logistic model on sound.table (all others up to MAX_OTHERS, then a sample seeded by
+# sound_measuring.playlist: the playlist model. answer(ids) learns a playlist from its songs against the library's
+# others with a small L2 logistic model on sound_measuring.table (all others up to MAX_OTHERS, then a sample seeded by
 # the playlist, so the same playlist gets the same answer) and scores every song:
 #  - suggest: the best non-members, 0-1
 #  - misfits: members scored by a model that never saw them (FOLDS held-out rounds), lowest first

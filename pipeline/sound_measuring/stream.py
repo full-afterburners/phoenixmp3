@@ -1,8 +1,8 @@
-# sound.stream: decodes a whole song at 16 kHz in a stream (ffmpeg into a pipe, read in blocks) and keeps
+# sound_measuring.stream: decodes a whole song at 16 kHz in a stream (ffmpeg into a pipe, read in blocks) and keeps
 # only what listening needs: the 0.975 s clips listen.patch_starts picks, plus the whole song's
 # distortion (fields.FLAT: spectral flatness 100-7500 Hz) and sub-bass (fields.SUB: share of the power
 # under 60 Hz) summed on the way. An hour-long mix needs no more memory than a short song. Used by
-# sound.step; read-only on the files.
+# sound_measuring.step; read-only on the files.
 import subprocess
 import tempfile
 from dataclasses import dataclass, field

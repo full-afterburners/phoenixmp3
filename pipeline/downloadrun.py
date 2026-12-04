@@ -21,7 +21,7 @@
 #    the genre settings in use (unlock: their hand-set genres too, unlocked first by tageditor.py).
 #  - "move": Preferences > Music folder > Change… > Move my music there: librarymove.py copies the music
 #    folder to the new place, then the settings point at it. Nothing is tagged.
-#  - "sound": Preferences > Listen Again: python -m sound.step --upgrade hears the songs heard by an older
+#  - "sound": Preferences > Listen Again: python -m sound_measuring.step --upgrade hears the songs heard by an older
 #    listening version (after an app update; downloads only hear new and changed songs), or --all every
 #    song. Nothing else runs; stopping and starting again carries on (stamps are stored song by song).
 # Every job first waits for the music folder (an unplugged drive): _wait_for_folder.
@@ -36,7 +36,7 @@
 #             the library as they are now, with beets' duplicate check), identify.py --library pending
 #             (songs MusicBrainz/AcoustID didn't answer for last time)
 #   albums:   albums.py (editions, same-named albums, covers, song status), dedupe
-#   then fillgenres, beets write when ReplayGain is on, the sound step (python -m sound.step).
+#   then fillgenres, beets write when ReplayGain is on, the sound step (python -m sound_measuring.step).
 # Settings, run-config, download archive, unavailable songs and newdownloads cleanup come from core.py.
 # Album and Spotify / Apple songs with no safe YouTube match go on the "look again" list
 # (missedsongs.py, _keep_misses); a pick comes back as an "album" / "service" job with "picks".
@@ -82,7 +82,7 @@ MAX_QUEUE = 20           # downloads waiting behind the running one
 FINISHED_KEEP = 10       # finished downloads listed in Activity
 FORGET_BATCH = 200       # songs per "beets remove" when an extra music folder is removed
 FOLDER_RECHECK = 30      # seconds between looks for a music folder that isn't there
-SOUND_TOTAL = re.compile(r"\s*sound: to measure (?P<total>\d+)$")            # sound.step's progress lines
+SOUND_TOTAL = re.compile(r"\s*sound: to measure (?P<total>\d+)$")            # sound_measuring.step's progress lines
 SOUND_DONE = re.compile(r"\s*sound: measured (?P<done>\d+) of (?P<total>\d+)$")
 SOUND_MEASURED = re.compile(r"\s*sound: measured (?P<n>\d+) songs?$")             # its last line
 VIDEO_ID = re.compile(r"^[0-9A-Za-z_-]{11}$")
@@ -540,7 +540,7 @@ class DownloadRun:
         return p.returncode
 
     def _sound_progress(self, line: str):
-        """sound.step's "sound: to measure M" / "sound: measured N of M" lines -> the sound step's
+        """sound_measuring.step's "sound: to measure M" / "sound: measured N of M" lines -> the sound step's
         counter, so measuring a whole imported library shows how far it is."""
         m = SOUND_TOTAL.match(line) or SOUND_DONE.match(line)
         if m:
@@ -1048,7 +1048,7 @@ class DownloadRun:
         # how each song sounds, for the Playlist Builder (library only; every song that needs it, in this run)
         self._step("sound", "active", 0, n_new)
         self._set(now="Measuring how the songs sound")
-        self._stream([core.PY, "-m", "sound.step", run_cfg], self._sound_progress)
+        self._stream([core.PY, "-m", "sound_measuring.step", run_cfg], self._sound_progress)
         self._step("sound", "done")
         return album_log
 
@@ -1076,7 +1076,7 @@ class DownloadRun:
         return f"Covers: {said[-1]}" if said else "Covers checked"
 
     def _listen_again(self, job: dict, run_cfg: str) -> str:
-        """Preferences > Listen Again: sound.step --upgrade (songs heard by an older listening version)
+        """Preferences > Listen Again: sound_measuring.step --upgrade (songs heard by an older listening version)
         or --all (every song). Returns the summary."""
         self._step("sound", "active", 0, 0)
         self._set(now="Listening to every song again" if job["all"] else "Listening to songs again")
@@ -1087,7 +1087,7 @@ class DownloadRun:
             if m:
                 said.append(m["n"])
             return self._sound_progress(line)
-        code = self._stream([core.PY, "-m", "sound.step", run_cfg, "--all" if job["all"] else "--upgrade"], on_line)
+        code = self._stream([core.PY, "-m", "sound_measuring.step", run_cfg, "--all" if job["all"] else "--upgrade"], on_line)
         self._step("sound", "done")
         if code:
             return "Listening stopped with a problem (see the log)"

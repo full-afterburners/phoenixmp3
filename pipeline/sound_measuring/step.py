@@ -1,11 +1,11 @@
-# sound.step: the "Sound" step. Runs after fillgenres.py on every download and import, and on its own as
+# sound_measuring.step: the "Sound" step. Runs after fillgenres.py on every download and import, and on its own as
 # Preferences > Listen Again (downloadrun's "sound" job):
 #
-#   python -m sound.step <run-config.yaml> [--upgrade | --all]      (from pipeline/)
+#   python -m sound_measuring.step <run-config.yaml> [--upgrade | --all]      (from pipeline/)
 #
-# For every song that needs it: the basic measurements (sound.basic, stamped fields.BASIC_STAMP) and,
-# with listening on (setting sound_listen, the default), the whole song heard (sound.stream +
-# sound.listen: the listening fields, distortion and sub-bass, stamped fields.HEARD_STAMP with
+# For every song that needs it: the basic measurements (sound_measuring.basic, stamped fields.BASIC_STAMP) and,
+# with listening on (setting sound_listen, the default), the whole song heard (sound_measuring.stream +
+# sound_measuring.listen: the listening fields, distortion and sub-bass, stamped fields.HEARD_STAMP with
 # listen.VERSION, separately, so switching listening on doesn't re-measure the rest). Library only:
 # nothing is written into the files. A missing or broken model or table says "couldn't" once a run and
 # the basic measurements carry on; with listening off nothing is heard.

@@ -71,8 +71,8 @@ try:
     import missedsongs  # noqa: E402
     import myplaylists  # noqa: E402
     import playlistmap  # noqa: E402
-    from sound import playlist as sound_playlist  # noqa: E402
-    from sound import table as sound_table  # noqa: E402
+    from sound_measuring import playlist as sound_playlist  # noqa: E402
+    from sound_measuring import table as sound_table  # noqa: E402
     import tageditor  # noqa: E402
     import updates  # noqa: E402
 except Exception:
@@ -565,7 +565,7 @@ class Api:
         return _logged("building the playlist map", playlistmap.load)
 
     def playlist_model(self, ids: list) -> dict:
-        """What the playlist model makes of these songs (sound.playlist.answer): suggestions, misfits, sure,
+        """What the playlist model makes of these songs (sound_measuring.playlist.answer): suggestions, misfits, sure,
         recipe words and the mode it used. Read-only, so it doesn't wait for downloads."""
         return _logged("asking the playlist model", sound_playlist.answer, ids)
 

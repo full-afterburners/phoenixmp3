@@ -1,8 +1,8 @@
 # The Playlist Builder's map of your library (app.pyw serves it to the window).
-# Reads each song's kept tags and measured sound through the sound subsystem (sound.tags.read_library:
-# library.db read-only; the numbers come from sound.step). Works for any library, one genre or many,
+# Reads each song's kept tags and measured sound through the sound_measuring subsystem (sound_measuring.tags.read_library:
+# library.db read-only; the numbers come from sound_measuring.step). Works for any library, one genre or many,
 # hundreds or (in principle) a million songs: nothing compares every song with every other one.
-#  - fingerprint: the tag summary (sound.tags.tag_summary: IDF-weighted tags squeezed to DIMS numbers),
+#  - fingerprint: the tag summary (sound_measuring.tags.tag_summary: IDF-weighted tags squeezed to DIMS numbers),
 #    plus the sound measurements ranked within the library -> one short vector
 #  - areas: k-means on the fingerprints (k grows with the library), each named after the tags most
 #    typical of it compared with the whole library (an all-pop library gets "k-pop", not "pop")
@@ -10,7 +10,7 @@
 #  - similar songs: each song's NEIGHBOURS closest, searched in its own and the 2 nearest areas
 #  - sound: energy, brightness, pulse ranked 0-1 in this library, mood (major/minor leaning mixed
 #    with brightness and tempo), BPM. Songs not measured yet sit in the middle (0.5).
-#  - heard (sound.listen, when listening is on): vocals, rap/spoken, electronic (minus acoustic) and
+#  - heard (sound_measuring.listen, when listening is on): vocals, rap/spoken, electronic (minus acoustic) and
 #    dance (with the beat's pulse) ranked the same way, ties sharing a rank (many songs score 0),
 #    plus the top sounds heard. Songs not heard yet sit in the middle and are marked ("ls": false).
 # Cached in cache/playlistmap.json until the library changes (songs, tags or measurements).
@@ -23,7 +23,7 @@ from contextlib import closing
 import numpy as np
 
 import appdata
-from sound import tags as sound_tags
+from sound_measuring import tags as sound_tags
 
 CACHE = appdata.CACHE / "playlistmap.json"
 LANDMARKS, NEIGHBOURS, CHUNK = 1000, 40, 2048

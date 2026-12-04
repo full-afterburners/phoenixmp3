@@ -1,6 +1,6 @@
-# sound.basic: the basic measurements, from 45 seconds starting about a third of the way into the song,
+# sound_measuring.basic: the basic measurements, from 45 seconds starting about a third of the way into the song,
 # measured with numpy (no audio library needed): tempo, loudness (energy), brightness, how clear the beat
-# is, and a major/minor leaning (fields.BASIC). Used by sound.step.
+# is, and a major/minor leaning (fields.BASIC). Used by sound_measuring.step.
 #  - tempo: autocorrelation of the spectral flux, lags for 60-200 BPM with a gentle pull toward 120 BPM.
 #    It sometimes reads double or half speed, so the builder only uses it in ranges.
 #  - energy: RMS loudness in dB. brightness: spectral centroid. pulse: how strong the beat's

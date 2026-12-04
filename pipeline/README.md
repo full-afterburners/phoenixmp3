@@ -111,7 +111,7 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    new settings would move (kept tags only, changes nothing), and `--rules <folder>`
    reads those two files from another folder. YouTube's category ("Music") is blanked when downloading. Songs no
    source knows get no genre and are tried again after 30 days.
-10. The sound step (`python -m sound.step`; the sound subsystem in `sound\`, see `sound\README.md`)
+10. The sound step (`python -m sound_measuring.step`; the sound_measuring subsystem, see `sound_measuring\README.md`)
    measures how each song sounds for the Playlist Builder:
    tempo, loudness, brightness, beat strength and a major/minor leaning, from 45 s
    of audio (ffmpeg + numpy, about 0.25 s a song). The numbers go into the library
@@ -119,7 +119,7 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    measured in the same run, newest first (a whole imported library too); a
    replaced file is measured again.
    With "Listen for vocals and instruments" on (Preferences > Kept by the app, the default)
-   it also listens to the whole song with `sound\listen.py`: Google's YAMNet sound classifier
+   it also listens to the whole song with `sound_measuring\listen.py`: Google's YAMNet sound classifier
    (Apache-2.0), ported to plain numpy, with its weights in `models\`. ffmpeg decodes the
    song at 16 kHz in a stream and one 0.96 s patch in four (about every 4 s, at most 90,
    spread over long songs) is heard, so an hour-long mix needs no more memory than a short
@@ -131,7 +131,7 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    distortion and sub-bass over the whole song (`sound_flat`, `sound_sub`). About 0.5-0.8 s
    a song more on a 4-thread laptop (longer songs take longer). Downloads hear new and
    replaced songs only; songs heard by an older listening version wait for Preferences >
-   Listen Again (`python -m sound.step --upgrade`, `--all` for every song). Numpy runs one
+   Listen Again (`python -m sound_measuring.step --upgrade`, `--all` for every song). Numpy runs one
    thread per song and the step measures one song per logical CPU (at most 8).
    A missing model file is reported once and the rest still runs.
 11. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
@@ -215,7 +215,7 @@ gets tagged on the next run.
 
 ## The Playlist Builder
 
-`sound	able.py` and `sound\playlist.py` are the ready-to-use form of everything measured (read-only, cached in
+`sound	able.py` and `sound_measuring\playlist.py` are the ready-to-use form of everything measured (read-only, cached in
 `cache/soundmodel.npz` until the library changes): one row per song with its whole-song
 sound numbers and the map's tag summary, each ranked within your library. Asked about a
 playlist (`Api.playlist_model`), it learns that playlist from its songs against the rest

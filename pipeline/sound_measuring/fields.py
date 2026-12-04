@@ -1,4 +1,4 @@
-# Every library field the sound subsystem writes or reads, in one place. All are beets flexible
+# Every library field the sound_measuring subsystem writes or reads, in one place. All are beets flexible
 # attributes kept in library.db only, never written into the music files.
 BASIC = ("sound_bpm", "sound_energy", "sound_bright", "sound_pulse", "sound_modality")   # basic.measure, 45 s
 BASIC_STAMP = "sound_of"                  # [basic.VERSION, path, length] the basic numbers belong to

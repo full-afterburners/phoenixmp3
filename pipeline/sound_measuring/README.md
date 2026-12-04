@@ -1,4 +1,4 @@
-# The sound subsystem
+# sound_measuring
 
 Measures how every song in the library sounds, on this computer, and gets the numbers ready for the
 features that interpret them (the Playlist Builder, Explore). Nothing here is ever written into a music
@@ -34,7 +34,7 @@ Outside users, all at the edges:
 
 | Who | Uses |
 |---|---|
-| `downloadrun.py` | runs `python -m sound.step <run-config> [--upgrade/--all]` (the Sound step and the `sound` job) |
+| `downloadrun.py` | runs `python -m sound_measuring.step <run-config> [--upgrade/--all]` (the Sound step and the `sound` job) |
 | `app.pyw` | `table.heard_counts` (Api.sound_counts), `playlist.answer` (Api.playlist_model) |
 | `playlistmap.py` (the map) | `tags.read_library`, `tags.tag_summary` |
 

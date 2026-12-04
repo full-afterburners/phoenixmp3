@@ -1,8 +1,8 @@
-# sound.table: everything measured, ready to use. Reads library.db read-only (appdata.open_db).
-#  - matrix(): one row per song. 105 sound COLUMNS (sound.listen's 32 fingerprint directions and 60 class
+# sound_measuring.table: everything measured, ready to use. Reads library.db read-only (appdata.open_db).
+#  - matrix(): one row per song. 105 sound COLUMNS (sound_measuring.listen's 32 fingerprint directions and 60 class
 #    scores, distortion, sub-bass, the 5 basic and 5 listening numbers, length), each ranked within the
 #    library from -1.7 to 1.7 (ties share a rank: robust to skew and outliers, and every library is judged
-#    against itself); beside them the 32-number tag summary (sound.tags), ranked the same way.
+#    against itself); beside them the 32-number tag summary (sound_measuring.tags), ranked the same way.
 #    "measured" = heard by the current listen.VERSION with every number present (a broken packed field
 #    counts as unmeasured and is logged); "tagged" = has a tag the summary knows. Cached in memory and in
 #    cache/soundmodel.npz, rebuilt only when signature() changes (songs, tags or measurements).

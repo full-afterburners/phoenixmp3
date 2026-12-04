@@ -1,5 +1,5 @@
-# sound.tags: every song's kept tags and stored sound numbers, read straight from library.db (read-only),
-# and the tags squeezed into a short summary. Shared by sound.table and the Explore/builder map
+# sound_measuring.tags: every song's kept tags and stored sound numbers, read straight from library.db (read-only),
+# and the tags squeezed into a short summary. Shared by sound_measuring.table and the Explore/builder map
 # (playlistmap.py), so both read tags the same way. (Moved out of playlistmap.py on 2026-12-03.)
 #  - read_library(): each song's tag bag (Last.fm's lastfm_* lists and the open-data open_tags, weighted
 #    by list, junk and the artist's own name dropped) plus its basic and heard sound numbers

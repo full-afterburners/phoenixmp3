@@ -8,7 +8,7 @@ import subprocess
 import numpy as np
 import pytest
 
-from sound import listen, step, stream
+from sound_measuring import listen, step, stream
 from conftest import PIPELINE
 
 FFMPEG = PIPELINE / "bin" / "ffmpeg.exe"
@@ -145,9 +145,9 @@ def test_unknown_length_is_measured_in_blocks_too(tmp_path):
     assert small.flatness == pytest.approx(whole.flatness)
 
 
-# ---- the 45-second basic measurements (sound.basic.measure) ----
+# ---- the 45-second basic measurements (sound_measuring.basic.measure) ----
 def _clicks(bpm, seconds=20, level=0.5, sr=None):
-    from sound import basic
+    from sound_measuring import basic
     sr = sr or basic.SR
     y = np.zeros(int(seconds * sr), np.float32)
     every = int(sr * 60 / bpm)
@@ -157,7 +157,7 @@ def _clicks(bpm, seconds=20, level=0.5, sr=None):
 
 
 def test_basic_reads_the_tempo_of_a_click_track():
-    from sound import basic
+    from sound_measuring import basic
     m = basic.measure(_clicks(120))
     assert 115 <= m["sound_bpm"] <= 125
     assert m["sound_pulse"] > 0.3                            # a click track has a very clear beat
@@ -165,11 +165,11 @@ def test_basic_reads_the_tempo_of_a_click_track():
 
 
 def test_basic_louder_is_more_energy():
-    from sound import basic
+    from sound_measuring import basic
     assert basic.measure(_clicks(100, level=0.8))["sound_energy"] > basic.measure(_clicks(100, level=0.1))["sound_energy"]
 
 
 def test_basic_needs_five_seconds():
-    from sound import basic
+    from sound_measuring import basic
     with pytest.raises(ValueError):
         basic.measure(np.zeros(basic.SR * 4, np.float32))
