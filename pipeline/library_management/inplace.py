@@ -20,8 +20,8 @@ from beets import config
 from beets.library import Item, Library
 
 import core
-import identify as idf
-from tagnames import from_path, real
+from song_matching import identify as idf
+from song_matching.tagnames import from_path, real
 
 
 def add(lib, path: str, s: dict) -> tuple[int, str]:

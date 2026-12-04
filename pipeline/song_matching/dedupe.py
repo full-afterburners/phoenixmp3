@@ -1,7 +1,7 @@
 # Finds songs that are in the library twice and keeps one copy. Runs after albums.py, so the
 # MusicBrainz ids and titles are final.
 #
-#   python dedupe.py <run-config.yaml> [--pretend]
+#   python -m song_matching.dedupe <run-config.yaml> [--pretend]
 #
 # beets' own duplicate check at import compares artist + title only, so the same song slips in twice
 # when the two copies are titled a little differently ("Big Yellow Taxi" and "Big Yellow Taxi (feat.
@@ -31,7 +31,7 @@ from pathlib import Path
 from beets import config
 from beets.library import Library
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "beetsplugins"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "beetsplugins"))
 from versionguard import versions   # noqa: E402 - beetsplugins isn't a package
 
 import core   # noqa: E402

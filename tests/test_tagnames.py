@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from tagnames import from_name, from_path, real
+from song_matching.tagnames import from_name, from_path, real
 
 
 @pytest.mark.parametrize("field, value", [

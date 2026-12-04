@@ -397,7 +397,7 @@ def cover_album(songs: list, root: Path, s: dict, fresh: bool, pool: list | None
 
 def needs_cover(item, run: dict, since: float | None) -> bool:
     """After a download: new songs, songs identify.py moved to another album, files without art."""
-    import albums
+    from song_matching import albums
     return ((since is not None and (item.added or 0) >= since) or bool(albums.decided(run, item).get("moved"))
             or not file_art(item))
 
@@ -447,7 +447,7 @@ def main() -> int:
     from beets import config
     from beets.library import Library
 
-    import albums
+    from song_matching import albums
     args = sys.argv[1:]
     config.read()
     config.set_file(args[0])

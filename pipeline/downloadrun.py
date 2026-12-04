@@ -892,17 +892,17 @@ class DownloadRun:
         if s["square_art"] and not keep:   # a file you already had keeps its own cover as it is
             self._stream([core.PY, "-m", "cover_art.squareart", str(RAW), str(s["file_art_size"])],
                          self._counted("clean", ("art:",)))
-        self._stream([core.PY, str(PIPELINE / "cleantitles.py"), str(RAW)])
+        self._stream([core.PY, "-m", "song_matching.cleantitles", str(RAW)])
         if preset:
             PRESET_FILE.write_text(json.dumps(preset, ensure_ascii=False), encoding="utf-8")
-            self._stream([core.PY, str(PIPELINE / "presettags.py"), str(PRESET_FILE), str(RAW)])
+            self._stream([core.PY, "-m", "song_matching.presettags", str(PRESET_FILE), str(RAW)])
         self._step("clean", "done", n_files)
 
         self._step("tag", "active", 0, n_files)
         self._set(now=f"Identifying {core.plural(n_files, 'song')} on MusicBrainz")
         self._stream([core.PY, "-m", "library_management.prunelib", run_cfg])   # forget songs deleted from the folder
         started = time.time() - 1
-        decided = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, str(RAW)] + (["--keep-tags"] if keep else []))
+        decided = self._identify([core.PY, "-m", "song_matching.identify", run_cfg, str(RAW)] + (["--keep-tags"] if keep else []))
         beets_log: list[str] = []
 
         def on_beets(line: str):
@@ -923,7 +923,7 @@ class DownloadRun:
             self._song(lambda x, vid=vid: x["video"] == vid and vid, state="have", note="Already in your library")
             self._drop_extra(p)
         # songs MusicBrainz/AcoustID didn't answer for on an earlier run: asked again now
-        retried = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", "pending"], progress=False)
+        retried = self._identify([core.PY, "-m", "song_matching.identify", run_cfg, "--library", "pending"], progress=False)
         self._step("tag", "done", n_files)
 
         n_matched = max(decided["identified"] + retried["identified"] - len(dupes), 0)
@@ -970,12 +970,12 @@ class DownloadRun:
             # a folder of songs (a CD) is matched as one album first: track count and lengths (cdmatch.py)
             self._set(now="Looking for your folders' albums on MusicBrainz")
             CD_PINS.unlink(missing_ok=True)
-            self._stream([core.PY, str(PIPELINE / "cdmatch.py"), run_cfg, str(SCAN_IDS), str(CD_PINS)])
+            self._stream([core.PY, "-m", "song_matching.cdmatch", run_cfg, str(SCAN_IDS), str(CD_PINS)])
             pinned = json.loads(CD_PINS.read_text(encoding="utf-8")) if CD_PINS.exists() else {}
             if pinned:
                 self._log(f"  {core.plural(len(pinned), 'song')} matched as whole albums")
             self._set(now=f"Matching {core.plural(len(to_match), 'song')} on MusicBrainz")
-            count = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", f"ids:{SCAN_IDS}"]
+            count = self._identify([core.PY, "-m", "song_matching.identify", run_cfg, "--library", f"ids:{SCAN_IDS}"]
                                    + (["--pin", str(CD_PINS)] if pinned else []))
             self._step("tag", "done")
         else:
@@ -1024,7 +1024,7 @@ class DownloadRun:
             album_log.append(line)
             return core.only_problems(line)
 
-        self._stream([core.PY, str(PIPELINE / "albums.py"), run_cfg] + (["--since", str(since)] if since else []), on_albums)
+        self._stream([core.PY, "-m", "song_matching.albums", run_cfg] + (["--since", str(since)] if since else []), on_albums)
         dupes_gone = []   # songs that turned out to be in the library twice: one copy stays (dedupe.py)
 
         def on_dupes(line: str):
@@ -1032,7 +1032,7 @@ class DownloadRun:
                 dupes_gone.append(line)
             return core.only_problems(line)
 
-        self._stream([core.PY, str(PIPELINE / "dedupe.py"), run_cfg], on_dupes)
+        self._stream([core.PY, "-m", "song_matching.dedupe", run_cfg], on_dupes)
         if dupes_gone:
             self._log(f"  {core.plural(len(dupes_gone), 'song')} turned out to be in your library already: the extra "
                       f"cop{'y' if len(dupes_gone) == 1 else 'ies'} went to the Recycle Bin")
@@ -1113,7 +1113,7 @@ class DownloadRun:
             EDIT_IDS.parent.mkdir(exist_ok=True)
             EDIT_IDS.write_text(json.dumps(core.yours_in(job["folder"], s, job.get("root", 0))), encoding="utf-8")
             which = f"ids:{EDIT_IDS}"
-        args = [core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", which]
+        args = [core.PY, "-m", "song_matching.identify", run_cfg, "--library", which]
         count = self._identify(args + (["--redo-edited"] if job["redo_edited"] else []))
         self._step("tag", "done")
         checked = sum(count.values())
@@ -1161,7 +1161,7 @@ class DownloadRun:
         if tageditor.unlocked_identity(req):
             self._set(now="Matching the songs again on MusicBrainz")
             EDIT_IDS.write_text(json.dumps(req["ids"]), encoding="utf-8")
-            count = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", f"ids:{EDIT_IDS}"])
+            count = self._identify([core.PY, "-m", "song_matching.identify", run_cfg, "--library", f"ids:{EDIT_IDS}"])
         self._step("tag", "done")
         self._after_matching(s, run_cfg, count["identified"], len(req["ids"]))
         parts = [f"{core.plural(n, 'song')} back to automatic"]
@@ -1209,7 +1209,7 @@ class DownloadRun:
         PINS.write_text(json.dumps({str(i): {"recording": req["recording"], "group": req["group"]} for i in req["ids"]}), encoding="utf-8")
         self._step("tag", "active")
         self._set(now="Matching on MusicBrainz")
-        count = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, "--library", f"ids:{EDIT_IDS}", "--pin", str(PINS)])
+        count = self._identify([core.PY, "-m", "song_matching.identify", run_cfg, "--library", f"ids:{EDIT_IDS}", "--pin", str(PINS)])
         self._step("tag", "done")
         self._after_matching(s, run_cfg, count["identified"], len(req["ids"]))
         parts = [f"{core.plural(count['identified'], 'song')} matched"]

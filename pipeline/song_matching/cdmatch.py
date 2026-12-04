@@ -2,7 +2,7 @@
 # a CD's track count and track lengths pick out its release far better than each song on its own.
 # Runs in Scan Music Folder after inplace.py, before identify.py --library (downloadrun._scan).
 #
-#   python cdmatch.py <run-config.yaml> <ids.json> <out pins.json>
+#   python -m song_matching.cdmatch <run-config.yaml> <ids.json> <out pins.json>
 #
 # The songs (ids.json: the ones to be matched; matching off is never in it) are grouped by the folder
 # they're in. For each folder of CD_MIN songs or more:
@@ -28,8 +28,8 @@ from pathlib import Path
 from beets import config
 from beets.library import Library
 
-import identify as idf
-from tagnames import TRACK_PREFIX, real
+from . import identify as idf
+from .tagnames import TRACK_PREFIX, real
 
 CD_MIN = 3            # songs in a folder before it's taken for an album
 CD_GROUPS = 5         # release groups of that name tried

@@ -11,7 +11,7 @@
 # read-only) it says so and exits with an error at the end; beets then tags that
 # song the usual way.
 #
-#   python presettags.py <search-run.json> <download folder>
+#   python -m song_matching.presettags <search-run.json> <download folder>
 #
 # search-run.json: {"release": <"release" from mbsearch.py tracks, or null>,
 #                   "tracks": [{"video_id", "recording_id", "title", "artist",

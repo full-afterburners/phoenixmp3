@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import identify
-from identify import date_key, keep_notes, plain, remixer, says_same_version, title_key
+from song_matching import identify
+from song_matching.identify import date_key, keep_notes, plain, remixer, says_same_version, title_key
 
 
 @pytest.mark.parametrize("a, b", [

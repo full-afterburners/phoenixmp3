@@ -33,7 +33,7 @@ from mutagen.id3 import COMM, ID3
 import appdata
 import core
 from . import librarydelete
-import tagnames
+from song_matching import tagnames
 from playlists import writeplaylists
 
 sys.path.insert(0, str(core.PIPELINE / "beetsplugins"))

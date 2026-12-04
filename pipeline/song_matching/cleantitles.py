@@ -1,6 +1,6 @@
 # Tidies YouTube-style tags before beets sees them, for every .m4a/.mp3 in a folder.
 #
-#   python cleantitles.py <folder>
+#   python -m song_matching.cleantitles <folder>
 #
 # "Caamp - Moonsmoke (Official Audio)" by "Caamp" becomes "Moonsmoke". It also
 # drops "(Lyric Video)" and similar, " - Topic"/"VEVO" from channel names, an
@@ -106,7 +106,7 @@ def process(path):
 
 
 def main():
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "newdownloads"
+    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "newdownloads"
     for p in sorted(folder.iterdir()):
         if p.suffix.lower() not in (".m4a", ".mp3"):
             continue

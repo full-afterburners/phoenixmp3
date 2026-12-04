@@ -263,7 +263,7 @@ def plain_album(name: str) -> str:
     """The album without its edition, as Last.fm knows it: "Back to Black (Deluxe Edition)" and
     "Born to Die – The Paradise Edition" are "Back to Black" and "Born to Die" (albums.py names an album
     after the edition holding your songs)."""
-    from identify import EDITION
+    from song_matching.identify import EDITION
     return EDITION_AT_END.sub("", EDITION.sub("", name or "")).strip() or (name or "")
 
 

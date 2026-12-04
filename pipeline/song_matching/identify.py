@@ -1,8 +1,8 @@
 # Decides what each new song is and which album it belongs to, in one place, before it enters the
 # library. Runs on the inbox (newdownloads) after squareart/cleantitles/presettags.
 #
-#   python identify.py <run-config.yaml> <folder> [--keep-tags] [--decide <out.json>]   new files (the inbox)
-#   python identify.py <run-config.yaml> --library pending|unmatched|all|ids:<12,40 or ids.json> [--redo-edited]
+#   python -m song_matching.identify <run-config.yaml> <folder> [--keep-tags] [--decide <out.json>]   new files (the inbox)
+#   python -m song_matching.identify <run-config.yaml> --library pending|unmatched|all|ids:<12,40 or ids.json> [--redo-edited]
 #                      [--pin pins.json]             songs in the library (see library() below); pins:
 #                                                    {"<id>": {"recording", "group"}} from the Edit sheet's
 #                                                    "Wrong song?"/"Wrong album?" (pin_on)
@@ -71,16 +71,16 @@ import requests
 from beets import config, plugins
 from beets.library import Item
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "beetsplugins"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "beetsplugins"))
 from versionguard import versions  # noqa: E402  (the one list of version words)
-from tagnames import ID_IN_NAME, from_name, real  # noqa: E402  (what counts as a real tag)
+from .tagnames import ID_IN_NAME, from_name, real  # noqa: E402  (what counts as a real tag)
 import core  # noqa: E402  (music you put in the folder: matching mode, never moved)
 
 AUDIO = core.SONG_EXTS   # downloads, plus imported files kept in their own format
 # {song key: {"status", "moved", "locked"}} for albums.py, which stores the status (and kept fields) on
 # the library entry once the song is imported (files can't carry them) and gives moved songs their new
 # album's cover. The key is the YouTube id, else the file's tags (tag_key; beets renames the file).
-RUN_FILE = Path(__file__).resolve().parent / "cache" / "identify-run.json"
+RUN_FILE = Path(__file__).resolve().parents[1] / "cache" / "identify-run.json"
 WAITS = (10, 30, 90)          # seconds before asking a service that didn't answer again
 GIVE_UP_AFTER = 2             # songs in a row without an answer: the service is down, stop for now
 LENGTH_GAP = 15               # seconds between a song and an album track of the same title

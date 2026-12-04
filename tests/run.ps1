@@ -31,7 +31,7 @@ $env:FPCALC = "$Pipeline\bin\fpcalc.exe"
 
 $CovArgs = @()
 if ($Cov) {
-    $CovArgs = "--cov=versionguard", "--cov=tagnames", "--cov=cleantitles", "--cov=music_finding.servicelinks",
+    $CovArgs = "--cov=versionguard", "--cov=song_matching.tagnames", "--cov=song_matching.cleantitles", "--cov=music_finding.servicelinks",
                "--cov=music_finding.spotifylist", "--cov=music_finding.applemusiclist", "--cov=sound_measuring.basic", "--cov=sound_measuring.listen", "--cov=sound_measuring.stream", "--cov=sound_measuring.tags", "--cov=sound_measuring.table", "--cov=sound_measuring.playlist", "--cov-report=term-missing",
                "--cov-fail-under=85"   # these logic modules together (87% on 2026-12-01; the rest is network/beets)
 }

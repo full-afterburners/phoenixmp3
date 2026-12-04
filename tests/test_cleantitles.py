@@ -1,7 +1,7 @@
 # cleantitles: tidying YouTube-style tags. It only removes things; version info stays.
 import pytest
 
-from cleantitles import clean_artist, clean_title, unfeat_artist
+from song_matching.cleantitles import clean_artist, clean_title, unfeat_artist
 
 
 @pytest.mark.parametrize("title, artist, expected", [

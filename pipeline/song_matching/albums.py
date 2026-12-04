@@ -1,7 +1,7 @@
 # Album-wide decisions, after new songs are in the library (identify.py decided each song on its own).
 # Runs on the albums that got a song this run.
 #
-#   python albums.py <run-config.yaml> [--since <unix time>] [--pretend]
+#   python -m song_matching.albums <run-config.yaml> [--since <unix time>] [--pretend]
 #
 # This run's songs are those imported since <unix time> plus those identify.py decided again in the
 # library (cache/identify-run.json); downloadrun.py deletes that file when a job starts.
@@ -30,7 +30,7 @@ from pathlib import Path
 from beets import config
 
 import core
-import identify as idf
+from . import identify as idf
 
 SETTINGS = core.load_settings()   # music you put in the folder: never moved, not written when matching is off
 EDITIONS_TRIED = 8           # releases of an album whose track lists are compared

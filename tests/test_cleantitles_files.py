@@ -5,7 +5,7 @@ import sys
 import mutagen
 import pytest
 
-import cleantitles
+from song_matching import cleantitles
 from conftest import PIPELINE
 
 FFMPEG = PIPELINE / "bin" / "ffmpeg.exe"
