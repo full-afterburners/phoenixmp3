@@ -15,13 +15,13 @@
 #   1. a cover locked by hand stays as it is (art picked in Edit, or kept from an imported file);
 #   2. the files' own art, when it's at least GOOD_PX (CD rips, purchases);
 #   3. the Cover Art Archive, by the album's release, then its release group;
-#   4. YouTube: the original thumbnail squareart.py saved, else the video's largest thumbnail;
+#   4. YouTube: the original thumbnail cover_art/squareart.py saved, else the video's largest thumbnail;
 #   5. else the files' own art as it is.
 # A cover's songs all share their release group's master (one per album), unless their art is locked.
 #
-#   python coverart.py <run-config.yaml> [--since <unix time>]   after a download: this run's songs
-#   python coverart.py <run-config.yaml> --all                   Preferences > Find Better Covers
-#   python coverart.py <run-config.yaml> --files-only            the file size changed: rewrite files
+#   python -m cover_art.coverart <run-config.yaml> [--since <unix time>]   after a download: this run's songs
+#   python -m cover_art.coverart <run-config.yaml> --all                   Preferences > Find Better Covers
+#   python -m cover_art.coverart <run-config.yaml> --files-only            the file size changed: rewrite files
 #
 # After a download, only songs that need a cover get one: new songs, songs identify.py moved to another
 # album, and files without art. Older songs keep theirs until Find Better Covers runs (user decision).
@@ -41,7 +41,7 @@ HASH_LEN = 16
 HASH_RE = re.compile(r"^[0-9a-f]{16}$")
 GOOD_PX = 1200                    # a cover this big needs nothing better
 FILE_SIZES = core.FILE_ART_SIZES  # px of the copy in music files (Small / Medium / Large)
-YT_ART = core.PIPELINE / "cache" / "yt-art"   # squareart.py's untouched YouTube thumbnails, <video id>.jpg
+YT_ART = core.PIPELINE / "cache" / "yt-art"   # cover_art/squareart.py's untouched YouTube thumbnails, <video id>.jpg
 YT_ART_DAYS = 30                  # kept that long for songs that never made it into the library
 TIDY_MIN = 10                     # unused masters deleted without question (more needs TIDY_SHARE)
 TIDY_SHARE = 0.5                  # never delete more than this share of the masters in one go
@@ -137,7 +137,7 @@ def square(data: bytes, size: int, pre: str = "", quality: int = FILE_Q) -> byte
 
 
 def _letterbox(data: bytes) -> str:
-    import squareart   # old YouTube thumbnails are 4:3 with black bars around the 16:9 picture
+    from . import squareart   # old YouTube thumbnails are 4:3 with black bars around the 16:9 picture
     return squareart.letterbox(data)
 
 
@@ -227,7 +227,7 @@ def caa(kind: str, mbid: str, keep: int) -> bytes | None:
 
 
 def youtube(video: str | None) -> bytes | None:
-    """The video's thumbnail: the untouched one squareart.py kept at download, else YouTube's largest."""
+    """The video's thumbnail: the untouched one cover_art/squareart.py kept at download, else YouTube's largest."""
     if not video:
         return None
     kept = YT_ART / f"{video}.jpg"
@@ -243,7 +243,7 @@ def youtube(video: str | None) -> bytes | None:
 
 
 def keep_youtube(video: str, data: bytes) -> None:
-    """squareart.py: the thumbnail as YouTube gave it, before it's shrunk for the file."""
+    """cover_art/squareart.py: the thumbnail as YouTube gave it, before it's shrunk for the file."""
     YT_ART.mkdir(parents=True, exist_ok=True)
     (YT_ART / f"{video}.jpg").write_bytes(data)
     cutoff = time.time() - YT_ART_DAYS * 86400

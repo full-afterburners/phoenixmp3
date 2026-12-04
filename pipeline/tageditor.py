@@ -5,7 +5,7 @@
 #    name follows from an edited field (the path layout setting); playlist files follow it.
 #  - "cover": {"ids": [...], "source": {"kind": "file", "token"} | {"kind": "caa"} | {"kind": "song", "id"}}:
 #    a picture you chose (squared by the window first), the album's front cover from the Cover Art
-#    Archive, or another song's cover becomes the songs' full-size cover (coverart.py), each file gets the
+#    Archive, or another song's cover becomes the songs' full-size cover (cover_art/coverart.py), each file gets the
 #    copy at the file cover size, and "art" is locked.
 #  - "unlock": {"ids": [...], "fields": [...] or ["all"]}: back to automatic. The locks go, an unlocked
 #    genre is cleared (fillgenres picks it again) and an unlocked cover goes back to its album's
@@ -194,7 +194,7 @@ def data_uri(jpg: bytes | None) -> str | None:
 
 def small(jpg: bytes | None) -> str | None:
     """A choice as the sheet shows it."""
-    import coverart
+    from cover_art import coverart
     return data_uri(coverart.square(jpg, PREVIEW_PX)) if jpg else None
 
 
@@ -204,7 +204,7 @@ def prepare_cover(path: str) -> dict:
     import secrets
     import time
 
-    import coverart
+    from cover_art import coverart
     p = Path(path)
     if not p.is_file() or p.stat().st_size > MAX_PICTURE:
         raise ValueError("that picture is missing or bigger than 20 MB")
@@ -224,7 +224,7 @@ def prepare_cover(path: str) -> dict:
 def preview(kind: str, ref) -> dict:
     """What a cover choice would look like before it's applied: {"preview": data URI or None}.
     kind "caa": ref is a MusicBrainz release group; "song": ref is a library song id."""
-    import coverart
+    from cover_art import coverart
     if kind == "caa":
         import musicinfo
         return {"preview": small(coverart.caa("release-group", musicinfo.check_id(ref), coverart.GOOD_PX))}
@@ -302,8 +302,8 @@ def read_art(item) -> bytes | None:
 
 def put_back_art(item, art: bytes | None, entry: dict) -> None:
     """Undo: the file's old cover exactly as it was (None: none), and the song's pointers to its
-    full-size cover (coverart.py) as they were."""
-    import coverart
+    full-size cover (cover_art/coverart.py) as they were."""
+    from cover_art import coverart
     coverart.write_file_art(item, art)
     for f in ("phx_art", "phx_art_file"):
         if entry.get(f):
@@ -379,7 +379,7 @@ def do_fields(lib, req: dict, moves: dict) -> int:
 def cover_bytes(lib, src: dict, item, kept: dict) -> bytes | None:
     """The chosen picture at full size: a picked file, another song's full-size cover (else its file's),
     or the Cover Art Archive's front cover of the song's album."""
-    import coverart
+    from cover_art import coverart
     if src["kind"] == "file":
         return (COVERS_DIR / f"{src['token']}.jpg").read_bytes()
     if src["kind"] == "song":
@@ -397,7 +397,7 @@ def cover_bytes(lib, src: dict, item, kept: dict) -> bytes | None:
 
 
 def do_cover(lib, req: dict, moves: dict) -> int:
-    import coverart
+    from cover_art import coverart
     from core import plural
     undo, kept, done = Undo(f"new cover for {plural(len(req['ids']), 'song')}"), {}, 0
     s = core.load_settings()
@@ -429,7 +429,7 @@ def do_cover(lib, req: dict, moves: dict) -> int:
 
 
 def do_unlock(lib, req: dict, moves: dict) -> int:
-    import coverart
+    from cover_art import coverart
     every = "all" in req["fields"]
     drop = {r for f in req["fields"] if f != "all" for r in LOCKS[f]}
     done = 0

@@ -41,7 +41,7 @@ Copy-Item $Exe $Stage
 Copy-Item (Join-Path $Root "README.md") (Join-Path $Stage "pipeline\READ ME.txt")
 
 # Only these files from pipeline\, so nothing personal gets copied.
-$Code = "core.py", "squareart.py", "cleantitles.py", "identify.py", "tagnames.py", "tageditor.py", "albums.py", "coverart.py", "dedupe.py", "prunelib.py",
+$Code = "core.py", "cleantitles.py", "identify.py", "tagnames.py", "tageditor.py", "albums.py", "dedupe.py", "prunelib.py",
         "writeplaylists.py", "findcopy.py", "fillgenres.py", "genres.txt",
         "mbsearch.py", "findtracks.py", "presettags.py", "servicelinks.py", "spotifylist.py", "applemusiclist.py", "lookagain.py", "missedsongs.py", "genresources.py", "opendata.py", "ytmsearch.py", "make_notices.py", "config.yaml",
         "icon.ico", "README.md",
@@ -56,9 +56,12 @@ foreach ($f in $Code) { Copy-Item (Join-Path $Pipeline $f) (Join-Path $Stage "pi
 # Our own beets plugins (config.yaml's pluginpath)
 New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\beetsplugins") | Out-Null
 Copy-Item (Join-Path $Pipeline "beetsplugins\versionguard.py") (Join-Path $Stage "pipeline\beetsplugins")
-# The sound_measuring subsystem: its own folder (sound_measuring\README.md), run as python -m sound_measuring.step
-New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\sound_measuring") | Out-Null
-Copy-Item (Join-Path $Pipeline "sound_measuring\*.py"), (Join-Path $Pipeline "sound_measuring\README.md") (Join-Path $Stage "pipeline\sound_measuring")
+# The subsystems: one folder each with its own README, steps run as python -m <folder>.<module>
+$Packages = "sound_measuring", "cover_art"
+foreach ($pkg in $Packages) {
+    New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\$pkg") | Out-Null
+    Copy-Item (Join-Path $Pipeline "$pkg\*.py"), (Join-Path $Pipeline "$pkg\README.md") (Join-Path $Stage "pipeline\$pkg")
+}
 # The window's page: index.html, the sample search data and the bundled font (not the tests).
 $UiFiles = "ui\index.html", "ui\demo.json", "ui\fonts\inter-latin-wght-normal.woff2",
            "ui\fonts\inter-latin-ext-wght-normal.woff2", "ui\fonts\OFL.txt"

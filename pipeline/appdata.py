@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import core
-import coverart
+from cover_art import coverart
 import installdir
 
 PIPELINE = Path(__file__).resolve().parent
@@ -31,7 +31,7 @@ ALBUMS_CACHE = CACHE / "genre-albums.json"   # was lastfm-albums.json (Last.fm o
 FFMPEG = PIPELINE / "bin" / "ffmpeg.exe"
 THUMB = 168             # px; grid tiles are 84 css px, so this is sharp at 2x
 # Covers go to the window by address (app.pyw serves /art/...), never inside the library data: the
-# browser loads only those on screen and caches them. Full-size covers (coverart.py) come in sizes:
+# browser loads only those on screen and caches them. Full-size covers (cover_art/coverart.py) come in sizes:
 # s for tiles and rows, m for album pages and side panels (about 230-345 screen px at 125-150%),
 # l for the Wall Show's big covers on TVs and 4K screens (index.html SHOW_SIZES).
 ART = CACHE / "art"
@@ -248,7 +248,7 @@ def art_bytes(kind: str, key: str, size: str) -> bytes | None:
 
 
 def master_of(song_id: int) -> bytes | None:
-    """A library song's full-size cover (coverart.py), None when it has none yet."""
+    """A library song's full-size cover (cover_art/coverart.py), None when it has none yet."""
     if not has_library():
         return None
     with closing(open_db()) as db:
@@ -356,7 +356,7 @@ def _library() -> dict:
 
     def album_art(idxs: list[int]) -> tuple[str | None, str]:
         """(small cover address, full-size cover name or "") for an album: its full-size cover when one
-        of its songs has one (coverart.py), else a thumbnail of the cover song's file art."""
+        of its songs has one (cover_art/coverart.py), else a thumbnail of the cover song's file art."""
         first = cover_song(idxs)
         for i in [first] + idxs:
             h = arts.get(songs[i]["id"], "")

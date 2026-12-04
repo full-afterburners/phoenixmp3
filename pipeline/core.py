@@ -68,7 +68,7 @@ DEFAULTS = {
     "extra_folders": [],      # other music folders: [{"path", "matching", "label"}], music added where it is (see roots)
     "folder_label": "",       # the main music folder's name on the Music Folders page ("" = its path)
     "square_art": True,
-    "file_art_size": 500,     # px of the cover copied into music files (FILE_ART_SIZES; coverart.py)
+    "file_art_size": 500,     # px of the cover copied into music files (FILE_ART_SIZES; cover_art/coverart.py)
     "art_keep": 1200,         # px of the full-size covers the app keeps (ART_KEEP_SIZES; 0 = the original)
     "playlist_files": False,
     "replaygain": False,

@@ -882,7 +882,7 @@ class DownloadRun:
         self._step("clean", "active", 0, n_files)
         self._set(now="Fixing cover art and titles")
         if s["square_art"] and not keep:   # a file you already had keeps its own cover as it is
-            self._stream([core.PY, str(PIPELINE / "squareart.py"), str(RAW), str(s["file_art_size"])],
+            self._stream([core.PY, "-m", "cover_art.squareart", str(RAW), str(s["file_art_size"])],
                          self._counted("clean", ("art:",)))
         self._stream([core.PY, str(PIPELINE / "cleantitles.py"), str(RAW)])
         if preset:
@@ -1030,7 +1030,7 @@ class DownloadRun:
                       f"cop{'y' if len(dupes_gone) == 1 else 'ies'} went to the Recycle Bin")
         # covers for new songs and songs moved to another album (older songs: Find Better Covers)
         self._set(now="Album covers")
-        self._stream([core.PY, str(PIPELINE / "coverart.py"), run_cfg] + (["--since", str(since)] if since else []))
+        self._stream([core.PY, "-m", "cover_art.coverart", run_cfg] + (["--since", str(since)] if since else []))
         self._step("albums", "done", n_matched)
 
         self._step("genres", "active", 0, n_new)
@@ -1053,7 +1053,7 @@ class DownloadRun:
         return album_log
 
     def _covers(self, job: dict, run_cfg: str) -> str:
-        """Preferences > Find Better Covers (coverart.py --all: a bigger cover for every album, files
+        """Preferences > Find Better Covers (cover_art/coverart.py --all: a bigger cover for every album, files
         rewritten at the file cover size) or, after that size changed, --files-only. Returns the summary."""
         self._step("albums", "active")
         self._set(now="Updating covers in your files" if job["files_only"] else "Looking for full-size covers")
@@ -1069,7 +1069,7 @@ class DownloadRun:
                 said.append(text[len("covers: "):])
             return count(line)
 
-        code = self._stream([core.PY, str(PIPELINE / "coverart.py"), run_cfg, "--files-only" if job["files_only"] else "--all"], on_line)
+        code = self._stream([core.PY, "-m", "cover_art.coverart", run_cfg, "--files-only" if job["files_only"] else "--all"], on_line)
         self._step("albums", "done")
         if code:
             return "Covers stopped with a problem (see the log)"

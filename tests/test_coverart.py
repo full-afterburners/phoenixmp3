@@ -1,4 +1,4 @@
-# coverart.py: full-size master covers (stored once, named by their picture), the sizes made from
+# cover_art/coverart.py: full-size master covers (stored once, named by their picture), the sizes made from
 # them, which source wins, when a file's cover is rewritten, and what tidying may delete. Pictures
 # are made by the bundled ffmpeg in a temp folder.
 import subprocess
@@ -7,7 +7,7 @@ import pytest
 
 import appdata
 import core
-import coverart
+from cover_art import coverart
 from conftest import PIPELINE
 
 FFMPEG = PIPELINE / "bin" / "ffmpeg.exe"

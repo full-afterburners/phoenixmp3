@@ -32,7 +32,7 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    embedded (for AAC it keeps YouTube's own ~128 kbps stream; MP3 is converted at LAME V0).
    Import a Folder copies your files in their own format (converting FLAC/WAV/OGG/Opus/WMA/AIFF to
    the format setting only when the import sheet's "Convert" box is ticked).
-2. `squareart.py` crops the thumbnail to a square at the "Cover size in files" setting (300, 500
+2. `cover_art/squareart.py` crops the thumbnail to a square at the "Cover size in files" setting (300, 500
    or 1000 px), keeping YouTube's untouched thumbnail in `cache/yt-art/` for step 8's covers.
 3. `cleantitles.py` tidies the tags, e.g. "Caamp - Moonsmoke (Official Audio)" becomes
    "Moonsmoke". It only removes repeated artist names and things like "(Official Video)",
@@ -83,14 +83,14 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    same version words), checked by comparing the audio all the way through, so a duet
    version or a live take is never taken for a duplicate. The better-quality copy
    stays; the other goes to the Recycle Bin, and playlist files point at the one kept.
-   Then `coverart.py` gives covers to new songs, songs moved to another album and files
+   Then `cover_art/coverart.py` gives covers to new songs, songs moved to another album and files
    without art. Each album has one full-size "master" cover, kept by the app in the music
    folder's hidden `.phoenixmp3-art/` (named by its picture's hash, `.phxart` so players and
    galleries ignore it): the album's existing one, else the biggest of the files' own art,
    the Cover Art Archive (by release, then release group, 1200 px or the original) and
    YouTube's thumbnail. Each file gets a copy at the "Cover size in files" setting (baseline
    JPEG); `phx_art` / `phx_art_file` on the song say which master and size. Older songs keep
-   their covers until Preferences > Find Better Covers (`coverart.py --all`) runs; a size
+   their covers until Preferences > Find Better Covers (`cover_art/coverart.py --all`) runs; a size
    change offers `--files-only`. Locked covers kept from imported files stay in their files.
 9. `fillgenres.py` gives each song one broad genre from tags, from the short
    list in `genres.txt`. Since 2026-12-01 Last.fm answers only paid (Pro) keys, so the

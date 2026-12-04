@@ -14,7 +14,7 @@
 #    rename an album you already have; its files move and the playlists follow.
 #  - Same name, two albums. One artist, two albums with one name (Weezer's Green and Red): MusicBrainz's
 #    label goes in the name, "Weezer (Green Album)", else the year.
-#  - Covers are coverart.py's (the step after dedupe.py): songs moved to another album, new songs and
+#  - Covers are cover_art/coverart.py's (the step after dedupe.py): songs moved to another album, new songs and
 #    files without art get their album's cover there.
 #  - Fields named in a song's phx_locked (set by hand, or kept from an imported file: identify.py
 #    --keep-tags, stored here first) are never changed here.

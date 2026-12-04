@@ -1,9 +1,9 @@
 # Crops the embedded cover art of every .m4a/.mp3 in a folder to a centred
 # square and shrinks it. YouTube thumbnails are 16:9 and players show art square.
 # The thumbnail as YouTube gave it is kept first (coverart.keep_youtube, by the [video id] in the file
-# name): coverart.py makes the app's full-size cover from it instead of the shrunk copy.
+# name): cover_art/coverart.py makes the app's full-size cover from it instead of the shrunk copy.
 #
-#   python squareart.py <folder> [size]     (size defaults to 500 px)
+#   python -m cover_art.squareart <folder> [size]     (size defaults to 500 px)
 import os
 import re
 import shutil
@@ -14,8 +14,8 @@ from pathlib import Path
 from mutagen.id3 import APIC, ID3, ID3NoHeaderError
 from mutagen.mp4 import MP4, MP4Cover
 
-import coverart
-from coverart import jpeg_size
+from . import coverart
+from .coverart import jpeg_size
 
 SIZE = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 500
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
@@ -71,7 +71,7 @@ def needs_fix(data):
 
 
 def keep_original(path, data):
-    """The thumbnail before it's shrunk, for the app's full-size cover. Losing it only means coverart.py
+    """The thumbnail before it's shrunk, for the app's full-size cover. Losing it only means cover_art/coverart.py
     asks YouTube for it again."""
     m = ID_IN_NAME.search(path.name)
     if m:
