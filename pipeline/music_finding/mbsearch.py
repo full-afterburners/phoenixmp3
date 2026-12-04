@@ -3,13 +3,13 @@
 # findtracks.py then finds each track on YouTube Music. Goes through beets'
 # MusicBrainz client, which keeps to MusicBrainz's rate limit.
 #
-#   python mbsearch.py albums "<text>" ["<artist>"]  albums, EPs and singles matching the text
-#   python mbsearch.py songs "<text>" ["<artist>"]   songs (recordings) matching the text
-#   python mbsearch.py artists "<text>"        artists matching the text
-#   python mbsearch.py discography <artist id> that artist's own albums and EPs
-#   python mbsearch.py editions <album id>     the album's releases (standard, deluxe...)
+#   python -m music_finding.mbsearch albums "<text>" ["<artist>"]  albums, EPs and singles matching the text
+#   python -m music_finding.mbsearch songs "<text>" ["<artist>"]   songs (recordings) matching the text
+#   python -m music_finding.mbsearch artists "<text>"        artists matching the text
+#   python -m music_finding.mbsearch discography <artist id> that artist's own albums and EPs
+#   python -m music_finding.mbsearch editions <album id>     the album's releases (standard, deluxe...)
 #                                              and the one suggested as the default
-#   python mbsearch.py tracks <release id>     one release's album details and track list
+#   python -m music_finding.mbsearch tracks <release id>     one release's album details and track list
 #
 # With an artist, the text must match the title and the artist the artist field;
 # without one the text is matched against everything (titles of covers too).
@@ -219,7 +219,7 @@ def main():
     with_artist = {"albums", "songs"}
     args_ok = len(sys.argv) == 3 or (len(sys.argv) == 4 and sys.argv[1] in with_artist)
     if not args_ok or sys.argv[1] not in COMMANDS:
-        print(json.dumps({"error": "usage: mbsearch.py " + "|".join(COMMANDS) + ' <text or id> ["<artist>"]'}))
+        print(json.dumps({"error": "usage: python -m music_finding.mbsearch " + "|".join(COMMANDS) + ' <text or id> ["<artist>"]'}))
         sys.exit(1)
     config.read()
     try:

@@ -3,7 +3,7 @@
 # place) when the playlist changes between updates.
 import pytest
 
-import missedsongs
+from music_finding import missedsongs
 import myplaylists
 
 SP_PLAYLIST = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"

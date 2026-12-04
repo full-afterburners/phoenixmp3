@@ -14,7 +14,7 @@
 # YouTube search uses (Spotify: the first artist), "credit" the whole credit for the window,
 # "length" in seconds or None. This file holds what both readers share.
 #
-#   python servicelinks.py <link>      prints what a link reads as (for checking a reader)
+#   python -m music_finding.servicelinks <link>      prints what a link reads as (for checking a reader)
 import json
 import re
 import sys
@@ -82,8 +82,8 @@ def seconds(ms) -> int | None:
 
 def service_of(url: str):
     """The reader module for a link, or None when it's neither service."""
-    import applemusiclist
-    import spotifylist
+    from . import applemusiclist
+    from . import spotifylist
     for reader in (spotifylist, applemusiclist):
         if reader.parse(url):
             return reader

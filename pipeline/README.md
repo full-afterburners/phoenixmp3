@@ -171,7 +171,7 @@ A pasted Spotify or Apple Music playlist, album or song link is a `service` down
    pages show only the first 100 songs of a playlist; the run says so when a
    playlist was cut. Spotify's " - 2009 Remaster" title notes are dropped and
    " - Live" becomes "(Live)", so the version check compares like with like.
-   `python servicelinks.py <link>` prints what a link reads as.
+   `python -m music_finding.servicelinks <link>` prints what a link reads as.
 2. `findtracks.py` finds each song like an album's songs found one by one
    (same artist, same version, length within 10 s); songs with no match are
    listed as not found.

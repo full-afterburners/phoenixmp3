@@ -199,7 +199,7 @@ class LookAgain:
                                               "age": x["why"] == "agegated", "id": x.get("skip")} for x in wanted],
                                             ensure_ascii=False), encoding="utf-8")
             core.runlog(f"\nLook again: {core.plural(len(wanted), 'song')}\n")
-            p = subprocess.Popen([core.PY, str(core.PIPELINE / "lookagain.py"), str(LOOK_FILE)], stdout=subprocess.PIPE,
+            p = subprocess.Popen([core.PY, "-m", "music_finding.lookagain", str(LOOK_FILE)], stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                                  env=core.child_env(), creationflags=core.NO_WINDOW, cwd=core.PIPELINE)
             for line in p.stdout:

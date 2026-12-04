@@ -1,7 +1,7 @@
 # Finds the tracks of a MusicBrainz album or song (from mbsearch.py) on YouTube
 # Music, so they can be downloaded without pasting links.
 #
-#   python findtracks.py <tracks.json> [--reupload]
+#   python -m music_finding.findtracks <tracks.json> [--reupload]
 #
 # tracks.json is the output of "mbsearch.py tracks" (an album: {"release", "tracks"})
 # or a list of songs: {"release": null, "tracks": [{"recording_id", "title",
@@ -34,7 +34,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-import findcopy   # also puts the bundled yt-dlp on the path
+from . import findcopy   # also puts the bundled yt-dlp on the path
 import yt_dlp
 
 PAUSE = 1.5       # seconds between YouTube searches, like findcopy.py

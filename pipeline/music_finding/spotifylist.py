@@ -8,7 +8,7 @@
 import re
 import urllib.parse
 
-from servicelinks import PAGE_LIMIT, ReadError, clean_title, fetch, script_json, seconds
+from .servicelinks import PAGE_LIMIT, ReadError, clean_title, fetch, script_json, seconds
 
 SERVICE = "Spotify"
 LINK = re.compile(r"^/(?:intl-[a-z]{2}(?:-[a-z]{2})?/)?(playlist|album|track)/([0-9A-Za-z]{22})/?$")

@@ -56,10 +56,10 @@ import core
 import importfolder
 import librarymove
 import musicinfo
-import missedsongs
+from music_finding import missedsongs
 import myplaylists
 import playlistrun
-import servicelinks
+from music_finding import servicelinks
 import tageditor
 
 PIPELINE = core.PIPELINE
@@ -619,7 +619,7 @@ class DownloadRun:
             self._song(lambda s: s["i"] == i, state="searchfail", note=why)
             return f"  Couldn't search for {title} ({why})"
 
-        self._stream([core.PY, str(PIPELINE / "findtracks.py"), str(FIND_FILE), *(["--reupload"] if gated else [])], on_line)
+        self._stream([core.PY, "-m", "music_finding.findtracks", str(FIND_FILE), *(["--reupload"] if gated else [])], on_line)
         for i in pending:   # findtracks stopped early (crashed): those weren't searched
             self._song(lambda s, i=i: s["i"] == i, state="searchfail", note="the search stopped early")
         self._step("find", "done")

@@ -22,7 +22,7 @@ from contextlib import closing
 from pathlib import Path
 
 import core
-import mbsearch
+from music_finding import mbsearch
 
 PIPELINE = Path(__file__).resolve().parent
 CACHE = PIPELINE / "cache"
@@ -176,7 +176,7 @@ def popular_search(kind: str, text: str, artist: str | None = None) -> list[dict
         found = lastfm_search(kind, text, artist)
         if found:
             return [{**f, "unit": "listeners"} for f in found]
-    import ytmsearch
+    from music_finding import ytmsearch
     return [{**f, "unit": YTM_UNIT[kind]} for f in ytmsearch.search(kind, text, artist)]
 
 

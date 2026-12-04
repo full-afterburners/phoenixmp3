@@ -68,13 +68,13 @@ try:
     import librarydelete  # noqa: E402
     import librarymove  # noqa: E402
     import localplaylists  # noqa: E402
-    import missedsongs  # noqa: E402
+    from music_finding import missedsongs  # noqa: E402
     import myplaylists  # noqa: E402
     import playlistmap  # noqa: E402
     from sound_measuring import playlist as sound_playlist  # noqa: E402
     from sound_measuring import table as sound_table  # noqa: E402
     import tageditor  # noqa: E402
-    import updates  # noqa: E402
+    from music_finding import updates  # noqa: E402
 except Exception:
     # pythonw has no console: without this a broken install would just show nothing at all
     log.exception("the window's parts didn't load")

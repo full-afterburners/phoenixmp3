@@ -12,7 +12,7 @@ import html
 import re
 import urllib.parse
 
-from servicelinks import PAGE_LIMIT, ReadError, clean_title, fetch, script_json, seconds
+from .servicelinks import PAGE_LIMIT, ReadError, clean_title, fetch, script_json, seconds
 
 SERVICE = "Apple Music"
 LINK = re.compile(r"^/([a-z]{2})/(playlist|album|song)/(?:([^/]+)/)?(pl\.[0-9A-Za-z_.-]+|\d+)/?$")

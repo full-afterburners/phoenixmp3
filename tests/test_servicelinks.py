@@ -1,9 +1,9 @@
 # Spotify / Apple Music links: which links are accepted, and Spotify's title notes.
 import pytest
 
-import applemusiclist
-import servicelinks
-import spotifylist
+from music_finding import applemusiclist
+from music_finding import servicelinks
+from music_finding import spotifylist
 
 SP_ID = "37i9dQZF1DXcBWIGoYBM5M"   # 22 characters
 

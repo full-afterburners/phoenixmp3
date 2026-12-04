@@ -3,7 +3,7 @@
 # and why each one was refused (another version, another artist, 14 s longer). The user then picks
 # one or skips the song in the window; nothing is chosen here.
 #
-#   python lookagain.py <songs.json>
+#   python -m music_finding.lookagain <songs.json>
 #
 # songs.json: [{"key", "title", "artist", "artists", "duration", "age", "id"}]; "age": the song's
 # uploads need a YouTube sign-in (age-restricted), so only someone else's upload can be offered,
@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-import findcopy   # also puts the bundled yt-dlp on the path
+from . import findcopy   # also puts the bundled yt-dlp on the path
 import yt_dlp
 
 PAUSE = 1.5   # seconds between songs, like findcopy.py

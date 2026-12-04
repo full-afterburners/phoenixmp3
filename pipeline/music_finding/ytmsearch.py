@@ -33,7 +33,7 @@ def _extractor():
     """yt-dlp's YouTube Music search extractor (one for the window; it's only used under _lock)."""
     global _ie
     if _ie is None:
-        import findcopy
+        from . import findcopy
         _ie = findcopy.searcher(1).get_info_extractor("YoutubeMusicSearchURL")
     return _ie
 

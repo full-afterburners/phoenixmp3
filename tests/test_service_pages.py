@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-import applemusiclist
-import servicelinks
-import spotifylist
-from servicelinks import ReadError
+from music_finding import applemusiclist
+from music_finding import servicelinks
+from music_finding import spotifylist
+from music_finding.servicelinks import ReadError
 
 SP_ID = "37i9dQZF1DXcBWIGoYBM5M"
 

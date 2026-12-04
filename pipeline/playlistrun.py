@@ -100,7 +100,7 @@ def _swap(run, plists: list[dict], songs: dict) -> list[str]:
                               else {"state": "failed", "note": "not available on YouTube, and no other upload matched"}))
         return f"  No other copy found: {names[old]}"
 
-    run._stream([core.PY, str(core.PIPELINE / "findcopy.py"), str(FINDCOPY_FILE)], on_line)
+    run._stream([core.PY, "-m", "music_finding.findcopy", str(FINDCOPY_FILE)], on_line)
     return get
 
 

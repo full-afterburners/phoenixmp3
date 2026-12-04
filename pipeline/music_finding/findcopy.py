@@ -1,6 +1,6 @@
 # Finds another upload of songs YouTube won't serve anymore.
 #
-#   python findcopy.py <songs.json>
+#   python -m music_finding.findcopy <songs.json>
 #
 # songs.json comes from the app: [{"id", "title", "artist", "duration"}].
 # Labels sometimes pull an upload and YouTube Music quietly plays a different
@@ -28,7 +28,7 @@ import urllib.parse
 from difflib import SequenceMatcher
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent / "yt-dlp-master"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "yt-dlp-master"))
 import yt_dlp
 
 VERSION = re.compile(r"\b(remix|mix|edit|live|acoustic|instrumental|extended|version|"
