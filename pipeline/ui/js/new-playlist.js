@@ -17,16 +17,16 @@
   const NP_NOISE = new Set(["a", "an", "the", "and", "with", "of", "for", "to", "some", "songs", "song", "music", "like", "vibes", "vibe", "kind"]);
   // picks: songs you chose; kept/skipped: your answers; batch: the 8 on screen ({id, v: "" | "yes" | "no"}); passed: shown
   // and left unanswered by Others (they come back later); manual: the by-hand list
-  // Running: songs whose measured tempo is within NP_RUN.gap of your pace's steps a minute (or half of it), loud with a
-  // clear beat (ranked in your library). A song measured at HALF your stride is either a fast song the tempo reader halved
-  // (Basket Case at 88) or a slow song (Slow Dancing in the Dark at 89): tempo can't tell them apart, so those also need a
-  // driving, danceable beat (heard dance + pulse, halfDance; songs not heard yet: a very clear beat, halfBeat). cadence 0 = off.
+  // Running: songs felt at your pace's steps a minute (within NP_RUN.gap), loud with a clear beat (ranked in your library).
+  // A song at half your stride works too (two steps a beat) when its beat is driving and danceable (heard dance + pulse,
+  // halfDance; songs not heard yet: a very clear beat, halfBeat). The tempo is the felt one since sound_measuring.basic
+  // VERSION 2 decides the octave (it used to read Basket Case at 88 and Heat Waves at 162). cadence 0 = off.
   const NP_RUN = { start: 165, min: 120, max: 220, gap: .04, energy: .55, beat: .45, halfDance: .45, halfBeat: .6 };
   const NP_PACES = [["Easy jog", 155], ["Steady run", 165], ["Fast run", 175], ["Sprint", 185]];
   function npRunTest(c) {
     const at = (s, k) => Math.abs(s.bpm * k - c) / c <= NP_RUN.gap;
     return s => s.bpm > 0 && s.e >= NP_RUN.energy && s.d >= NP_RUN.beat
-      && (at(s, 1) || at(s, .5) || (at(s, 2) && (s.ls ? s.dn >= NP_RUN.halfDance : s.d >= NP_RUN.halfBeat)));
+      && (at(s, 1) || (at(s, 2) && (s.ls ? s.dn >= NP_RUN.halfDance : s.d >= NP_RUN.halfBeat)));
   }
   const npPaceName = c => (NP_PACES.find(([, v]) => v === c) || [`${c} steps a minute`])[0];
   const NP = { picks: [], kept: [], skipped: new Set(), passed: new Set(), batch: [], held: new Map(), mood: "", words: "", area: null, cadence: 0,

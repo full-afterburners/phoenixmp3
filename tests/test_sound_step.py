@@ -164,6 +164,43 @@ def test_basic_reads_the_tempo_of_a_click_track():
     assert set(m) == set(("sound_bpm", "sound_energy", "sound_bright", "sound_pulse", "sound_modality"))
 
 
+def _drums(bpm, hats=False, seconds=24):
+    """A rock beat: kick on 1 and 3, snare on 2 and 4 (one felt beat apart), hi-hats on every eighth if asked; played
+    a little loosely (±8 ms) over a quiet instrument bed, like a recording (a perfect machine beat alone has a beat
+    clarity no real song has, outside what the octave model was made on)."""
+    from sound_measuring import basic
+    sr, rng = basic.SR, np.random.default_rng(3)
+    t = np.arange(int(seconds * sr)) / sr
+    y = (0.05 * np.sin(2 * np.pi * 220 * t) * (1 + 0.5 * np.sin(2 * np.pi * 0.3 * t)) + 0.02 * rng.normal(size=len(t))).astype(np.float32)
+    beat = 60 / bpm
+    kick = (np.sin(2 * np.pi * 55 * np.arange(int(.12 * sr)) / sr) * np.exp(-np.arange(int(.12 * sr)) / (.03 * sr))).astype(np.float32)
+    snare = (rng.normal(size=int(.1 * sr)) * np.exp(-np.arange(int(.1 * sr)) / (.025 * sr)) * .5).astype(np.float32)
+    hat = (np.diff(rng.normal(size=int(.03 * sr) + 1)) * np.exp(-np.arange(int(.03 * sr)) / (.006 * sr)) * .15).astype(np.float32)
+    k = 0
+    while (k + 1) * beat < seconds - .2:
+        at = max(0, int((k * beat + rng.uniform(-.008, .008)) * sr))
+        part = kick if k % 2 == 0 else snare
+        y[at:at + len(part)] += part
+        if hats:
+            for half in (0, .5):
+                h0 = int((k + half) * beat * sr)
+                y[h0:h0 + len(hat)] += hat
+        k += 1
+    return y
+
+
+@pytest.mark.parametrize("bpm", [176, 186])
+def test_basic_reads_a_fast_punk_beat_at_its_real_speed(bpm):
+    from sound_measuring import basic
+    assert basic.measure(_drums(bpm))["sound_bpm"] == pytest.approx(bpm, rel=.05)   # not half speed
+
+
+@pytest.mark.parametrize("bpm", [80, 90])
+def test_basic_reads_a_slow_beat_with_eighth_hats_at_its_real_speed(bpm):
+    from sound_measuring import basic
+    assert basic.measure(_drums(bpm, hats=True))["sound_bpm"] == pytest.approx(bpm, rel=.05)   # not the hi-hats' double
+
+
 def test_basic_louder_is_more_energy():
     from sound_measuring import basic
     assert basic.measure(_clicks(100, level=0.8))["sound_energy"] > basic.measure(_clicks(100, level=0.1))["sound_energy"]

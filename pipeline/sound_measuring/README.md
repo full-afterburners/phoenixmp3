@@ -43,7 +43,7 @@ Outside users, all at the edges:
 | File | What it does |
 |---|---|
 | `step.py` | The step. Who gets measured (`heard_due`: a download hears new and changed songs; `--upgrade` older listening versions; `--all` everything), one worker per CPU (1-8) with numpy held to one thread each |
-| `basic.py` | The 45-second measurements (`fields.BASIC`) |
+| `basic.py` | The 45-second measurements (`fields.BASIC`). Tempo: the beat from the flux autocorrelation, folded to 60-120 BPM, then `_felt_double()` (a 5-feature logistic: folded tempo, kick repeat at the faster tempo, pulse, kick-to-snare timing, onsets a second) picks that or double. Made on 53 songs with known tempos: `dev/tempo-fix/` (labels.json, experiment.py, with_style.py --export, check_basic.py: 48/53 right, 40 before). VERSION 2 re-measures every song |
 | `stream.py` | `read_song`: ffmpeg into a pipe, read in blocks; keeps only the chosen clips and sums distortion and sub-bass, so an hour-long mix needs no more memory than a short song |
 | `listen.py` | YAMNet ported to numpy (weights in `models/yamnet.npz`), `patch_starts` (one 0.96 s patch in four, at most 90), `Model.hear`, `pack`/`unpack` (half floats, base64), the fixed 32-direction table `models/sound_fp.npz` |
 | `tags.py` | `read_library`, `tag_summary` (shared with the map) |
