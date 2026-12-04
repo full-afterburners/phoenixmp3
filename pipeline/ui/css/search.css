@@ -1,0 +1,47 @@
+/* Get Music's live search results and artist profiles. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* live search results: the whole row opens the result, the artist name inside opens their profile */
+.res.live { position: relative; }
+.res-main { border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; display: block; max-width: 100%; cursor: pointer; }
+.res-main::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.res-main:focus-visible::after { box-shadow: 0 0 0 2px var(--accent); }
+.res.live a, .res.live .chip { position: relative; z-index: 1; }
+.res.live small a { color: var(--ink); text-decoration: none; font-weight: 500; }
+.res.live small a:hover { color: var(--accent); text-decoration: underline; }
+.res .round { border-radius: 50% !important; }
+.artist-filter { display: flex; justify-content: center; }
+.artist-filter .chip button { border: 0; background: none; color: inherit; padding: 0 0 0 2px; cursor: pointer; font-weight: 700; }
+.loading { color: var(--ink-2); padding: 30px 0; text-align: center; display: flex; gap: 10px; align-items: center; justify-content: center; }
+.spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* artist profile */
+.profile-hero { position: relative; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 30px; align-items: center; padding: 26px; margin: 0 0 8px; border-radius: 18px; overflow: hidden; isolation: isolate; }
+.profile-hero .wash { position: absolute; inset: -40px; z-index: -1; background-size: cover; background-position: center; filter: blur(40px) saturate(1.4); opacity: .38; transform: scale(1.1); }
+.profile-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--pane) 0%, color-mix(in srgb, var(--pane) 55%, transparent) 100%); }
+.profile-hero .photo, .profile-hero .art-ph { width: 200px; height: 200px; border-radius: 50%; object-fit: cover; box-shadow: var(--shadow-pop); font-size: 64px; }
+.profile-hero .kind { color: var(--ink-2); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.profile-hero h1 { font-size: 44px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; margin: 4px 0 8px; }
+.profile-hero .facts { color: var(--ink-2); }
+.profile-hero .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+.profile-hero .row { margin-top: 16px; }
+.bio { max-width: 760px; color: var(--ink-2); line-height: 1.55; margin-top: 18px; }
+.bio p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bio.open p { display: block; }
+.bio button { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 2px 0; cursor: pointer; }
+.top-songs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+.top-song { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 8px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; color: inherit; font: inherit; cursor: pointer; border-radius: 0; }
+.top-song:hover { background: var(--hover); }
+.top-song .n { color: var(--ink-3); font-variant-numeric: tabular-nums; text-align: right; }
+.top-song b { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-song small { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tile .owned { position: absolute; top: 8px; left: 8px; }
+.tile .art-wrap { position: relative; }
+.tbl tr.focus td { background: var(--accent-soft); }
+@media (max-width: 900px) {
+  .profile-hero { grid-template-columns: minmax(0, 1fr); text-align: center; justify-items: center; }
+  .profile-hero .tags, .profile-hero .row { justify-content: center; }
+  .profile-hero::after { background: color-mix(in srgb, var(--pane) 60%, transparent); }
+  .top-songs { grid-template-columns: minmax(0, 1fr); }
+}
+

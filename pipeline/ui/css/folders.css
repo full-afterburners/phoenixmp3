@@ -1,0 +1,80 @@
+/* The Music Folders page: one card per folder, matching per folder. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* Music Folders page: one card per music folder (main first), Add under them; matching per folder */
+.mfolder { max-width: 860px; display: flex; flex-direction: column; gap: 14px; }
+.mf-list { display: flex; flex-direction: column; gap: 12px; }
+.mf-folder { padding: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--raised); display: flex; flex-direction: column; gap: 14px; }
+.mf-folder.main { background: linear-gradient(135deg, var(--accent-soft), transparent 55%), var(--raised); }
+.mf-folder.gone { background: linear-gradient(135deg, var(--warn-soft), transparent 55%), var(--raised); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.mf-folder-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; }
+.mf-icon { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-art); }
+.mf-icon .i { width: 28px; height: 28px; }
+.mf-icon.small { background: var(--ink-2); }
+.mf-folder.gone .mf-icon { background: var(--warn); }
+.mf-main { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.mf-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mf-path { font: 600 14.5px ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; min-width: 0; }
+.mf-titlebox { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mf-label-text { font-size: 19px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.mf-path.sub { font-weight: 500; font-size: 12.5px; color: var(--ink-2); }
+.mf-name-btn { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); }
+.mf-name-btn .i { width: 13px; height: 13px; }
+.mf-naming input { height: 32px; min-width: 0; width: min(320px, 100%); border-radius: 8px; border: 1px solid var(--accent); background: var(--raised); color: var(--ink);
+  padding: 0 10px; font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.mf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mf-dl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.mf-dl > .i { width: 16px; height: 16px; color: var(--accent); }
+.mf-dl code { font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--sunk); padding: 2px 7px; border-radius: 5px; color: var(--ink); }
+.mf-actions { margin: 2px 0 0; }
+.mf-match { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.mf-match-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mf-label { font-weight: 700; font-size: 13px; }
+.mf-tree-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.mf-tree-btn .i { width: 13px; height: 13px; transition: transform .15s; }
+.mf-tree-btn[aria-expanded="true"] .i { transform: rotate(90deg); }
+.mf-desc { color: var(--ink-2); }
+.mf-add { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 18px; border-radius: 16px; border: 1.5px dashed var(--line);
+  background: none; color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.mf-add:hover, .mf-add:focus-visible { border-color: var(--accent); background: var(--accent-soft); outline: none; }
+.mf-add > .i { width: 22px; height: 22px; color: var(--accent); }
+.mf-add + .mf-add { margin-top: 10px; }
+.mf-layout .seg { margin-left: 4px; }
+.mf-add b { display: block; font-weight: 700; }
+.mf-add small { color: var(--ink-2); }
+.mf-foot { max-width: 75ch; }
+.mv-from { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; margin: 10px 0 14px; }
+.mv-from code { font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--sunk); padding: 3px 7px; border-radius: 5px; overflow-wrap: anywhere; }
+.ftree { margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--raised); }
+.ft-row { display: grid; grid-template-columns: 22px 16px minmax(0, 1fr) auto auto; align-items: center; gap: 8px;
+  padding: 6px 10px 6px calc(10px + var(--d) * 22px); border-bottom: 1px solid var(--line); }
+.ft-row:last-child { border-bottom: 0; }
+.ft-row:hover { background: var(--hover); }
+.ft-row > .i { width: 16px; height: 16px; color: var(--ink-2); }
+.ft-chev { width: 22px; height: 22px; border: 0; background: none; color: var(--ink-2); border-radius: 6px; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.ft-chev .i { width: 14px; height: 14px; transition: transform .15s; }
+.ft-row.open .ft-chev .i { transform: rotate(90deg); }
+.ft-chev:hover { background: var(--sel); color: var(--ink); }
+.ft-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-mode { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+.ft-mode.m-off { background: var(--sunk); color: var(--ink-2); }
+.ft-mode.m-fill { background: var(--ok-soft); color: var(--ok); }
+.ft-mode.m-full { background: var(--accent-soft); color: var(--accent); }
+.ft-row select { height: 26px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--ink-2); font: inherit; font-size: 12px; max-width: 170px; }
+.ft-row select.own { color: var(--ink); border-color: var(--ink-3); font-weight: 600; }
+.ft-row.dl { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.ft-row.dl > .i { color: var(--accent); }
+.ft-fixed { font-size: 12px; color: var(--ink-2); padding: 0 6px; }
+.scan-top { list-style: none; margin: 4px 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.scan-top li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.scan-top li:last-child { border-bottom: 0; }
+.scan-top li .i { width: 15px; height: 15px; color: var(--ink-2); }
+.scan-top li code { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-top li span { color: var(--ink-2); }
+.scan-top li.more { display: block; color: var(--ink-2); }
+.scan-deep { margin-bottom: 14px; }
+@media (max-width: 640px) { .mf-folder-head { grid-template-columns: minmax(0, 1fr); } .ft-mode { display: none; } .mf-tree-btn { margin-left: 0; } }
+.browse.in-lib { max-width: none; margin-top: 0; }
+.btn.small { height: 26px; padding: 0 9px; font-size: 12px; }
+[hidden] { display: none !important; }   /* .btn, .pref etc. set display, which would beat the hidden attribute */
+a.btn { text-decoration: none; color: inherit; }
+a.btn.primary { color: var(--accent-ink); }
+

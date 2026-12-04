@@ -1,0 +1,32 @@
+/* Preferences. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* preferences */
+.prefs { max-width: 720px; display: flex; flex-direction: column; gap: 22px; }
+.group h3 { font-size: 13px; color: var(--ink-2); font-weight: 600; margin: 0 0 7px 4px; }
+.prefs .group { scroll-margin-top: 52px; }
+.prefs .group h3 { color: var(--ink); font-size: 14px; }
+.group .gdesc { font-size: 12.5px; color: var(--ink-2); margin: -3px 0 9px 4px; max-width: 62ch; }
+#pf-files .card { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.pf-jump { position: sticky; top: -26px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; margin: -8px -6px -6px; padding: 10px 6px 8px; background: var(--pane); }
+.pf-jump button { height: 26px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--raised); color: var(--ink-2); font-size: 12.5px; font-weight: 500; transition: color .12s, background .12s, border-color .12s; }
+.pf-jump button:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink-2) 40%, var(--line)); }
+.pf-jump button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.pf-jump button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card { border-radius: 12px; border: 1px solid var(--line); background: var(--raised); overflow: hidden; }
+.pref { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.pref:last-child { border-bottom: 0; }
+.pref b { font-weight: 600; display: block; }
+.pref small { color: var(--ink-2); display: block; }
+.pref code { font: 11.5px ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--sunk); padding: 1px 5px; border-radius: 4px; }
+.switch { position: relative; width: 38px; height: 22px; flex: none; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--line); transition: background .15s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+.switch input:checked + span { background: var(--ok); }
+.switch input:checked + span::after { transform: translateX(16px); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.range { display: flex; align-items: center; gap: 10px; }
+.range input { accent-color: var(--accent); width: 150px; }
+
+.toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 10px; font-weight: 500; box-shadow: var(--shadow-pop); z-index: 50; max-width: min(90vw, 520px); }
+.mock-tag { font-size: 11px; color: var(--ink-3); }
+

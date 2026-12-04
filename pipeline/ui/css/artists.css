@@ -1,0 +1,41 @@
+/* Artists: tiles ringed in their genre's colour, with a small sound fingerprint. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* artists */
+.avatars { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 22px 16px; }
+.avatar { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; color: inherit; text-align: center; min-width: 0; }
+.avatar img, .avatar .art-ph { width: 100%; max-width: 132px; aspect-ratio: 1; border-radius: 50%; object-fit: cover; box-shadow: var(--shadow-art); }
+.avatar span { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar small { color: var(--ink-2); margin-top: -6px; }
+/* Artists: a ring in the main genre's colour and a small fingerprint on the picture */
+.ar-tile .ar-pic { position: relative; width: 100%; max-width: 132px; display: block; }
+.ar-tile .ar-pic img, .ar-tile .ar-pic .art-ph { box-shadow: 0 0 0 3px var(--ring), var(--shadow-art); transition: transform .16s ease; }
+.ar-tile:hover .ar-pic img, .ar-tile:hover .ar-pic .art-ph { transform: scale(1.03); }
+.ar-fp { position: absolute; right: -6px; bottom: -6px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 6px rgba(0,0,0,.18); line-height: 0; }
+.ar-fp:empty { display: none; }
+.ar-pic .fp-tip { display: none; position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% + 10px); z-index: 6; width: 220px; padding: 10px 12px; border-radius: 10px;
+  background: var(--raised); border: 1px solid var(--line); box-shadow: var(--shadow-pop); line-height: 1.35; text-align: left; font-size: 12px; color: var(--ink); }
+.ar-fp:hover + .fp-tip { display: grid; gap: 6px; }
+/* .avatar span clips and keeps text on one line: not for the picture (the label hangs out of it) or the label */
+.ar-tile .ar-pic, .ar-tile .fp-tip, .ar-tile .fp-tip span { overflow: visible; white-space: normal; max-width: none; font-weight: 400; }
+.ar-tile .fp-tip .fp-bar { overflow: hidden; }
+.fp-tip b { font-size: 12.5px; }
+.fp-tip .fp-say { color: var(--ink-2); }
+.fp-tip small { color: var(--ink-3); font-size: 10.5px; }
+.fp-bars { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 8px; align-items: center; }
+.fp-bars > span:nth-child(odd) { font-size: 11px; color: var(--ink-2); }
+.fp-bar { position: relative; height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.fp-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+.fp-bar::after { content: ""; position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--ink-3); }
+.mini-radar .grid { fill: none; stroke: var(--line); stroke-width: 1; }
+.ar-group { margin-bottom: 8px; }
+.ar-group .section-title { display: flex; align-items: center; gap: 8px; }
+.ar-sound { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 4px 0 8px; }
+.ar-sound:empty { display: none; }
+.ar-card { background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.ar-card h3 { margin: 0 0 8px; font-size: 14px; }
+.ar-like { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; margin-bottom: 8px; }
+.ar-likeone { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; text-decoration: none; color: inherit; min-width: 0; }
+.ar-likeone img, .ar-likeone .art-ph { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; box-shadow: var(--shadow-art); font-size: 20px; transition: transform .14s ease; }
+.ar-likeone:hover img, .ar-likeone:hover .art-ph { transform: scale(1.06); }
+.ar-likeone span { font-weight: 600; font-size: 12.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-likeone small { color: var(--ink-2); font-size: 11px; margin-top: -3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+

@@ -45,6 +45,17 @@ const waitFor = async (expr, ms = 15000) => { for (let t = 0; t < ms; t += 200) 
 await send("Runtime.enable");
 
 check("the library loads", await waitFor(`!!document.querySelector('#view') && !document.querySelector('#view .empty') && document.querySelectorAll('#view .head h1, #view h1').length > 0`, 40000));
+// The page's own css/ and js/ files: a stylesheet served wrong is skipped without any script error.
+const files = await js(`(() => {
+  const links = [...document.querySelectorAll('link[rel=stylesheet][href^="css/"]')].map(l => l.getAttribute('href'));
+  const sheets = [...document.styleSheets].filter(s => s.href && /\\/css\\//.test(s.href));
+  const empty = sheets.filter(s => { try { return !s.cssRules.length; } catch (e) { return true; } }).map(s => s.href);
+  const scripts = [...document.querySelectorAll('script[src^="js/"]')].map(s => s.getAttribute('src'));
+  const loaded = performance.getEntriesByType('resource').filter(r => /\\/js\\/[\\w.-]+\\.js$/.test(r.name) && r.responseStatus !== 404).length;
+  return { links: links.length, sheets: sheets.length, empty, scripts: scripts.length, loaded };
+})()`);
+check("every css/ stylesheet loads with its rules", files.links === files.sheets && !files.empty.length, JSON.stringify(files));
+check("every js/ script loads", files.scripts === files.loaded, `${files.loaded} of ${files.scripts}`);
 
 // One page: go there, let it draw, and report any script error it threw.
 async function visit(label, hash, ready = `document.querySelector('#view').children.length > 0`) {

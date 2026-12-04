@@ -1,0 +1,19 @@
+/* Narrow windows and phones (last, so it overrides the rest). index.html loads the css/ files in a fixed order: later rules win ties. */
+/* ---------- narrow windows / phones ---------- */
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { position: fixed; z-index: 40; inset: 0 auto 0 0; width: 270px; transform: translateX(-102%); transition: transform .22s ease; background: var(--side-solid);
+    padding-top: max(14px, env(safe-area-inset-top, 0px)); box-shadow: var(--shadow-pop); }
+  .app.open .side { transform: none; }
+  .menu-btn { display: inline-flex; }
+  .top { grid-template-columns: auto minmax(0, 1fr) auto; padding-left: max(10px, env(safe-area-inset-left, 0px)); }
+  .lcd { grid-column: 2; }
+  .view { padding: 18px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 18px 12px; }
+  .album-hero, .release .album-hero { grid-template-columns: minmax(0, 1fr); }
+  .album-hero .art { max-width: 220px; }
+  .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .banner { grid-template-columns: minmax(0, 1fr); }
+  .head h1 { font-size: 26px; }
+  .tbl th { top: -18px; }
+}

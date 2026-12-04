@@ -1,0 +1,56 @@
+/* Album grid, download banner, album page, song tables and play buttons. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* album grid */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 22px 18px; }
+.tile { display: flex; flex-direction: column; gap: 7px; text-decoration: none; color: inherit; min-width: 0; }
+.art { aspect-ratio: 1; width: 100%; max-width: 100%; border-radius: var(--r-art); background: var(--sunk); box-shadow: var(--shadow-art); object-fit: cover; display: block; }
+.tile:hover .art { transform: translateY(-2px); box-shadow: var(--shadow-pop); }
+.tile .art { transition: transform .18s ease, box-shadow .18s ease; }
+.tile .t1 { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.tile .t2 { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; margin-top: -4px; }
+.art-ph { display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 28px; letter-spacing: -0.03em; }
+
+/* banner (last download) */
+.banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 16px 18px; border-radius: 14px;
+  background: var(--sunk); border: 1px solid var(--line); margin-bottom: 26px; }
+.stack { display: flex; }
+.stack img { width: 46px; height: 46px; border-radius: 6px; box-shadow: var(--shadow-art); margin-left: -16px; border: 2px solid var(--sunk); object-fit: cover; }
+.stack img:first-child { margin-left: 0; }
+.banner b { font-size: 15px; }
+
+/* album page */
+.album-hero { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; align-items: end; margin-bottom: 26px; }
+.album-hero .art { box-shadow: var(--shadow-pop); }
+/* a big cover shows the small one softened until its sharp size has loaded (cover(al, cls, true)) */
+img.soft { filter: blur(3px); }
+img.sharp { transition: filter .25s ease; }
+.album-hero h1 { font-size: 30px; font-weight: 800; }
+.album-hero .by { font-size: 20px; font-weight: 600; color: var(--accent); text-decoration: none; display: inline-block; margin: 2px 0 6px; }
+.album-hero .meta { color: var(--ink-2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.album-hero .row { margin-top: 16px; }
+.callout { display: flex; gap: 12px; align-items: center; padding: 11px 14px; border-radius: 10px; background: var(--accent-soft); margin-top: 16px; flex-wrap: wrap; }
+.callout b { color: var(--accent); }
+
+/* track / song tables */
+.tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tbl th { text-align: left; font-weight: 600; font-size: 11.5px; color: var(--ink-2); padding: 6px 10px; border-bottom: 1px solid var(--line); position: sticky; top: -26px; background: var(--pane); z-index: 1; white-space: nowrap; user-select: none; }
+.tbl th.sortable { cursor: pointer; }
+.tbl th.sortable:hover { color: var(--ink); }
+.tbl td { padding: 0 10px; height: 38px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
+.tbl tr.r:hover td { background: var(--hover); }
+.tbl .num { color: var(--ink-3); width: 44px; text-align: right; }
+.tbl .dim { color: var(--ink-2); }
+.tbl .time { width: 64px; text-align: right; color: var(--ink-2); }
+.tbl .qual { width: 175px; }   /* fits "FLAC 24-bit/96 kHz" beside the meter */
+.tbl .ttl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tbl .ttl img { width: 30px; height: 30px; border-radius: 4px; flex: none; object-fit: cover; }
+.tbl .ttl span { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+/* play: a button over the cover (or the track number) that shows on hover; double-click plays too */
+.playbtn { display: grid; place-items: center; border: 0; padding: 0; cursor: pointer; color: #fff; background: rgba(0, 0, 0, .55);
+  border-radius: 4px; opacity: 0; transition: opacity .12s; }
+.playbtn svg.i { width: 14px; height: 14px; fill: currentColor; }
+.tbl tr.r:hover .playbtn, .playbtn:focus-visible { opacity: 1; }
+.tbl .delcol { width: 30px; padding: 0 2px; }
+.delbtn { width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); display: grid; place-items: center; opacity: 0; cursor: pointer; }
+.delbtn svg { width: 13px; height: 13px; }
+.tbl tr.r:hover .delbtn, .delbtn:focus-visible { opacity: 1; }
+.delbtn:hover { color: var(--bad); background: var(--bad-soft); }

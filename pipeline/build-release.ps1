@@ -52,13 +52,21 @@ foreach ($pkg in $Packages) {
     New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\$pkg") | Out-Null
     Copy-Item (Join-Path $Pipeline "$pkg\*.py"), (Join-Path $Pipeline "$pkg\README.md") (Join-Path $Stage "pipeline\$pkg")
 }
-# The window's page: index.html, the sample search data and the bundled font (not the tests).
+# The window's page: index.html, the sample search data and the bundled font (not the tests)...
 $UiFiles = "ui\index.html", "ui\demo.json", "ui\fonts\inter-latin-wght-normal.woff2",
            "ui\fonts\inter-latin-ext-wght-normal.woff2", "ui\fonts\OFL.txt"
 foreach ($f in $UiFiles) {
     $dest = Join-Path $Stage "pipeline\$f"
     New-Item -ItemType Directory -Force (Split-Path -Parent $dest) | Out-Null
     Copy-Item (Join-Path $Pipeline $f) $dest
+}
+# ...and the page's stylesheets and scripts (index.html loads them in its own fixed order).
+foreach ($dir in "css", "js") {
+    $src = Join-Path $Pipeline "ui\$dir"
+    if (Test-Path $src) {
+        New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\ui\$dir") | Out-Null
+        Copy-Item (Join-Path $src "*.$dir") (Join-Path $Stage "pipeline\ui\$dir")
+    }
 }
 
 foreach ($dir in "python", "bin", "libs", "yt-dlp-master", "models") {

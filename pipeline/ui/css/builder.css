@@ -1,0 +1,39 @@
+/* Playlist Builder. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* ---------- Playlist Builder ---------- */
+.bl-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+.ex-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.ex-album { width: 260px; position: sticky; top: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 110px); overflow: hidden; }
+.ex-album > * { flex: none; }
+.ex-album > .ex-tracks { flex: 1 1 auto; min-height: 60px; }
+.ex-album[hidden] { display: none; }
+.ex-album .art { width: 100%; }
+.side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px -2px -2px 2px; }
+.side-top > span { font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.side-close { gap: 5px; }
+.side-close svg { width: 13px; height: 13px; }
+.ex-atitle { display: grid; gap: 2px; }
+.ex-atitle b { font-size: 15px; }
+.ex-atitle span { font-size: 12px; color: var(--ink-2); }
+.ex-tracks { overflow-y: auto; min-height: 0; display: grid; align-content: start; }
+.ex-track { display: grid; grid-template-columns: 24px minmax(0, 1fr) 26px; gap: 6px; align-items: center; padding: 3px 2px; border-radius: 6px; font-size: 12.5px; }
+.ex-track:hover { background: var(--hover); }
+.ex-track.cur { background: var(--accent-soft); font-weight: 600; }
+.ex-track span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-play { border: 0; background: none; color: var(--ink-3); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
+.ex-play:hover { color: var(--accent); background: var(--hover); }
+.ex-play svg { width: 12px; height: 12px; }
+.ex-track .bl-add { width: 24px; height: 24px; }
+.bl-tscroll tr.r { cursor: pointer; }
+.ex-x2 { justify-self: end; margin-bottom: -6px; }
+.ex-fp { display: grid; justify-items: center; gap: 4px; }
+.ex-radar .grid { fill: none; stroke: var(--line); }
+.ex-radar text { font-size: 10px; fill: var(--ink-2); font-family: var(--font); }
+.ex-fplegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--ink-2); align-items: center; }
+.ex-fplegend span { display: inline-flex; align-items: center; gap: 5px; }
+.ex-fplegend i { width: 10px; height: 10px; border-radius: 3px; border: 2px solid transparent; display: inline-block; }
+.ex-track small { color: var(--ink-3); font-weight: 400; }
+.ex-viz { position: relative; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.ex-viz .bl-tip { z-index: 4; }
+.ex-eras .tick { font-size: 10.5px; fill: var(--ink-3); font-family: var(--font); }
+.ex-eras .guide { stroke: var(--ink-2); stroke-dasharray: 3 3; }
+.ex-eras { cursor: pointer; display: block; }

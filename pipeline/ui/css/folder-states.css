@@ -1,0 +1,32 @@
+/* The missing-music-folder banner and the first-start setup page. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* the music folder isn't there (a drive unplugged): a strip above the page, the library still browsable */
+.folder-banner { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 0 28px 4px;
+  padding: 10px 12px 10px 14px; border-radius: 12px; background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
+.folder-banner > .i { width: 20px; height: 20px; color: var(--warn); }
+.folder-banner b { display: block; font-weight: 700; }
+.folder-banner small { display: block; color: var(--ink-2); overflow-wrap: anywhere; }
+.folder-banner .row { margin: 0; flex-wrap: nowrap; }
+@media (max-width: 760px) { .folder-banner { grid-template-columns: auto minmax(0, 1fr); margin: 0 16px 10px; } .folder-banner .row { grid-column: 1 / -1; } }
+
+/* first start: the Music Folders page asks where the music lives (setupPage) */
+.mf-setup { width: min(680px, 100%); margin: 4vh auto 0; padding: 32px; border-radius: 20px; border: 1px solid var(--line);
+  background: radial-gradient(900px 360px at 50% -20%, var(--accent-soft), transparent 70%), var(--raised); }
+.mf-setup .logo { display: block; width: 56px; height: 56px; margin-bottom: 18px; }
+.mf-setup h1 { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 8px; }
+.mf-setup .lede { color: var(--ink-2); font-size: 15px; margin: 0 0 22px; max-width: 56ch; }
+.fr-picks { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+.fr-pick { text-align: left; display: grid; gap: 6px; align-content: start; padding: 18px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--raised); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.fr-pick:hover, .fr-pick:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); transform: translateY(-1px); outline: none; }
+.fr-pick .i { width: 22px; height: 22px; color: var(--accent); }
+.fr-pick b { font-size: 16px; font-weight: 700; }
+.fr-pick small { color: var(--ink-2); line-height: 1.45; }
+.fr-pick.main { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.fr-done code { font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--sunk); padding: 2px 6px; border-radius: 5px; overflow-wrap: anywhere; }
+.fr-done p { margin: 0 0 10px; }
+.fr-done .row { margin-top: 22px; }
+.fr-msg { color: var(--bad); margin-top: 14px; min-height: 1.2em; }
+@media (max-width: 560px) { .fr-picks { grid-template-columns: 1fr; } .mf-setup { padding: 20px; } .mf-setup h1 { font-size: 28px; } }
+.pcard b { font-size: 14px; display: block; }
+.pcard .row { margin-top: 6px; }
+
