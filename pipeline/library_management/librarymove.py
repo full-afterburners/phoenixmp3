@@ -14,6 +14,8 @@ import os
 import shutil
 from pathlib import Path
 
+import core
+
 SPACE_MARGIN = 200 * 1024 * 1024   # bytes left free on the new drive
 TMP_SUFFIX = ".phx-copying"
 
@@ -95,7 +97,7 @@ def copy(src: Path, dest: Path, progress=None, check_stop=None) -> dict:
             target.parent.mkdir(parents=True, exist_ok=True)
             tmp = target.with_name(target.name + TMP_SUFFIX)
             shutil.copy2(f, tmp)
-            os.replace(tmp, target)
+            core.replace_file(tmp, target)
             copied += 1
         if progress:
             progress(n, len(files))

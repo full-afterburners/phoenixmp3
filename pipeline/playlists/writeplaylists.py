@@ -19,6 +19,8 @@ from pathlib import Path
 from beets import config
 from beets.library import Library
 
+import core
+
 ID_RE = re.compile(r"(?:v=|youtu\.be/)([0-9A-Za-z_-]{11})")
 
 
@@ -78,7 +80,7 @@ def relink(moves: dict, out_root: Path) -> int:
         if out != lines:
             tmp = m3u.with_suffix(".m3u8.tmp")
             tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
-            os.replace(tmp, m3u)
+            core.replace_file(tmp, m3u)
     return changed
 
 
@@ -105,7 +107,7 @@ def unique_lines(out_root: Path) -> int:
         if out != lines:
             tmp = m3u.with_suffix(".m3u8.tmp")
             tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
-            os.replace(tmp, m3u)
+            core.replace_file(tmp, m3u)
     return removed
 
 
@@ -130,7 +132,7 @@ def drop(paths, out_root: Path) -> int:
         if out != lines:
             tmp = m3u.with_suffix(".m3u8.tmp")
             tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
-            os.replace(tmp, m3u)
+            core.replace_file(tmp, m3u)
     return removed
 
 

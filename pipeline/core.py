@@ -10,6 +10,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 import urllib.parse
 from contextlib import closing
 from pathlib import Path
@@ -422,7 +423,7 @@ def backup_library(s) -> Path | None:
     tmp.unlink(missing_ok=True)
     with closing(sqlite3.connect(f"file:{LIBRARY_DB.as_posix()}?mode=ro", uri=True)) as src, closing(sqlite3.connect(tmp)) as out:
         src.backup(out)
-    os.replace(tmp, dest / "library.db")
+    replace_file(tmp, dest / "library.db")
     for f in BACKUP_FILES:
         p = PIPELINE / f
         if p.is_file():
@@ -470,12 +471,30 @@ def _songs_found(root: Path) -> bool:
     return False
 
 
+REPLACE_TRIES = 10    # os.replace attempts while a file is briefly locked
+REPLACE_WAIT = 0.05   # seconds, growing each try: about 2 s in all, so a save never hangs for long
+
+
+def replace_file(src, dst) -> None:
+    """os.replace that waits out Windows' brief locks: antivirus and the search indexer open a file
+    that was just written for a moment, and replacing it then fails with "Access is denied". Only that
+    is retried; any other error, or a lock that outlasts the tries, is raised."""
+    for attempt in range(1, REPLACE_TRIES + 1):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == REPLACE_TRIES:
+                raise
+            time.sleep(REPLACE_WAIT * attempt)
+
+
 def save_settings(s):
     # Write then rename: reading a half-written file would fall back to the defaults,
     # and the next save would keep those (the new window reads settings from other threads).
     tmp = SETTINGS_FILE.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(s, indent=2), encoding="utf-8")
-    os.replace(tmp, SETTINGS_FILE)
+    replace_file(tmp, SETTINGS_FILE)
 
 
 def write_run_config(s):

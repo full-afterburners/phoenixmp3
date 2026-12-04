@@ -13,7 +13,6 @@
 # Both files are in cache/ (gitignored); writes are atomic and under one lock (the download
 # thread and the look-again thread both write).
 import json
-import os
 import subprocess
 import threading
 import time
@@ -42,7 +41,7 @@ def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    core.replace_file(tmp, path)
 
 
 def songs() -> list[dict]:

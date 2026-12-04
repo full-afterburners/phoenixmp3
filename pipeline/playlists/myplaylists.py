@@ -8,7 +8,6 @@
 # compared with what its last update found (missedsongs.known_places). update_jobs() turns an
 # Update into downloads: one "playlists" job for the YouTube ones, a "service" job per other link.
 import json
-import os
 import threading
 
 import core
@@ -55,7 +54,7 @@ def _remember_title(url: str, title: str) -> None:
             TITLES.parent.mkdir(exist_ok=True)
             tmp = TITLES.with_suffix(".tmp")
             tmp.write_text(json.dumps(titles, ensure_ascii=False, indent=1), encoding="utf-8")
-            os.replace(tmp, TITLES)
+            core.replace_file(tmp, TITLES)
         except OSError:
             pass   # only a nicer name; the next check tries again
 
@@ -81,7 +80,7 @@ def _write(lines: list[str]) -> None:
     f = installdir.playlists_file()
     tmp = f.with_suffix(".txt.tmp")
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    os.replace(tmp, f)   # all or nothing
+    core.replace_file(tmp, f)   # all or nothing
 
 
 def _check_url(url) -> str:

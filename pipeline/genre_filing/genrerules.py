@@ -17,6 +17,8 @@ from pathlib import Path
 
 import yaml
 
+import core
+
 from . import fillgenres as fg
 
 PIPELINE = Path(__file__).resolve().parents[1]
@@ -88,7 +90,7 @@ def clean_rules(rules) -> dict:
 def _write(path: Path, text: str) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)   # all or nothing, so a crash can't leave half a file
+    core.replace_file(tmp, path)   # all or nothing, so a crash can't leave half a file
 
 
 def write_rules(folder: Path, rules: dict) -> None:

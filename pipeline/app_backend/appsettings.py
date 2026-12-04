@@ -273,7 +273,7 @@ def restore_library(replace: bool = False) -> dict:
     for name in ("library.db",) + core.BACKUP_FILES:
         here = core.PIPELINE / name
         if (src / name).is_file() and here.exists() and name not in ("settings.json", "app-prefs.json"):
-            os.replace(here, here.with_name(f"{here.stem}-before-{stamp}{here.suffix}"))
+            core.replace_file(here, here.with_name(f"{here.stem}-before-{stamp}{here.suffix}"))
     shutil.copy2(src / "library.db", core.LIBRARY_DB)
     for name in core.BACKUP_FILES:
         if name in ("settings.json", "app-prefs.json") or not (src / name).is_file():
@@ -444,7 +444,7 @@ def start_fresh(path: str) -> dict:
         pass
     if core.LIBRARY_DB.exists():
         backup = core.LIBRARY_DB.with_name(f"library-before-{time.strftime('%Y%m%d-%H%M%S')}.db")
-        os.replace(core.LIBRARY_DB, backup)
+        core.replace_file(core.LIBRARY_DB, backup)
     s.update(output_dir=core.store_dir(p), downloads_dir=NEW_DOWNLOADS, library_id="")
     core.save_settings(s)
     try:
@@ -483,7 +483,7 @@ def _save_pref(key: str, value: str | int) -> dict:
     prefs = {**_app_prefs(), key: value}
     tmp = APP_PREFS.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(prefs, indent=2), encoding="utf-8")
-    os.replace(tmp, APP_PREFS)
+    core.replace_file(tmp, APP_PREFS)
     return get()
 
 

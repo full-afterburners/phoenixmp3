@@ -6,7 +6,6 @@
 # (art_bytes, for app.pyw's /art/ route), not sent inside the library data.
 import hashlib
 import json
-import os
 import re
 import sqlite3
 import subprocess
@@ -241,7 +240,7 @@ def art_bytes(kind: str, key: str, size: str) -> bytes | None:
     tmp = out.with_suffix(f".{threading.get_ident()}.tmp")
     tmp.write_bytes(jpg)
     try:
-        os.replace(tmp, out)
+        core.replace_file(tmp, out)
     except OSError:   # another thread made the same size at the same time; theirs will do
         tmp.unlink(missing_ok=True)
     return jpg
@@ -277,7 +276,7 @@ def cover_for(path: Path) -> str | None:
         tmp = cached.with_suffix(f".{threading.get_ident()}.tmp")
         tmp.write_bytes(jpg)
         try:
-            os.replace(tmp, cached)
+            core.replace_file(tmp, cached)
         except OSError:   # Windows: someone else is writing or reading the same picture; theirs will do
             tmp.unlink(missing_ok=True)
     try:

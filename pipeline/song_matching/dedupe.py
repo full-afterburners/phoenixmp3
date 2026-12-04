@@ -200,7 +200,7 @@ def main() -> int:
             CACHE.parent.mkdir(exist_ok=True)
             tmp = CACHE.with_suffix(".tmp")
             tmp.write_text(json.dumps(distinct), encoding="utf-8")
-            os.replace(tmp, CACHE)
+            core.replace_file(tmp, CACHE)
         except OSError as e:
             print(f"  dupe: couldn't save {CACHE.name} ({e}); the pairs are compared again next run", flush=True)
     if removed:

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app_backend import appdata
 from . import myplaylists
-from core import load_settings
+from core import load_settings, replace_file
 from .writeplaylists import m3u_line, safe_name
 
 MAX_SONGS = 20000
@@ -109,7 +109,7 @@ def save(name: str, ids, replace: bool = False) -> dict:
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".m3u8.tmp")
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    os.replace(tmp, f)
+    replace_file(tmp, f)
     return {"name": f.stem, "songs": (len(lines) - 1) // 2}
 
 

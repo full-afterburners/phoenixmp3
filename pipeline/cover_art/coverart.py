@@ -154,7 +154,7 @@ def store(data: bytes, root: Path, keep: int) -> str:
         path.parent.mkdir(exist_ok=True)
         tmp = path.with_suffix(f".{os.getpid()}.tmp")
         tmp.write_bytes(jpg)
-        os.replace(tmp, path)
+        core.replace_file(tmp, path)
     return h
 
 
