@@ -1,6 +1,6 @@
 # Downloads for the new app window (app.pyw), run in the background while the window
 # polls status(). A download started while one runs waits in a queue. Kinds:
-#  - "links": YouTube links (a song or playlist), like the classic window's Download.
+#  - "links": YouTube links (a song or playlist) pasted into Get Music.
 #  - "album": songs picked on an album page of the search. findtracks.py finds each
 #    on YouTube Music first; "found" ones are downloaded, "unsure" ones (MusicBrainz
 #    has no length, so only title and artist matched) wait for the user to say
@@ -755,7 +755,7 @@ class DownloadRun:
                     x["note"] = AGE_FAIL if age else "not available on YouTube (no other upload was looked for this time)"
 
     def _download(self, targets: list[str], s: dict, known_only: bool = False, retry: bool = False) -> dict:
-        """yt-dlp on the targets, with the classic window's options. Returns {"songs", "blocked", "dead"}.
+        """yt-dlp on the targets, with the download settings (format, archive, pause). Returns {"songs", "blocked", "dead"}.
         known_only: a playlist lists every song it has had; only new ones (already in the list) get a row.
         retry: songs YouTube won't serve (unavailable or age-restricted) are looked for elsewhere afterwards,
         so they show as "retry" instead of failed until that's done."""
@@ -854,7 +854,7 @@ class DownloadRun:
                           "-o", str(RAW / "%(title)s [%(id)s].%(ext)s"),
                           "--", *targets], on_line, ytdlp=True)   # "--": a link can never be read as an option
         except Stopped:
-            core.record_unavailable(ytlog)   # like the classic window: songs YouTube won't serve aren't retried
+            core.record_unavailable(ytlog)   # even when stopped: songs YouTube won't serve aren't retried
             raise
         finish_current()
         self._step("download", "done", st["total"])
@@ -1237,7 +1237,7 @@ class DownloadRun:
             if job["kind"] == "playlists":
                 plan = playlistrun.check(self, job)
                 plists, targets = plan["plists"], plan["targets"]
-                if not targets and not core.raw_songs():   # like the classic window: nothing to download or tag
+                if not targets and not core.raw_songs():   # nothing to download or tag: skip those steps
                     for k in ("download", "clean", "tag", "albums", "genres", "sound"):
                         self._step(k, "skipped")
                     if s["playlist_files"] and plists:
@@ -1311,7 +1311,7 @@ class DownloadRun:
                     "disc": t[i].get("disc"), "n": t[i].get("n")} for i, v in get if t[i].get("recording_id")]}
             core.clean_raw()
             self._check()
-            # Always, like the classic window, even with nothing new: prunelib forgets deleted songs
+            # Always, even with nothing new: prunelib forgets deleted songs
             # and fillgenres backfills Last.fm tags for older songs on every run.
             tagged = self._tag(s, run_cfg, preset, keep=s["keep_tags"] and job["kind"] == "import")
             if imported:

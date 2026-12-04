@@ -3868,7 +3868,7 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
   // The map comes from playlistmap.py (Python builds it once per library change): areas named after their tags,
   // positions for three layouts, each song's similar songs, and how it sounds (energy, brightness, beat, mood,
   // BPM; ranked within YOUR library). Playlists are saved as .m3u8 files in the music folder's Playlists.
-  // e energy, m mood (darker..brighter), t tempo, d beat: ranks 0-1 within this library; heard by soundtags.py
+  // e energy, m mood (darker..brighter), t tempo, d beat: ranks 0-1 within this library; heard by sound_measuring/listen.py
   // (listening on): v vocals, r rap/spoken, el electronic (low = acoustic), dn danceable
   const HEARD_KEYS = ["v", "r", "el", "dn"];
   const MOODS = {
@@ -5131,7 +5131,7 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
           h("button", { class: "btn ghost small", type: "button", onclick: () => startDownload({ kind: "playlists", urls: [p.url] }) }, "Update"),
           h("button", { class: "btn ghost small", type: "button", onclick: () => removePlaylistSheet(p) }, "Remove"))));
   }
-  function checkPlaylists() {   // one at a time like the classic window, each card redrawn as its answer comes
+  function checkPlaylists() {   // one at a time (each asks YouTube), each card redrawn as its answer comes
     plChecking = true;
     const next = () => {
       const p = L.playlists.find(x => !plChecks.has(x.url));
@@ -5346,7 +5346,7 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
       () => { out.textContent = "Not available"; });
     return out;
   }
-  // Preferences > Listen Again: soundfeatures.py --upgrade as a "sound" job, for songs heard by an older
+  // Preferences > Listen Again: sound_measuring.step --upgrade as a "sound" job, for songs heard by an older
   // listening version (an app update; downloads only hear new songs). Never greyed out: with none left it
   // offers to listen to every song again. Needs "Listen for vocals and instruments" on.
   function listenAgain() {

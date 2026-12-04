@@ -1,6 +1,6 @@
 # Synced Playlists for the new app window (app.pyw): the YouTube, Spotify and Apple Music
-# playlists saved in playlists.txt (in the pipeline folder; installdir.py moves an older one there), the same file the classic window and
-# its "Add or remove Synced Playlists" button use. One link per line; a short "# Name"
+# playlists saved in playlists.txt (in the pipeline folder; installdir.py moves an older one there).
+# One link per line; a short "# Name"
 # comment right above a link is its name. Adding appends "# Name" + the link, removing
 # takes out the link and its name line, and every other line (your own comments, the
 # instructions at the top) stays as it was. check() says which songs are new: yt-dlp lists a

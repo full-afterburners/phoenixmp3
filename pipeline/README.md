@@ -103,7 +103,7 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    `source` picks song, album or artist tags first; `family: sound` regroups
    sub-genres by name and `moves` re-parents chosen genres (see the comments in
    `config.yaml` and `fillgenres.py`). Each song's Last.fm tags are kept in the
-   library (`lastfm_*` fields), so `fillgenres.py <run-config> --refile
+   library (`lastfm_*` fields), so `python -m genre_filing.fillgenres <run-config> --refile
    [--since <unix time>]` can re-file genres with new settings without asking
    Last.fm again. Genre settings saved in the new window go to `my-genres.txt`
    and `my-genres.yaml` (personal, so updates don't overwrite them), which win
@@ -143,7 +143,7 @@ The app shows a short summary. Everything each step prints goes to `last-run.log
 
 Albums and songs can be found by name instead of a YouTube link:
 
-1. `mbsearch.py albums|songs "<text>" ["<artist>"]` searches MusicBrainz
+1. `python -m music_finding.mbsearch albums|songs "<text>" ["<artist>"]` searches MusicBrainz
    (`artists` + `discography` browse an artist; `editions` lists an album's
    releases with a suggested standard edition; `tracks <release id>` gives the
    track list). Results are JSON; the user picks one, since another artist's
@@ -215,7 +215,7 @@ gets tagged on the next run.
 
 ## The Playlist Builder
 
-`sound	able.py` and `sound_measuring\playlist.py` are the ready-to-use form of everything measured (read-only, cached in
+`sound_measuring\table.py` and `sound_measuring\playlist.py` are the ready-to-use form of everything measured (read-only, cached in
 `cache/soundmodel.npz` until the library changes): one row per song with its whole-song
 sound numbers and the map's tag summary, each ranked within your library. Asked about a
 playlist (`Api.playlist_model`), it learns that playlist from its songs against the rest
@@ -390,8 +390,9 @@ In `pipeline\`:
   Delete a line to search for that song again.
 - `library.db` is beets' database.
 - `python\`, `bin\` (ffmpeg, ffprobe, deno, fpcalc), `libs\` (beets and its
-  libraries) and `yt-dlp-master\` are the bundled dependencies. The libraries are
-  built for Python 3.11 and won't load in other versions.
+  libraries), `yt-dlp-master\` and `models\` (the listening model, YAMNet) are the
+  bundled dependencies. The libraries are built for Python 3.11 and won't load in
+  other versions. `models\sound_fp.npz` is in git; the rest comes from a release zip.
 
 ## Updating yt-dlp
 
@@ -422,5 +423,6 @@ It writes `dist\phoenixmp3-v1.4.zip` with everything bundled, and stops if any
 personal file or your Windows user path ends up in it. Upload the zip as a new
 release on GitHub.
 
-If you set this up on a new PC, clone the repo and copy `python\`, `bin\`, `libs\`
-and `yt-dlp-master\` from a release zip into `pipeline\`.
+If you set this up on a new PC, clone the repo and copy `python\`, `bin\`, `libs\`,
+`yt-dlp-master\` and `models\yamnet.npz` + `models\yamnet_class_map.csv` from a release
+zip into `pipeline\`.

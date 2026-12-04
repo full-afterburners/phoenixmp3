@@ -11,7 +11,7 @@ your phone, an iPod or any other player.
 ## Getting it
 
 Go to the Releases section on the right side of this page, open the newest one, and
-download the big zip file under Assets (around 150 MB). Don't use the green "Code"
+download the big zip file under Assets (around 160 MB). Don't use the green "Code"
 button or the "Source code" zips. Those don't have the stuff the app needs to run.
 
 Before you unzip it, right-click the zip, go to Properties and tick "Unblock" at the
@@ -79,8 +79,11 @@ and only songs it hasn't looked for before are searched for on YouTube Music.
 
 ## Looking through it
 
-- **Albums** opens on a wall of every cover, sorted by colour (or switch to a grid). Click one to
-  see it, play it or open the album. Complete Albums lights up the albums you have every song of.
+- **Albums** opens on a wall of every cover, sorted by colour (or switch to a grid, or the Record
+  Shelf: one box per genre to flip through like records). Click one to see it, play it or open the
+  album. Complete Albums lights up the albums you have every song of. Leave the wall alone for a few
+  minutes (or press Wall Show) and it fills the screen and drifts slowly, like a screensaver;
+  Preferences > Appearance sets when and how fast.
 - **Artists** shows everyone in your library, ringed in their main genre's colour. An artist's page
   has their albums, their sound compared with the rest of your library, and who they sound like.
 - **Songs** lists every song with its audio quality (format and bitrate, e.g. "AAC 128 kbps", which is
@@ -91,6 +94,8 @@ and only songs it hasn't looked for before are searched for on YouTube Music.
 - **Explore** puts every song on a map where songs that sound alike sit together, and has a
   table, a timeline of genres by year, an artist map, a genre treemap and sound comparisons. phoenixmp3
   listens to each song once (tempo, energy, mood, vocals, rap, acoustic, electronic, dance) to place it.
+  When an update listens more closely, Preferences > Listen Again has the songs you already have
+  heard again.
 
 ## Playlists
 

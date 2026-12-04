@@ -322,8 +322,8 @@ class Api:
         return _logged("reading settings", appsettings.get)
 
     def _not_downloading(self) -> None:
-        # Like the classic window, which locks Settings while it works: the page would show
-        # settings the running download isn't using.
+        # Settings are locked while a download runs: the page would show settings the running
+        # download isn't using.
         if self._downloads.running():
             raise ValueError("a download is running; change settings when it's finished")
 
