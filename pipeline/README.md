@@ -364,7 +364,13 @@ In `pipeline\`:
 - `playlists.txt` is the list of saved playlist links (it used to sit next to
   the exe and is moved here once). `READ ME.txt` and `THIRD-PARTY-NOTICES.txt`
   are here too in a release; Preferences > About opens them.
-- `app.pyw` is the app; `core.py` has what its parts share.
+- `app.pyw` is the app; `core.py` has what its parts share. The rest of the code is
+  in one folder per part, each with a README of its own: `song_matching\` (what each
+  song is, which album), `genre_filing\`, `cover_art\`, `sound_measuring\`,
+  `music_finding\` (searches, Spotify / Apple Music links, other uploads, yt-dlp
+  updates), `playlists\`, `library_management\` (import, scan, edits, delete, move)
+  and `app_backend\` (the window's data, settings, search pages and the job runner).
+  A step runs as `python -m <folder>.<module>` from `pipeline\`.
 - `config.yaml` is the beets config. The app writes `run-config.yaml` from its
   settings on every run and passes it to beets on top of this.
 - `settings.json` holds the app settings.
