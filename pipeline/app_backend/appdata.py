@@ -23,7 +23,7 @@ import core
 from cover_art import coverart
 import installdir
 
-PIPELINE = Path(__file__).resolve().parent
+PIPELINE = Path(__file__).resolve().parents[1]
 MUSIC = PIPELINE.parent
 CACHE = PIPELINE / "cache"
 COVERS = CACHE / "covers"
@@ -466,7 +466,7 @@ def genre_albums(tag: str) -> list[dict]:
     """Popular albums for a genre tag (title, artist, cover URL; "id" = release group from
     ListenBrainz), cached for 30 days: Last.fm's with the user's own Pro key, else ListenBrainz's
     (opendata.tag_albums). Raises OSError/ValueError if neither can be reached; the page shows that."""
-    import opendata
+    from . import opendata
     cache = _albums_cache()
     hit = cache.get(tag)
     if hit and time.time() - hit["at"] < ALBUMS_MAX_AGE:

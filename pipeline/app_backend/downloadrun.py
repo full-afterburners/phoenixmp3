@@ -51,11 +51,11 @@ import threading
 import time
 from pathlib import Path
 
-import appsettings
+from . import appsettings
 import core
 from library_management import importfolder
 from library_management import librarymove
-import musicinfo
+from . import musicinfo
 from music_finding import missedsongs
 from playlists import myplaylists
 from playlists import playlistrun

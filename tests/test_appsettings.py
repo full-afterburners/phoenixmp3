@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-import appsettings
+from app_backend import appsettings
 
 
 @pytest.fixture

@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-import appdata
+from app_backend import appdata
 import core
 from cover_art import coverart
 from conftest import PIPELINE

@@ -281,7 +281,7 @@ def write_file_art(item, jpg: bytes | None) -> None:
     from beets import config
     from mediafile import MediaFile
 
-    import appdata
+    from app_backend import appdata
     mf = MediaFile(os.fsdecode(item.path), id3v23=config["id3v23"].get(bool))   # MP3s: ID3v2.3 for older players (iPods)
     if jpg:
         mf.art = jpg

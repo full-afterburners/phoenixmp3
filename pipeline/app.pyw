@@ -57,13 +57,13 @@ def tell(text: str, ask: bool = False) -> bool:
 try:
     import webview  # noqa: E402  (needs libs on sys.path)
 
-    import appdata  # noqa: E402
-    import appsettings  # noqa: E402
+    from app_backend import appdata  # noqa: E402
+    from app_backend import appsettings  # noqa: E402
     import core  # noqa: E402
-    import downloadrun  # noqa: E402
+    from app_backend import downloadrun  # noqa: E402
     from genre_filing import genrerules  # noqa: E402
     import installdir  # noqa: E402
-    import musicinfo  # noqa: E402
+    from app_backend import musicinfo  # noqa: E402
     from library_management import importfolder  # noqa: E402
     from library_management import librarydelete  # noqa: E402
     from library_management import librarymove  # noqa: E402

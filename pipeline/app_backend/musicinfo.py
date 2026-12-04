@@ -24,7 +24,7 @@ from pathlib import Path
 import core
 from music_finding import mbsearch
 
-PIPELINE = Path(__file__).resolve().parent
+PIPELINE = Path(__file__).resolve().parents[1]
 CACHE = PIPELINE / "cache"
 MAX_AGE = 7 * 24 * 3600
 PROFILE_PAGES = 3          # 300 release groups is plenty for a profile and keeps big artists to a few seconds
@@ -249,7 +249,7 @@ def popular_first(kind: str, popular: list[dict], rows: list[dict]) -> list[dict
 
 def _library_artist_ids() -> set[str]:
     """MusicBrainz ids of the artists in your library (read-only), so they rank first."""
-    import appdata
+    from . import appdata
     if not appdata.has_library():
         return set()
     try:
@@ -393,7 +393,7 @@ def _recordings(mbid: str) -> dict[str, str]:
 
 def _open_extras(mbid: str, a: dict, profile: dict) -> None:
     """Fills what Last.fm didn't from open data (opendata.py); each part fails on its own."""
-    import opendata
+    from . import opendata
     if not profile["tags"]:
         profile["tags"] = _mb_tags(a)
     parts = [("bio", "no bio", lambda: opendata.wikipedia_bio(a.get("url_relations"))),

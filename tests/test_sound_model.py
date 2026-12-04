@@ -6,7 +6,7 @@ import sqlite3
 import numpy as np
 import pytest
 
-import appdata
+from app_backend import appdata
 from sound_measuring import fields, tags
 from sound_measuring import listen as soundtags
 from sound_measuring import playlist as sm

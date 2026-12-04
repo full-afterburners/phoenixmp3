@@ -41,14 +41,13 @@ Copy-Item $Exe $Stage
 Copy-Item (Join-Path $Root "README.md") (Join-Path $Stage "pipeline\READ ME.txt")
 
 # Only these files from pipeline\, so nothing personal gets copied.
-$Code = "app.pyw", "core.py", "installdir.py", "make_notices.py", "config.yaml", "genres.txt", "icon.ico", "README.md",
-        "appdata.py", "appsettings.py", "musicinfo.py", "opendata.py", "downloadrun.py"
+$Code = "app.pyw", "core.py", "installdir.py", "make_notices.py", "config.yaml", "genres.txt", "icon.ico", "README.md"
 foreach ($f in $Code) { Copy-Item (Join-Path $Pipeline $f) (Join-Path $Stage "pipeline") }
 # Our own beets plugins (config.yaml's pluginpath)
 New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\beetsplugins") | Out-Null
 Copy-Item (Join-Path $Pipeline "beetsplugins\versionguard.py") (Join-Path $Stage "pipeline\beetsplugins")
 # The subsystems: one folder each with its own README, steps run as python -m <folder>.<module>
-$Packages = "sound_measuring", "cover_art", "genre_filing", "music_finding", "playlists", "library_management", "song_matching"
+$Packages = "sound_measuring", "cover_art", "genre_filing", "music_finding", "playlists", "library_management", "song_matching", "app_backend"
 foreach ($pkg in $Packages) {
     New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\$pkg") | Out-Null
     Copy-Item (Join-Path $Pipeline "$pkg\*.py"), (Join-Path $Pipeline "$pkg\README.md") (Join-Path $Stage "pipeline\$pkg")

@@ -10,7 +10,7 @@ import os
 from contextlib import closing
 from pathlib import Path
 
-import appdata
+from app_backend import appdata
 from . import myplaylists
 from core import load_settings
 from .writeplaylists import m3u_line, safe_name

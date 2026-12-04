@@ -1,5 +1,5 @@
 """How a crashed step is named in the window's problem list (DownloadRun._stream)."""
-import downloadrun
+from app_backend import downloadrun
 
 
 def test_script_run_by_path_is_named_by_its_file():

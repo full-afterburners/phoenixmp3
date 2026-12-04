@@ -13,7 +13,7 @@ from contextlib import closing
 from ctypes import wintypes
 from pathlib import Path
 
-import appdata
+from app_backend import appdata
 import core
 from playlists import writeplaylists
 

@@ -226,10 +226,10 @@ def preview(kind: str, ref) -> dict:
     kind "caa": ref is a MusicBrainz release group; "song": ref is a library song id."""
     from cover_art import coverart
     if kind == "caa":
-        import musicinfo
+        from app_backend import musicinfo
         return {"preview": small(coverart.caa("release-group", musicinfo.check_id(ref), coverart.GOOD_PX))}
     if kind == "song":
-        import appdata
+        from app_backend import appdata
         from mediafile import MediaFile
         try:
             art = appdata.master_of(song_id(ref)) or MediaFile(str(appdata.song_file(song_id(ref)))).art

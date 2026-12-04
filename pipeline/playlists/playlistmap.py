@@ -22,7 +22,7 @@ from contextlib import closing
 
 import numpy as np
 
-import appdata
+from app_backend import appdata
 from sound_measuring import tags as sound_tags
 
 CACHE = appdata.CACHE / "playlistmap.json"

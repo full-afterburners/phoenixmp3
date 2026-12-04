@@ -30,7 +30,7 @@ import mutagen
 from mediafile import MediaFile
 from mutagen.id3 import COMM, ID3
 
-import appdata
+from app_backend import appdata
 import core
 from . import librarydelete
 from song_matching import tagnames

@@ -1,7 +1,7 @@
 # appdata.guests(): a song's featured artists for the window (Explore's Artists pane draws them as
 # credits). beets keeps every credited artist in the multi-value fields artists / mb_artistids, joined
 # by its delimiter; the first is the song's own artist, the rest are its guests.
-from appdata import guests
+from app_backend.appdata import guests
 
 SEP = "\\␀"   # beets.dbcore.types.MULTI_VALUE_DELIMITER
 

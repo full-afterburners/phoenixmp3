@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-import appdata
-import downloadrun
+from app_backend import appdata
+from app_backend import downloadrun
 from sound_measuring import table
 
 

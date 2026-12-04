@@ -2,7 +2,7 @@
 # sample rate, bit depth), as a tier the window sorts and filters by and a short label it shows.
 import pytest
 
-from appdata import quality
+from app_backend.appdata import quality
 
 
 @pytest.mark.parametrize("fmt, bps, sr, bd, tier, label", [
