@@ -13,8 +13,8 @@ from contextlib import closing
 from ctypes import wintypes
 from pathlib import Path
 
-from app_backend import appdata
 import core
+from app_backend import appdata
 from playlists import writeplaylists
 
 MAX_SONGS = 5000

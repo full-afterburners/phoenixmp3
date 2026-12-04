@@ -24,7 +24,6 @@ import core
 MISSED = core.PIPELINE / "cache" / "missed.json"
 LISTS = core.PIPELINE / "cache" / "service-lists.json"
 LOOK_FILE = core.PIPELINE / "cache" / "lookagain-run.json"
-WHY = {"notfound": "No safe match on YouTube Music", "agegated": "Age-restricted on YouTube, no exact re-upload"}
 MAX_KEPT = 1000   # songs kept at most (oldest go first)
 _lock = threading.RLock()
 

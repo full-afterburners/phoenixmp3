@@ -30,11 +30,11 @@ import mutagen
 from mediafile import MediaFile
 from mutagen.id3 import COMM, ID3
 
-from app_backend import appdata
 import core
-from . import librarydelete
-from song_matching import tagnames
+from app_backend import appdata
 from playlists import writeplaylists
+from song_matching import tagnames
+from . import librarydelete
 
 sys.path.insert(0, str(core.PIPELINE / "beetsplugins"))
 from versionguard import versions  # noqa: E402  (the same version words the tagging uses)

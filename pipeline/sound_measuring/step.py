@@ -38,7 +38,6 @@ import core  # noqa: E402
 from . import basic, fields, listen, stream  # noqa: E402
 
 MAX_WORKERS = 8        # past this, memory (a song's clips each) matters more than speed
-MODES = ("new", "upgrade", "all")
 
 
 def heard_due(have, now: str, mode: str) -> bool:

@@ -40,7 +40,6 @@ EXT = ".phxart"                   # a JPEG, under a name no player or gallery lo
 HASH_LEN = 16
 HASH_RE = re.compile(r"^[0-9a-f]{16}$")
 GOOD_PX = 1200                    # a cover this big needs nothing better
-FILE_SIZES = core.FILE_ART_SIZES  # px of the copy in music files (Small / Medium / Large)
 YT_ART = core.PIPELINE / "cache" / "yt-art"   # cover_art/squareart.py's untouched YouTube thumbnails, <video id>.jpg
 YT_ART_DAYS = 30                  # kept that long for songs that never made it into the library
 TIDY_MIN = 10                     # unused masters deleted without question (more needs TIDY_SHARE)

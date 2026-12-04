@@ -51,16 +51,11 @@ import threading
 import time
 from pathlib import Path
 
-from . import appsettings
 import core
-from library_management import importfolder
-from library_management import librarymove
-from . import musicinfo
-from music_finding import missedsongs
-from playlists import myplaylists
-from playlists import playlistrun
-from music_finding import servicelinks
-from library_management import tageditor
+from library_management import importfolder, librarymove, tageditor
+from music_finding import missedsongs, servicelinks
+from playlists import myplaylists, playlistrun
+from . import appsettings, musicinfo
 
 PIPELINE = core.PIPELINE
 RAW = core.RAW
@@ -69,11 +64,11 @@ PRESET_FILE = PIPELINE / "search-run.json"
 IDENTIFY_RUN = PIPELINE / "cache" / "identify-run.json"   # identify.py's decisions this run, for albums.py
 EDIT_REQUEST = PIPELINE / "cache" / "edit-request.json"   # the running edit, for tageditor.py
 EDIT_IDS = PIPELINE / "cache" / "edit-ids.json"           # songs identify.py decides again after an unlock
-PINS = PIPELINE / "cache" / "identify-pins.json"
+PINS = PIPELINE / "cache" / "identify-pins.json"          # "Wrong song?"/"Wrong album?" picks, for identify.py --pin
 SCAN_FILES = PIPELINE / "cache" / "scan-files.json"       # Scan Music Folder: the new files, for inplace.py
 SCAN_IDS = PIPELINE / "cache" / "scan-ids.json"           # ... and the songs it added that get matched
-CD_PINS = PIPELINE / "cache" / "scan-cd-pins.json"        # ... those cdmatch.py placed on a whole album          # "Wrong song?"/"Wrong album?" picks, for identify.py --pin
-EDIT_KINDS = ("edit", "auto", "fix", "regenre")                      # jobs that change the library by hand, not download
+CD_PINS = PIPELINE / "cache" / "scan-cd-pins.json"        # ... those cdmatch.py placed on a whole album
+EDIT_KINDS = ("edit", "auto", "fix", "regenre")           # jobs that change the library by hand, not download
 MAX_URLS = 20
 MAX_TRACKS = 200
 REFUSED_LIMIT = 3        # YouTube refusing this many songs in a row: stop downloading, tag what came

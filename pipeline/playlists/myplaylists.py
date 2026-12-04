@@ -13,8 +13,7 @@ import threading
 
 import core
 import installdir
-from music_finding import missedsongs
-from music_finding import servicelinks
+from music_finding import missedsongs, servicelinks
 
 TITLES = installdir.PIPELINE / "cache" / "playlist-titles.json"   # YouTube's names, for unnamed playlists
 MAX_NAME = 40
