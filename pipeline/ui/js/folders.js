@@ -1,4 +1,4 @@
-// Music Folders: first start, the missing-folder banner and the folder cards.
+// Music Folders: first start, the missing-folder banner, the folder cards and Import a Folder.
 // One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
 "use strict";
   // ---------- the music folder: chosen on the first start, watched for when it isn't there ----------
@@ -338,5 +338,45 @@
     if (!f || f.result !== "done") return;
     toast(f.summary, { label: "Recycle Old Folder", run: () => window.pywebview.api.recycle_old_folder()
       .then(r => toast(`Put ${r.folder} in the Recycle Bin`), e => toast(`Couldn't remove it (${errText(e)})`)) });
+  }
+
+  // Import music you already have (importfolder.py): pick a folder, see what would happen, then it runs like a download
+  function importFolder() {
+    if (!IN_APP) { toast("Would ask for a folder of music to bring in"); return; }
+    toast("Choose the folder with your music…");
+    apiReady.then(() => window.pywebview.api.scan_import_folder()).then(r => { if (r) importSheet(r); }, e => toast(`Couldn't read that folder (${errText(e)})`));
+  }
+  function importSheet(r) {
+    const total = r.new + r.have;
+    if (!total && !r.covers) { toast(r.protected || r.unreadable ? "No songs there that can be imported" : "No music found in that folder"); return; }
+    const opt = { better: true, covers: false, convert: false };
+    // the keep_tags setting: changed only here (it was a Preferences switch until 2026-11-30)
+    const keep = h("input", { type: "checkbox", class: "chk", id: "impKeepTags", checked: true,
+      onchange: e => { const v = e.target.checked; window.pywebview.api.save_settings({ keep_tags: v })
+        .catch(err => { e.target.checked = !v; toast(`Couldn't save (${errText(err)})`); }); } });
+    window.pywebview.api.get_settings().then(st => { keep.checked = st.settings.keep_tags !== false; }, () => {});
+    const line = (n, text) => n ? h("li", {}, text) : null;
+    const eta = m => m < 60 ? `about ${plural(m, "minute")}` : `about ${Math.round(m / 6) / 10} hours`;
+    const close = sheet("Import a folder", h("h3", {}, `Import from “${r.folder.split(/[\/]/).pop() || r.folder}”`),
+      h("ul", { class: "imp-list" },
+        line(r.new, `${plural(r.new, "song")} you don't have yet`),
+        line(r.have, `${plural(r.have, "song")} you already have` + (r.better ? ` (${r.better} in better quality here)` : "")),
+        line(r.twice, `${plural(r.twice, "song")} in the folder twice: the better copy is used`),
+        line(r.covers, `${plural(r.covers, "tribute, karaoke or cover-band track")}` + (r.examples.covers.length ? ` (e.g. ${r.examples.covers[0]})` : "")),
+        line(r.convert, `${plural(r.convert, "file")} in other formats (FLAC, WAV…), kept in their own format`),
+        line(r.protected, `${plural(r.protected, "copy-protected iTunes file")} (.m4p): can't be imported`),
+        line(r.unreadable, `${plural(r.unreadable, "file")} that couldn't be read`)),
+      r.better ? h("label", { class: "row note imp-opt" }, h("input", { type: "checkbox", class: "chk", checked: true, onchange: e => { opt.better = e.target.checked; } }),
+        "Replace songs I have when this folder's copy is better quality") : null,
+      r.covers ? h("label", { class: "row note imp-opt" }, h("input", { type: "checkbox", class: "chk", onchange: e => { opt.covers = e.target.checked; } }),
+        "Bring in the tribute / karaoke tracks too") : null,
+      r.convert ? h("label", { class: "row note imp-opt" }, h("input", { type: "checkbox", class: "chk", id: "impConvert", onchange: e => { opt.convert = e.target.checked; } }),
+        "Convert the FLAC, WAV… files to my download format (AAC or MP3, for older players like iPods)") : null,
+      h("label", { class: "row note imp-opt" }, keep, "Keep the tags these files already have (only fill in what's missing)"),
+      h("p", { class: "note" }, `Your folder isn't changed: songs are copied in and matched on MusicBrainz (album, year, genre, sound). Tagging takes ${eta(r.minutes)}; it shows in Activity.`),
+      h("div", { class: "row", style: "margin-top:10px" },
+        h("button", { class: "btn primary", type: "button", id: "startImport", onclick: () => {
+          close(); startDownload({ kind: "import", token: r.token, better: opt.better, covers: opt.covers, convert: opt.convert }); } }, "Import"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
   }
 

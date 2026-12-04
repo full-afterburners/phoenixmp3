@@ -4,7 +4,6 @@
   // ---------- get music ----------
   // artist: {name, id} narrows song and album searches to one artist (set from an artist's profile)
   const getState = { q: "", tab: "all", pick: null, edition: null, chosen: null, mode: "search", path: [], artist: null };
-  let G = null, gLoading = false;   // genres.json: tree + popular albums per genre (ListenBrainz, or Last.fm with a Pro key)
 
   function modeSwitch() {
     return h("div", { class: "mode-switch" }, h("div", { class: "seg", role: "group", "aria-label": "How to find music" },
@@ -12,46 +11,155 @@
         onclick: () => { getState.mode = m; route(); } }, t))),
       h("button", { class: "btn", type: "button", id: "importFolder", title: "Bring in music you already have: a folder, an old library, a device export", onclick: importFolder }, icon("folder"), "Import a Folder"));
   }
-  // Import music you already have (importfolder.py): pick a folder, see what would happen, then it runs like a download
-  function importFolder() {
-    if (!IN_APP) { toast("Would ask for a folder of music to bring in"); return; }
-    toast("Choose the folder with your music…");
-    apiReady.then(() => window.pywebview.api.scan_import_folder()).then(r => { if (r) importSheet(r); }, e => toast(`Couldn't read that folder (${errText(e)})`));
+  const isYouTube = q => /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(q.trim());
+  // Spotify / Apple Music links: their song list is read and each song found on YouTube Music (servicelinks.py)
+  function serviceLink(q) {
+    const m = q.trim().match(/^(?:https?:\/\/)?(open\.spotify\.com|music\.apple\.com)\/(?:[a-z]{2}(?:-[a-z]{2})?\/|intl-[a-z]{2}(?:-[a-z]{2})?\/)?(playlist|album|track|song)\//i);
+    if (!m) return null;
+    const what = /^(track|song)$/i.test(m[2]) || /[?&]i=\d/.test(q) ? "song" : m[2].toLowerCase();
+    return { service: /spotify/i.test(m[1]) ? "Spotify" : "Apple Music", what };
   }
-  function importSheet(r) {
-    const total = r.new + r.have;
-    if (!total && !r.covers) { toast(r.protected || r.unreadable ? "No songs there that can be imported" : "No music found in that folder"); return; }
-    const opt = { better: true, covers: false, convert: false };
-    // the keep_tags setting: changed only here (it was a Preferences switch until 2026-11-30)
-    const keep = h("input", { type: "checkbox", class: "chk", id: "impKeepTags", checked: true,
-      onchange: e => { const v = e.target.checked; window.pywebview.api.save_settings({ keep_tags: v })
-        .catch(err => { e.target.checked = !v; toast(`Couldn't save (${errText(err)})`); }); } });
-    window.pywebview.api.get_settings().then(st => { keep.checked = st.settings.keep_tags !== false; }, () => {});
-    const line = (n, text) => n ? h("li", {}, text) : null;
-    const eta = m => m < 60 ? `about ${plural(m, "minute")}` : `about ${Math.round(m / 6) / 10} hours`;
-    const close = sheet("Import a folder", h("h3", {}, `Import from “${r.folder.split(/[\/]/).pop() || r.folder}”`),
-      h("ul", { class: "imp-list" },
-        line(r.new, `${plural(r.new, "song")} you don't have yet`),
-        line(r.have, `${plural(r.have, "song")} you already have` + (r.better ? ` (${r.better} in better quality here)` : "")),
-        line(r.twice, `${plural(r.twice, "song")} in the folder twice: the better copy is used`),
-        line(r.covers, `${plural(r.covers, "tribute, karaoke or cover-band track")}` + (r.examples.covers.length ? ` (e.g. ${r.examples.covers[0]})` : "")),
-        line(r.convert, `${plural(r.convert, "file")} in other formats (FLAC, WAV…), kept in their own format`),
-        line(r.protected, `${plural(r.protected, "copy-protected iTunes file")} (.m4p): can't be imported`),
-        line(r.unreadable, `${plural(r.unreadable, "file")} that couldn't be read`)),
-      r.better ? h("label", { class: "row note imp-opt" }, h("input", { type: "checkbox", class: "chk", checked: true, onchange: e => { opt.better = e.target.checked; } }),
-        "Replace songs I have when this folder's copy is better quality") : null,
-      r.covers ? h("label", { class: "row note imp-opt" }, h("input", { type: "checkbox", class: "chk", onchange: e => { opt.covers = e.target.checked; } }),
-        "Bring in the tribute / karaoke tracks too") : null,
-      r.convert ? h("label", { class: "row note imp-opt" }, h("input", { type: "checkbox", class: "chk", id: "impConvert", onchange: e => { opt.convert = e.target.checked; } }),
-        "Convert the FLAC, WAV… files to my download format (AAC or MP3, for older players like iPods)") : null,
-      h("label", { class: "row note imp-opt" }, keep, "Keep the tags these files already have (only fill in what's missing)"),
-      h("p", { class: "note" }, `Your folder isn't changed: songs are copied in and matched on MusicBrainz (album, year, genre, sound). Tagging takes ${eta(r.minutes)}; it shows in Activity.`),
-      h("div", { class: "row", style: "margin-top:10px" },
-        h("button", { class: "btn primary", type: "button", id: "startImport", onclick: () => {
-          close(); startDownload({ kind: "import", token: r.token, better: opt.better, covers: opt.covers, convert: opt.convert }); } }, "Import"),
-        h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
+  const serviceHost = q => (q.trim().match(/^(?:https?:\/\/)?(open\.spotify\.com|music\.apple\.com)(?:\/|$)/i) || [])[1];
+  const isLink = q => isYouTube(q) || !!serviceHost(q);
+  const isDemo = q => norm(q).includes("tickets to my downfall") || norm(q).includes("tickets to my");
+  // the same heading in Search and Browse by Genre, so the switch under it stays put
+  const getHead = () => h("div", { class: "head", style: "margin:0;justify-content:center;text-align:center" }, h("div", {}, h("h1", {}, "Get Music"),
+    h("p", { class: "sub" }, "Search, paste a link or browse by genre. phoenixmp3 finds the official album or song, matches it on YouTube Music and tags it properly.")));
+  function viewGet() {
+    if (getState.mode === "browse") {   // same layout as the Genres tab: chart left, music panel right
+      return h("div", {}, h("div", { class: "hero-search" }, getHead(), modeSwitch()), genreExplorer("get", getState));
+    }
+    const wrap = h("div", {});
+    const input = h("input", { id: "getQ", type: "search", value: getState.q, autocomplete: "off",
+      placeholder: "Search for an album, song or artist — or paste a YouTube, Spotify or Apple Music link", "aria-label": "Search or paste a link" });
+    const out = h("div", {});
+    const tabs = h("div", { class: "seg", role: "group", "aria-label": "Result type" },
+      ["all", "albums", "songs", "artists"].map(t => h("button", { type: "button", "aria-pressed": String(getState.tab === t),
+        onclick: () => { getState.tab = t; getState.pick = null; draw(); } }, t[0].toUpperCase() + t.slice(1))));
+    const filterBox = h("div", { class: "artist-filter" });
+    function draw() {
+      [...tabs.children].forEach(b => b.setAttribute("aria-pressed", String(b.textContent.toLowerCase() === getState.tab)));
+      const ar = getState.artist;
+      filterBox.replaceChildren(ar && getState.tab !== "artists" ? h("span", { class: "chip acc", id: "artistFilter" }, `Only ${ar.name}`,
+        h("button", { type: "button", "aria-label": "Search every artist", onclick: () => { getState.artist = null; draw(); } }, "×")) : "");
+      const q = getState.q.trim();
+      if (!q) { out.replaceChildren(); tabs.hidden = true; return; }
+      if (isLink(q)) { tabs.hidden = true; out.replaceChildren(linkCard(q)); return; }
+      tabs.hidden = false;
+      if (IN_APP) { out.replaceChildren(liveResults(q)); return; }
+      if (getState.pick != null && ["all", "albums"].includes(getState.tab) && isDemo(q)) { out.replaceChildren(releaseView()); return; }
+      out.replaceChildren(resultsList(q));
+    }
+    // In the app every search asks MusicBrainz (one request a second), so wait until typing stops
+    let typing;
+    input.addEventListener("input", () => {
+      getState.q = input.value; getState.pick = null;
+      clearTimeout(typing);
+      if (IN_APP && !isLink(input.value)) typing = setTimeout(draw, 450); else draw();
+    });
+    input.addEventListener("paste", () => setTimeout(() => { getState.q = input.value; draw(); }, 0));
+    wrap.append(h("div", { class: "hero-search" },
+      getHead(),
+      modeSwitch(),
+      h("div", { class: "big-input" }, icon("search"), input),
+      IN_APP ? null : h("div", { class: "tries" }, ["tickets to my downfall", "fade into you", "https://music.youtube.com/playlist?list=…"].map(t =>   // the mockup's sample searches
+        h("button", { type: "button", onclick: () => { getState.q = t; getState.pick = null; getState.artist = null; input.value = t; draw(); } },
+          t.startsWith("http") ? "Paste a link" : t))),
+      h("div", { style: "display:flex;justify-content:center" }, tabs), filterBox), out);
+    draw();
+    setTimeout(() => input.focus(), 0);
+    return wrap;
   }
-
+  function libraryMatches(q) {
+    const f = norm(q); if (!f) return [];
+    return L.albums.filter(al => norm(`${al.name} ${al.artist}`).includes(f) || f.includes(norm(al.name)) && norm(al.name).length > 5).slice(0, 4);
+  }
+  function resultsList(q) {
+    const box = h("div", { class: "results" });
+    const lib = libraryMatches(q);
+    const libAlbum = name => L.albums.find(al => norm(al.name) === norm(name));
+    if (getState.tab === "albums" || getState.tab === "all") {
+      if (isDemo(q)) {
+        DEMO.albums.forEach((r, i) => {
+          const mine = libAlbum(r.title);
+          box.append(h("button", { class: "res", type: "button", onclick: () => { getState.pick = i; getState.edition = DEMO.editions.findIndex(e => e.default); getState.chosen = null; route(); } },
+            mine && i === 0 ? cover(mine) : placeholder(r.title),
+            h("div", {}, h("b", {}, r.title), h("small", {}, `${r.type || "Album"} · ${r.artist} · ${r.year || "?"}`)),
+            i === 0 && mine ? h("span", { class: "chip ok" }, icon("check"), "Some in library") : h("span", { class: "chip mute" }, `Match ${r.score}%`)));
+        });
+      } else {
+        box.append(h("p", { class: "note", style: "padding:6px 10px" }, "In the app this searches MusicBrainz live. This mockup has one sample search: try “tickets to my downfall”."));
+      }
+    } else if (getState.tab === "songs") {
+      const sample = [
+        { t: "Fade Into You", a: "Mazzy Star", al: "So Tonight That I Might See", y: 1993, len: 295 },
+        { t: "Fade Into You (live)", a: "Mazzy Star", al: "KCRW session", y: 1993, len: 196, v: true },
+      ];
+      if (norm(q).includes("fade")) sample.forEach(r => box.append(h("button", { class: "res", type: "button", onclick: () => startRun([{ t: r.t, a: r.a, al: r.al }], "Fade Into You") },
+        placeholder(r.al), h("div", {}, h("b", {}, r.t), h("small", {}, `${r.a} · ${r.al} · ${r.y} · ${mins(r.len)}`)),
+        r.v ? h("span", { class: "chip warn" }, "Live version") : h("span", { class: "chip acc" }, icon("get"), "Get"))));
+      else box.append(h("p", { class: "note", style: "padding:6px 10px" }, "Song search runs live in the app. Sample: try “fade into you”."));
+    } else {
+      const ar = artists.filter(a => norm(a.name).includes(norm(q))).slice(0, 6);
+      ar.forEach(a => box.append(h("button", { class: "res", type: "button", onclick: () => go("artist-" + a.id) },
+        a.albums[0].cover ? h("img", { class: "art", src: a.albums[0].cover, alt: "", style: "border-radius:50%" }) : placeholder(a.name),
+        h("div", {}, h("b", {}, a.name), h("small", {}, `In your library · ${plural(a.songs, "song")}`)), h("span", { class: "chip ok" }, icon("check"), "In library"))));
+      if (!ar.length) box.append(h("p", { class: "note", style: "padding:6px 10px" }, "Artist search with their full discography runs live in the app."));
+    }
+    if (lib.length && (getState.tab === "albums" || getState.tab === "all")) {
+      box.append(h("h2", { class: "section-title" }, "Already in your library"));
+      lib.forEach(al => box.append(h("button", { class: "res", type: "button", onclick: () => go("album-" + al.id) }, cover(al),
+        h("div", {}, h("b", {}, al.name), h("small", {}, `${al.artist} · ${plural(al.songs.length, "song")}`)), h("span", { class: "chip ok" }, icon("check"), "In library"))));
+    }
+    return box;
+  }
+  function releaseView() {
+    const rel = DEMO.release, mine = L.albums.find(al => norm(al.name) === norm(rel.title));
+    const have = new Set(L.songs.filter(s => norm(s.a).includes("mgk") || norm(s.a).includes("machine gun kelly")).map(s => norm(s.t)));
+    const ed = DEMO.editions[getState.edition] || DEMO.editions[0];
+    const tracks = DEMO.tracks.slice(0, Math.min(ed.tracks, DEMO.tracks.length));
+    const extra = Math.max(0, ed.tracks - DEMO.tracks.length);
+    const status = t => have.has(norm(t.title)) ? "have" : (t.n === 9 ? "unsure" : "found");
+    if (!getState.chosen) getState.chosen = new Set(tracks.filter(t => status(t) === "found").map(t => t.n));
+    const box = h("div", { class: "release" });
+    const count = h("b", {});
+    const dlBtn = h("button", { class: "btn primary", type: "button" }, icon("get"), "Download");
+    const refresh = () => { const n = getState.chosen.size; count.textContent = n ? plural(n, "song") + " to download" : "Nothing selected"; dlBtn.disabled = !n; };
+    dlBtn.addEventListener("click", () => {
+      const pick = tracks.filter(t => getState.chosen.has(t.n)).map(t => ({ t: t.title, a: "mgk", al: rel.title }));
+      startRun(pick, rel.title);
+    });
+    box.append(h("button", { class: "btn ghost", type: "button", onclick: () => { getState.pick = null; route(); } }, "‹ All results"));
+    box.append(h("div", { class: "album-hero", style: "margin-top:12px" }, mine ? cover(mine) : placeholder(rel.title),
+      h("div", {},
+        h("p", { class: "meta" }, `${rel.type} · ${rel.year} · MusicBrainz`),
+        h("h1", {}, rel.title), h("span", { class: "by" }, rel.artist),
+        h("p", { class: "note" }, "Edition"),
+        h("div", { class: "editions", role: "group", "aria-label": "Edition" }, DEMO.editions.map((e, i) => h("button", {
+          class: "ed", type: "button", "aria-pressed": String(i === getState.edition),
+          onclick: () => { getState.edition = i; getState.chosen = null; route(); } },
+          e.default ? "Standard" : (e.tracks > 20 ? "Deluxe" : "Expanded"), h("small", {}, `${e.tracks} tracks · ${e.formats.join(", ")}`)))))));
+    box.append(h("div", { class: "row", style: "margin-bottom:10px" },
+      h("span", { class: "chip ok" }, icon("check"), `${tracks.filter(t => status(t) === "have").length} in your library`),
+      h("span", { class: "chip acc" }, icon("play"), `${tracks.filter(t => status(t) === "found").length} found on YouTube Music`),
+      h("span", { class: "chip warn" }, icon("q"), "1 to check"),
+      extra ? h("span", { class: "chip mute" }, `${extra} more tracks load in the app`) : null));
+    box.append(h("table", { class: "tbl" },
+      h("thead", {}, h("tr", {}, h("th", { style: "width:34px" }, ""), h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "Status"), h("th", { class: "time" }, "Time"))),
+      h("tbody", {}, tracks.map(t => {
+        const st = status(t);
+        const cb = h("input", { type: "checkbox", class: "chk", "aria-label": "Download " + t.title, checked: getState.chosen.has(t.n), disabled: st === "have" });
+        cb.addEventListener("change", () => { cb.checked ? getState.chosen.add(t.n) : getState.chosen.delete(t.n); refresh(); });
+        return h("tr", { class: "r" }, h("td", {}, cb), h("td", { class: "num" }, t.n), h("td", {}, t.title),
+          h("td", {}, st === "have" ? h("span", { class: "chip ok" }, icon("check"), "In library")
+            : st === "unsure" ? h("span", { class: "chip warn", title: "MusicBrainz has no length for it, so only the title and artist matched" }, icon("q"), "Check match")
+            : h("span", { class: "chip acc" }, icon("play"), "Album playlist")),
+          h("td", { class: "time" }, t.length ? mins(t.length) : "–"));
+      }))));
+    box.append(h("div", { class: "sticky-foot" }, h("div", {}, count, h("p", { class: "note" }, "Tagged with this exact album, track numbers and year. Songs you already have are skipped.")), dlBtn));
+    refresh();
+    return box;
+  }
   // ---------- live search, artist profiles and album pages (the app; MusicBrainz + Last.fm via Python) ----------
   const caa = id => `https://coverartarchive.org/release-group/${id}/front-250`;
   const compact = n => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);

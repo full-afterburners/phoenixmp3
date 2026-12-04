@@ -1,4 +1,4 @@
-/* Edit Metadata: row buttons, ticks, locks, the selection bar and the edit sheet. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* Edit Metadata: row buttons, ticks, lock badges, the selection bar, the edit sheet, covers, Wrong song?/album?, Re-file Genre; and Import a Folder's list. index.html loads the css/ files in a fixed order: later rules win ties. */
 /* Edit Metadata: row buttons, ticks, locks, the selection bar and the edit sheet */
 .tbl .delcol:has(.rowbtns) { width: 58px; }
 .rowbtns { display: inline-flex; gap: 2px; }

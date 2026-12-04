@@ -1,4 +1,4 @@
-/* Preferences. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* Preferences (sections, jump list, switches, ranges), the toast and the Mockup tag. index.html loads the css/ files in a fixed order: later rules win ties. */
 /* preferences */
 .prefs { max-width: 720px; display: flex; flex-direction: column; gap: 22px; }
 .group h3 { font-size: 13px; color: var(--ink-2); font-weight: 600; margin: 0 0 7px 4px; }

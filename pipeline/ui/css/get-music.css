@@ -1,4 +1,4 @@
-/* The Genres page header, Get Music and Browse by Genre. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* The Genres page grid, Get Music (search box, results, release editions), Browse by Genre (columns, genre panel), the shared sheet (dialog) and Look Again's list. index.html loads the css/ files in a fixed order: later rules win ties. */
 /* genres */
 .genre-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .gcard { border-radius: 14px; overflow: hidden; text-decoration: none; color: #fff; position: relative; aspect-ratio: 16 / 10; box-shadow: var(--shadow-art); display: block; max-width: 100%; }
