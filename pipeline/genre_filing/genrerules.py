@@ -6,7 +6,6 @@
 # the saved settings and with the new ones. Re-filing runs fillgenres.py --refile as a
 # background job whose progress the window polls.
 import json
-import os
 import re
 import subprocess
 import tempfile
@@ -21,26 +20,15 @@ import core
 
 from . import fillgenres as fg
 
-PIPELINE = Path(__file__).resolve().parents[1]
-PYTHON = PIPELINE / "python" / "python.exe"
+PIPELINE = core.PIPELINE
 SOURCES = ("track", "album", "artist")
 FAMILIES = ("history", "sound")
 MAX_NAME = 60
-CREATE_NO_WINDOW = 0x08000000
 ERROR_LINE = re.compile(r"^\w+(Error|Exception): ")   # a Python error, like core.only_problems()
 
 
 class RulesError(ValueError):
     """The page sent settings that can't be saved; the message says why."""
-
-
-def child_env() -> dict:
-    """The environment every pipeline step gets (same as child_env in core.py)."""
-    env = os.environ.copy()
-    env.update(PYTHONPATH=str(PIPELINE / "libs"), BEETSDIR=str(PIPELINE), FPCALC=str(PIPELINE / "bin" / "fpcalc.exe"),
-               PYTHONNOUSERSITE="1", PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PIP_USER="0")
-    env["PATH"] = str(PIPELINE / "bin") + os.pathsep + env.get("PATH", "")
-    return env
 
 
 def _lastgenre(path: Path) -> dict:
@@ -116,10 +104,10 @@ def songs_preview(ids) -> dict:
 
 def _preview(rules_dir: Path | None, ids: Path | None = None) -> tuple[dict, int]:
     """{song id: (genre now, genre after)} for songs a re-file would change, and how many lack kept tags."""
-    cmd = [str(PYTHON), "-m", "genre_filing.fillgenres", "--preview"] + (["--rules", str(rules_dir)] if rules_dir else []) \
+    cmd = [core.PY, "-m", "genre_filing.fillgenres", "--preview"] + (["--rules", str(rules_dir)] if rules_dir else []) \
         + (["--ids", str(ids)] if ids else [])
-    run = subprocess.run(cmd, cwd=PIPELINE, env=child_env(), capture_output=True, text=True, encoding="utf-8",
-                         errors="replace", timeout=300, creationflags=CREATE_NO_WINDOW, check=False)
+    run = subprocess.run(cmd, cwd=PIPELINE, env=core.child_env(), capture_output=True, text=True, encoding="utf-8",
+                         errors="replace", timeout=300, creationflags=core.NO_WINDOW, check=False)
     if run.returncode != 0:
         raise RuntimeError("counting failed: " + (run.stderr.strip().splitlines() or ["no output"])[-1])
     moves, untagged = {}, 0
@@ -175,9 +163,9 @@ class Refile:
             import core
             run_cfg = str(core.write_run_config(core.load_settings()))
             # Popen first: if it fails, the job must not be left marked as running forever
-            self._proc = subprocess.Popen([str(PYTHON), "-m", "genre_filing.fillgenres", run_cfg, "--refile"], cwd=PIPELINE,
-                                          env=child_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                          encoding="utf-8", errors="replace", creationflags=CREATE_NO_WINDOW)
+            self._proc = subprocess.Popen([core.PY, "-m", "genre_filing.fillgenres", run_cfg, "--refile"], cwd=PIPELINE,
+                                          env=core.child_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                          encoding="utf-8", errors="replace", creationflags=core.NO_WINDOW)
             self._state = {"running": True, "done": 0, "kept": 0, "errors": [], "code": None}
         threading.Thread(target=self._read, daemon=True).start()
 
