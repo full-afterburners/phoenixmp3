@@ -32,6 +32,7 @@
       { key: "g", label: "Genre" },
       { key: "y", label: "Year" },
       L.songs.some(s => s.q) ? { key: "qr", label: "Quality", cls: "qual" } : null,
+      opts.playlists && songsPlOf ? { key: "pl", label: "Playlists", cls: "plcount" } : null,
       { key: "len", label: "Time", cls: "time" },
     ].filter(Boolean);
     const tbody = h("tbody", {});
@@ -41,7 +42,7 @@
       let rows = idxs.map(i => L.songs[i]);
       if (f && opts.filterable) rows = rows.filter(s => norm(`${s.t} ${s.a} ${s.al} ${s.g}`).includes(f));
       const k = songSort.key, d = songSort.dir;
-      const val = s => k === "qr" ? qRank(s) : s[k];
+      const val = s => k === "qr" ? qRank(s) : k === "pl" ? (songsPlOf?.[s.id] || []).length : s[k];
       rows.sort((x, y) => { const a = val(x) ?? "", b = val(y) ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
       order = () => rows.slice(0, ROWS_MAX).map(s => s.id);   // select-all and shift-click work on every listed row, drawn yet or not
       thead.replaceChildren(h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "delcol" }), cols.map(c => h("th", {
@@ -80,6 +81,8 @@
         if (c.key === "g") return h("td", { class: "dim" }, s.g ? h("a", { href: "#genre-" + slug(s.g) }, s.g) : h("span", { class: "chip warn" }, "None"));
         if (c.key === "len") return h("td", { class: "time" }, mins(s.len));
         if (c.key === "qr") return h("td", { class: "dim qual" }, qualityCell(s));
+        if (c.key === "pl") { const names = songsPlOf?.[s.id] || [];
+          return h("td", { class: "dim plcount", title: names.length ? `In ${names.join(", ")}` : "Not in any playlist" }, names.length || "–"); }
         return h("td", { class: "dim" }, s[c.key] ?? "");
       }));
     }
@@ -88,6 +91,8 @@
   }
   let songsByHand = false;   // Songs: only songs with fields set by hand (Preferences > Set by hand > Show Them)
   let songsQuality = "";     // Songs: only one quality tier ("" = all)
+  let songsInPl = "";        // Songs: "in" (in a playlist file), "none" (in none) or "" (all)
+  let songsPlOf = null;      // {song id: [playlist names]} once Python has read the Playlists folder (inPlaylists())
   function viewSongs() {
     const all = L.songs.map((_, i) => i), byHand = all.filter(i => L.songs[i].lk && L.songs[i].lk.length);
     const holder = h("div", {});
@@ -95,12 +100,25 @@
     L.songs.forEach(s => { if (s.q) tierCount.set(qTier(s), (tierCount.get(qTier(s)) || 0) + 1); });
     if (songsQuality && !tierCount.has(songsQuality)) songsQuality = "";
     const fill = () => {
-      const shown = (songsByHand ? byHand : all).filter(i => !songsQuality || qTier(L.songs[i]) === songsQuality);
+      const inPl = i => !!songsPlOf?.[L.songs[i].id];
+      const shown = (songsByHand ? byHand : all).filter(i => (!songsQuality || qTier(L.songs[i]) === songsQuality)
+        && (!songsInPl || !songsPlOf || (songsInPl === "in") === inPl(i)));
       holder.replaceChildren(songsByHand && !byHand.length
         ? h("div", { class: "empty" }, "No song has fields set by hand. Edit a song (the pencil on its row) and the fields you change stay as you set them.")
-        : !shown.length ? h("div", { class: "empty" }, "No songs of that quality here.")
-        : songTable(shown, { filterable: true }));
+        : !shown.length ? h("div", { class: "empty" }, songsInPl === "in" ? "None of these songs are in a playlist yet." : songsInPl === "none" ? "Every one of these songs is in a playlist." : "No songs of that quality here.")
+        : songTable(shown, { filterable: true, playlists: true }));
     };
+    // In playlists: which of your songs are in a playlist file (your own or synced), and which aren't in any yet
+    const plSel = h("select", { class: "select", id: "songsInPl", "aria-label": "Show songs by whether they're in a playlist",
+      title: "Songs in a playlist file in your music folder's Playlists (yours and synced ones), or in none yet",
+      onchange: e => { songsInPl = e.target.value; fill(); } },
+      h("option", { value: "" }, "In playlists or not"), h("option", { value: "in", selected: songsInPl === "in" }, "In a playlist"), h("option", { value: "none", selected: songsInPl === "none" }, "In no playlist"));
+    inPlaylists().then(m => {
+      songsPlOf = m;
+      const n = L.songs.filter(x => m[x.id]).length;
+      plSel.options[1].textContent = `In a playlist (${n})`; plSel.options[2].textContent = `In no playlist (${L.songs.length - n})`;
+      fill();
+    }, e => { plSel.title = `Couldn't read the playlist files (${errText(e)})`; });
     const qualitySel = tierCount.size ? h("select", { class: "select", id: "songsQuality", "aria-label": "Show songs of one quality",
       title: "Lossless keeps everything; YouTube's own stream is Standard (AAC 128 kbps)",
       onchange: e => { songsQuality = e.target.value; fill(); } },
@@ -112,6 +130,6 @@
       title: "Only songs with fields you set by hand (they have a lock on their row)",
       onclick: e => { songsByHand = !songsByHand; e.currentTarget.setAttribute("aria-pressed", String(songsByHand)); fill(); } }, icon("lock"), `Edited by Hand (${byHand.length})`);
     fill();
-    return h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, qualitySel, input), holder);
+    return h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, plSel, qualitySel, input), holder);
   }
 

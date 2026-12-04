@@ -491,6 +491,13 @@ try {
   await js(`document.querySelector('.np-refill input').value = ${kept + 16}; document.querySelector('.np-refill input').dispatchEvent(new Event('input')); document.getElementById('npRefill').click()`);
   check("Refill grows it (or says why it stopped)", await waitFor(`document.querySelectorAll('#npBList .np-brow').length > ${kept} && /Added/.test(document.getElementById('npRefillNote').innerText)`, 30000),
     await js(`document.getElementById('npRefillNote').innerText`));
+  // Hide songs already in a playlist (the setting is put back afterwards)
+  const hideWas = await js(`localStorage.getItem('phx-np-hide-inpl')`);
+  const hideBox = `document.querySelector('#npSugs')?.closest('.np-card')?.querySelector('.np-hide input')`;
+  if (!(await js(`${hideBox}.checked`))) await js(`${hideBox}.click()`);
+  check("Hide songs already in a playlist leaves them out of the suggestions", await waitFor(`!!NP_HIDE.of && document.querySelectorAll('#npSugs .np-sug').length > 0 && BU.sugs.every(id => !NP_HIDE.of[id])`, 20000),
+    await js(`BU.sugs.length + ' shown, ' + Object.keys(NP_HIDE.of || {}).length + ' songs in playlists'`));
+  if (hideWas !== "1") await js(`${hideBox}.click()`);
   await js(`document.querySelector('#npBList .np-brow').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }))`);
   check("right-click a song: a menu with Add to playlist", await waitFor(`!document.querySelector('.ctx-menu').hidden && /Add to playlist/.test(document.querySelector('.ctx-menu').innerText)`, 3000));
   await js(`[...document.querySelectorAll('.ctx-menu button')].find(b => /Add to playlist/.test(b.textContent)).click()`);
@@ -524,6 +531,17 @@ try {
   check("Start a playlist from an album opens New Playlist with its songs picked", await waitFor(`location.hash === '#builder-new' && NP.picks.length > 0 && document.querySelectorAll('#npPl .np-simple li').length === NP.picks.length`, 30000),
     await js(`NP.picks.length + ' picks'`));
   await js(`location.hash = 'songs'`); await waitFor(`!!document.querySelector('#view tr[data-song]')`, 20000);
+  // In playlists: the filter's counts add up to the library, and each choice shows only its own
+  check("Songs: In a playlist / In no playlist, counted", await waitFor(`/\\(\\d+\\)/.test(document.querySelector('#songsInPl').options[1].textContent)`, 20000)
+    && await js(`(o => +o[1].textContent.match(/\\d+/)[0] + +o[2].textContent.match(/\\d+/)[0] === L.songs.length)(document.querySelector('#songsInPl').options)`),
+    await js(`[...document.querySelector('#songsInPl').options].map(o => o.textContent).join(' | ')`));
+  const pickPl = v => js(`(s => { s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change')); })(document.querySelector('#songsInPl'))`);
+  await pickPl("none"); await sleep(400);
+  check("In no playlist lists songs whose Playlists column is empty", await js(`(r => r.length > 0 && r.every(td => td.textContent === '–'))([...document.querySelectorAll('#view td.plcount')])`));
+  await pickPl("in"); await sleep(400);
+  check("In a playlist lists songs with a count (names on hover)", await js(`(r => r.length > 0 && r.every(td => +td.textContent > 0 && /^In /.test(td.title)))([...document.querySelectorAll('#view td.plcount')])`),
+    await js(`document.querySelector('#view td.plcount')?.title`));
+  await pickPl("");
   await rclick('#view tr[data-song]');
   check("right-click a song row: the same menu", /Start a playlist from this/.test(await menuText()) && /Add to playlist/.test(await menuText()), await menuText());
   await js(`document.querySelector('.ctx-menu button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);

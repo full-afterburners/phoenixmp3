@@ -22,12 +22,25 @@
 
   // ---- the playlist model (sound_measuring/playlist.py through Api.playlist_model). Outside the app (the mockup)
   // the page ranks by its own likeness instead. Answers: {mode, suggest: [[id, score]], misfits, floor, sure, words} ----
+  const NP_MAX_IDS = 5000;   // sound_measuring.playlist.MAX_IDS: the model takes this many of each list (the latest skips)
   function npModel(ids, skips = [], exclude = [], judge = false) {
-    if (IN_APP) return apiReady.then(() => window.pywebview.api.playlist_model(ids, skips, exclude, judge));
+    if (IN_APP) return apiReady.then(() => window.pywebview.api.playlist_model(ids.slice(0, NP_MAX_IDS), skips.slice(-NP_MAX_IDS), exclude.slice(-NP_MAX_IDS), judge));
     const yes = ids.map(i => BX.byId.get(i)).filter(Boolean), no = skips.map(i => BX.byId.get(i)).filter(Boolean), out = new Set([...ids, ...skips, ...exclude]);
     const mean = (c, list) => list.length ? list.reduce((t, o) => t + vibeSim(c, o), 0) / list.length : 0;
     const suggest = yes.length ? BX.S.filter(c => !out.has(c.id)).map(c => [c.id, mean(c, yes) - .7 * mean(c, no)]).sort((a, b) => b[1] - a[1]).slice(0, 2000) : [];
     return Promise.resolve({ mode: yes.length ? "near" : "fallback", suggest, misfits: [], floor: null, sure: null, words: { leans: [], steady: [], like: [] } });
+  }
+  // "Hide songs already in a playlist": the 8, suggestions and Refill leave out songs in any playlist file (finding
+  // songs you never put anywhere). of: {id: [names]} from inPlaylists(), read when the Builder opens
+  const NP_HIDE = { on: prefGet("phx-np-hide-inpl", "") === "1", of: null };
+  const npHidden = id => NP_HIDE.on && !!NP_HIDE.of?.[id];
+  function npHideToggle(changed) {
+    return h("label", { class: "np-hide", title: "Leave out songs that are already in one of your playlist files (synced ones too)" },
+      h("input", { type: "checkbox", checked: NP_HIDE.on, onchange: e => {
+        NP_HIDE.on = e.target.checked; prefSet("phx-np-hide-inpl", NP_HIDE.on ? "1" : "");
+        if (NP_HIDE.on && !NP_HIDE.of) inPlaylists().then(m => { NP_HIDE.of = m; changed(); }, err => toast(`Couldn't read your playlist files (${errText(err)})`));
+        else changed();
+      } }), "Hide songs already in a playlist");
   }
   const NP_HOW = { "sound+tags": "the playlist model", tags: "the playlist model, from tags (songs not heard yet)", near: "closest to your songs", fallback: "" };
   // consecutive 8s from a ranking, a couple per artist in each (the next 8 may bring more of them)
@@ -99,6 +112,7 @@
       if (order.length < NP_BATCH) { const have = new Set(order); order = order.concat(songs.map(s => s.id).filter(id => !have.has(id) && !NP.passed.has(id))); }
     }
     const per = new Map(), held = new Map(), out = [];
+    order = order.filter(id => !npHidden(id));
     for (const id of order) {
       if (out.length >= NP_BATCH) break;
       const a = BX.byId.get(id)?.a || "", n = per.get(a) || 0;
@@ -163,7 +177,7 @@
         h("section", { class: "np-stage np-col", "aria-label": "Songs to choose from" },
           h("div", { class: "np-sum" }, h("div", { class: "np-count", id: "npCount" }), h("div", { class: "np-used", id: "npUsed" })),
           h("div", { id: "npBatchBox" }),
-          h("div", { class: "np-layouts" }, npLayoutSwitch()),
+          h("div", { class: "np-layouts" }, npLayoutSwitch(), npHideToggle(npInputsChanged)),
           npMapBox("Click a song to pick it · draw a loop round an area · right-click for more")),
         h("section", { class: "np-plcol np-col", "aria-label": "Your playlist" },
           h("div", { class: "np-plhead" }, h("h3", {}, "Your playlist"), h("small", { id: "npPlSum" })),

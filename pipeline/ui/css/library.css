@@ -41,6 +41,7 @@ img.sharp { transition: filter .25s ease; }
 .tbl .dim { color: var(--ink-2); }
 .tbl .time { width: 64px; text-align: right; color: var(--ink-2); }
 .tbl .qual { width: 175px; }   /* fits "FLAC 24-bit/96 kHz" beside the meter */
+.tbl .plcount { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
 .tbl .ttl { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tbl .ttl img { width: 30px; height: 30px; border-radius: 4px; flex: none; object-fit: cover; }
 .tbl .ttl span { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }

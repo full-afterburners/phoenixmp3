@@ -82,6 +82,7 @@
   // ---- the page ----
   function viewBuilder(arg) {
     const page = h("div", { class: "builder" }, h("div", { class: "empty" }, "Getting your library ready…"));
+    inPlaylists().then(m => { NP_HIDE.of = m; }, () => {});   // for "Hide songs already in a playlist" (fresh each visit)
     builderData().then(() => {
       if (!page.isConnected) return;
       if (BX.S.length < 8) { page.replaceChildren(h("div", { class: "empty" }, "The Playlist Builder needs a few more songs. Download some, then come back.")); return; }
@@ -134,6 +135,7 @@
         h("div", { class: "np-col np-colstack" },
           h("section", { class: "np-card grow" }, h("div", { class: "np-batchhead" }, h("h3", {}, "Suggestions"),
             h("button", { class: "btn ghost small", type: "button", onclick: () => { BU.sugPage++; buRenderSugs(); NPM.src = buSource(); npDraw(); } }, icon("refresh"), "More")),
+            npHideToggle(() => { BU.sugPage = 0; buRenderSugs(); NPM.src = buSource(); npDraw(); }),
             h("div", { class: "np-grow", id: "npSugs" })),
           h("section", { class: "np-card" }, h("h3", {}, "Refill"),
             h("div", { class: "np-refill" }, "Grow it to", h("input", { type: "number", min: 1, max: 2000, value: BU.target, "aria-label": "Songs to grow to", oninput: e => { BU.target = +e.target.value || BU.target; } }), "songs",
@@ -226,7 +228,7 @@
           h("button", { class: "btn small", type: "button", onclick: () => { BU.keepAnyway.add(id); buRenderMis(); buRenderList(); } }, "Keep It"),
           h("button", { class: "btn small", type: "button", onclick: () => { plRemember(`Removing ${s.t}`); PL.ids = PL.ids.filter(x => x !== id); PL.skips.add(id); plChanged(); } }, "Remove"))); }).filter(Boolean));
   }
-  const buRanked = () => (BU.model?.suggest || []).filter(([id]) => !PL.ids.includes(id) && !PL.skips.has(id));
+  const buRanked = () => (BU.model?.suggest || []).filter(([id]) => !PL.ids.includes(id) && !PL.skips.has(id) && !npHidden(id));
   function buRenderSugs() {
     const box = $("npSugs"); if (!box) return;
     if (!PL.ids.length) { box.replaceChildren(h("p", {}, "Add a song and songs like it show up here.")); BU.sugs = []; return; }
