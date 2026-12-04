@@ -501,6 +501,18 @@ try {
     await js(`[...document.querySelectorAll('.ctx-menu button')].find(b => b.textContent === ${JSON.stringify(ownFile)})?.click()`);
     check("picking one adds the song to that file", await waitFor(`window.__added && window.__added.name === ${JSON.stringify(ownFile)} && window.__added.ids.length === 1`, 5000));
   } else console.log("SKIP  no playlist file of your own to add to");
+  // a playlist file opens in the Builder: your own one as itself, a synced one as "(my version)"
+  const plFilesNow = await js(`window.pywebview.api.playlist_files()`);
+  for (const f of [plFilesNow.find(p => !p.synced), plFilesNow.find(p => p.synced)].filter(Boolean)) {
+    const want = await js(`window.pywebview.api.open_playlist_file(${JSON.stringify(f.name)}).then(r => r.ids.filter(id => BX.byId.has(id)).length)`);
+    await js(`location.hash = ${JSON.stringify("playlist-" + encodeURIComponent(f.name))}`);
+    await waitFor(`[...document.querySelectorAll('#view button')].some(b => /in the Builder|in Playlist Builder/.test(b.textContent))`, 20000);
+    await js(`[...document.querySelectorAll('#view button')].find(b => /in the Builder|in Playlist Builder/.test(b.textContent)).click()`);
+    check(`${f.synced ? "a synced playlist opens as your own copy" : "your playlist opens"} in the Builder with its songs`,
+      await waitFor(`location.hash === '#builder' && document.querySelectorAll('#npBList .np-brow').length === ${want} && document.getElementById('blName').value === ${JSON.stringify(f.synced ? `${f.name} (my version)` : f.name)}`, 30000),
+      `${f.name}: ${want} songs; ${await js(`document.getElementById('blName')?.value`)}`);
+  }
+
   // right-click anywhere: an album on the wall, a song row, an artist
   const rclick = sel => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; const r = el.getBoundingClientRect();
     el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 })); return true; })()`);

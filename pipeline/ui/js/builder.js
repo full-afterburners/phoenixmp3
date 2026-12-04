@@ -87,7 +87,10 @@
       if (BX.S.length < 8) { page.replaceChildren(h("div", { class: "empty" }, "The Playlist Builder needs a few more songs. Download some, then come back.")); return; }
       PL.ids = PL.ids.filter(id => BX.byId.has(id));
       NP.picks = NP.picks.filter(id => BX.byId.has(id));   // a right-click elsewhere may have brought songs the map doesn't have
-      if (pendingOpen) { const n = pendingOpen; pendingOpen = null; openPlaylist(n); }   // "Edit in Playlist Builder" on a playlist's page
+      if (pendingOpen) {   // "Edit in Playlist Builder" / "Open a Copy" on a playlist's page: it draws once the file is read
+        const n = pendingOpen; pendingOpen = null;
+        page.replaceChildren(h("div", { class: "empty" }, `Opening “${n}”…`)); openPlaylist(n); return;
+      }
       const which = arg === "new" ? "start" : arg === "manual" ? "manual" : PL.ids.length || PL.from ? "builder" : "start";
       page.replaceChildren(which === "start" ? npStartView() : which === "manual" ? npManualView() : buView());
       if (which === "start") { npRenderMoods(); npRenderWords(); npRenderFind(); if (npHasInput() && !NP.batch.length) npNextBatch(); npRenderAll(); }
