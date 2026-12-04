@@ -332,7 +332,7 @@ def members(lib, item) -> list:
 
 
 def _video(item) -> str | None:
-    import writeplaylists
+    from playlists import writeplaylists
     return writeplaylists.video_id(item, os.fsdecode(item.path))
 
 

@@ -36,7 +36,7 @@ from versionguard import versions   # noqa: E402 - beetsplugins isn't a package
 
 import core   # noqa: E402
 import librarydelete   # noqa: E402 - to_recycle_bin()
-import writeplaylists   # noqa: E402
+from playlists import writeplaylists   # noqa: E402
 
 LENGTH_GAP = 15.0      # seconds; only picks pairs to compare (a stored length can be off), the audio decides
 WINDOW = 60            # fingerprint items per window (about 7.5 s)

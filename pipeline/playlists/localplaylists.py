@@ -11,9 +11,9 @@ from contextlib import closing
 from pathlib import Path
 
 import appdata
-import myplaylists
+from . import myplaylists
 from core import load_settings
-from writeplaylists import m3u_line, safe_name
+from .writeplaylists import m3u_line, safe_name
 
 MAX_SONGS = 20000
 

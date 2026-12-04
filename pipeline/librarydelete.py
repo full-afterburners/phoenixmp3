@@ -15,7 +15,7 @@ from pathlib import Path
 
 import appdata
 import core
-import writeplaylists
+from playlists import writeplaylists
 
 MAX_SONGS = 5000
 

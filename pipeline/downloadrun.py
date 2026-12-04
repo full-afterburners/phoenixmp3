@@ -57,8 +57,8 @@ import importfolder
 import librarymove
 import musicinfo
 from music_finding import missedsongs
-import myplaylists
-import playlistrun
+from playlists import myplaylists
+from playlists import playlistrun
 from music_finding import servicelinks
 import tageditor
 
@@ -481,7 +481,7 @@ class DownloadRun:
     def relocate(root: int, old: Path, new: Path) -> int:
         """An extra music folder is now at new (moved, or found under another drive letter): its songs'
         paths, its setting, and playlist files that list them. Returns how many songs moved."""
-        import writeplaylists
+        from playlists import writeplaylists
         moves = librarymove.rewrite_prefix(core.LIBRARY_DB, old, new)
         appsettings.set_extra_path(root, new)
         if moves:

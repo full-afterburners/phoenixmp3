@@ -67,10 +67,10 @@ try:
     import importfolder  # noqa: E402
     import librarydelete  # noqa: E402
     import librarymove  # noqa: E402
-    import localplaylists  # noqa: E402
+    from playlists import localplaylists  # noqa: E402
     from music_finding import missedsongs  # noqa: E402
-    import myplaylists  # noqa: E402
-    import playlistmap  # noqa: E402
+    from playlists import myplaylists  # noqa: E402
+    from playlists import playlistmap  # noqa: E402
     from sound_measuring import playlist as sound_playlist  # noqa: E402
     from sound_measuring import table as sound_table  # noqa: E402
     import tageditor  # noqa: E402

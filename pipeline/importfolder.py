@@ -34,7 +34,7 @@ import appdata
 import core
 import librarydelete
 import tagnames
-import writeplaylists
+from playlists import writeplaylists
 
 sys.path.insert(0, str(core.PIPELINE / "beetsplugins"))
 from versionguard import versions  # noqa: E402  (the same version words the tagging uses)

@@ -1016,7 +1016,7 @@ def main() -> int:
     if "--library" in args:
         from beets.library import Library
 
-        import writeplaylists
+        from playlists import writeplaylists
         out_root = Path(config["directory"].as_filename())
         lib = Library(config["library"].as_filename(), str(out_root))
         pins = json.loads(Path(args[args.index("--pin") + 1]).read_text(encoding="utf-8")) if "--pin" in args else None

@@ -138,6 +138,6 @@ def write_files(run, s: dict, plists: list[dict]) -> None:
                               encoding="utf-8")
     run._step("lists", "active")
     run._set(now="Writing playlist files")
-    run._stream([core.PY, str(core.PIPELINE / "writeplaylists.py"), str(core.write_run_config(s)), str(PLAYLISTS_FILE)],
+    run._stream([core.PY, "-m", "playlists.writeplaylists", str(core.write_run_config(s)), str(PLAYLISTS_FILE)],
                 lambda ln: f"  {ln.strip()}" if ln.strip() else None)
     run._step("lists", "done")

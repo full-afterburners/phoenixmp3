@@ -4,7 +4,7 @@
 import pytest
 
 from music_finding import missedsongs
-import myplaylists
+from playlists import myplaylists
 
 SP_PLAYLIST = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
 SP_ALBUM = "https://open.spotify.com/album/37i9dQZF1DXcBWIGoYBM5M"

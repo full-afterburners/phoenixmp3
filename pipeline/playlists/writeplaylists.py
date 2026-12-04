@@ -1,6 +1,6 @@
 # Writes an .m3u8 file for each saved playlist into <output folder>\Playlists.
 #
-#   python writeplaylists.py <run-config.yaml> <playlists.json>
+#   python -m playlists.writeplaylists <run-config.yaml> <playlists.json>
 #
 # playlists.json comes from the app: [{"title": ..., "ids": [video ids]}].
 # Songs are matched to files by the YouTube link yt-dlp stores in their tags.

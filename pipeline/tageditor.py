@@ -489,7 +489,7 @@ def main() -> int:
     from beets import config
     from beets.library import Library
 
-    import writeplaylists
+    from playlists import writeplaylists
     run_cfg, req_file = sys.argv[1:3]
     config.read()
     config.set_file(run_cfg)

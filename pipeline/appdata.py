@@ -289,7 +289,7 @@ def cover_for(path: Path) -> str | None:
 
 def read_playlists() -> list[dict]:
     """Synced Playlists: [{"name", "url"}] from playlists.txt (myplaylists.py reads and edits it)."""
-    import myplaylists
+    from playlists import myplaylists
 
     return myplaylists.read()
 

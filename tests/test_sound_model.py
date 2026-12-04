@@ -228,7 +228,7 @@ def _rewrite_stamp(path, eid, version):
 
 
 def test_the_signature_notices_a_version_change_of_the_same_length(library):
-    import playlistmap
+    from playlists import playlistmap
     before, map_before = tb.signature(), playlistmap.signature()
     _rewrite_stamp(library, 5, soundtags.VERSION + 1)                 # "[2, ...]" -> "[3, ...]": same length
     assert tb.signature() != before

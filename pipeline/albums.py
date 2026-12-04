@@ -250,7 +250,7 @@ def this_runs_songs(lib, run: dict, since: float | None) -> list:
 def main() -> int:
     from beets.library import Library
 
-    import writeplaylists
+    from playlists import writeplaylists
     args = sys.argv[1:]
     pretend = "--pretend" in args
     since = float(args[args.index("--since") + 1]) if "--since" in args else None
