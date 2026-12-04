@@ -137,7 +137,7 @@ def match_counts() -> dict:
 
 def lock_names(value) -> list[str]:
     """phx_locked ("album,art,title") as the Edit sheet's field names (tageditor.LOCKS)."""
-    import tageditor
+    from library_management import tageditor
     have = {f.strip() for f in as_text(value).split(",") if f.strip()}
     return [k for k, raw in tageditor.LOCKS.items() if have & set(raw)]
 

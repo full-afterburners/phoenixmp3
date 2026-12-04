@@ -32,7 +32,7 @@ from mutagen.id3 import COMM, ID3
 
 import appdata
 import core
-import librarydelete
+from . import librarydelete
 import tagnames
 from playlists import writeplaylists
 

@@ -103,7 +103,7 @@ def write_rules(folder: Path, rules: dict) -> None:
 def songs_preview(ids) -> dict:
     """Re-file Genre on an album page, before it runs: {"moves": {song id: [genre now, genre after]},
     "untagged": songs without kept Last.fm tags (looked up when it runs)}, with the saved settings."""
-    import tageditor
+    from library_management import tageditor
     ids = tageditor.song_ids(ids)
     with tempfile.TemporaryDirectory(prefix="phoenix-ids-") as tmp:
         path = Path(tmp) / "ids.json"

@@ -406,7 +406,7 @@ def tidy(lib, root: Path) -> int:
     """Delete masters no song points at (and the last edit's Undo doesn't need). Refuses when most would go."""
     import json
 
-    import tageditor
+    from library_management import tageditor
     folder = art_dir(root)
     stored = {p.stem for p in folder.glob(f"*/*{EXT}")} if folder.exists() else set()
     used = {str(h) for it in lib.items("phx_art::.") if (h := it.get("phx_art"))}

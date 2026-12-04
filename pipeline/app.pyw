@@ -64,16 +64,16 @@ try:
     from genre_filing import genrerules  # noqa: E402
     import installdir  # noqa: E402
     import musicinfo  # noqa: E402
-    import importfolder  # noqa: E402
-    import librarydelete  # noqa: E402
-    import librarymove  # noqa: E402
+    from library_management import importfolder  # noqa: E402
+    from library_management import librarydelete  # noqa: E402
+    from library_management import librarymove  # noqa: E402
     from playlists import localplaylists  # noqa: E402
     from music_finding import missedsongs  # noqa: E402
     from playlists import myplaylists  # noqa: E402
     from playlists import playlistmap  # noqa: E402
     from sound_measuring import playlist as sound_playlist  # noqa: E402
     from sound_measuring import table as sound_table  # noqa: E402
-    import tageditor  # noqa: E402
+    from library_management import tageditor  # noqa: E402
     from music_finding import updates  # noqa: E402
 except Exception:
     # pythonw has no console: without this a broken install would just show nothing at all

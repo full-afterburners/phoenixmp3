@@ -53,14 +53,14 @@ from pathlib import Path
 
 import appsettings
 import core
-import importfolder
-import librarymove
+from library_management import importfolder
+from library_management import librarymove
 import musicinfo
 from music_finding import missedsongs
 from playlists import myplaylists
 from playlists import playlistrun
 from music_finding import servicelinks
-import tageditor
+from library_management import tageditor
 
 PIPELINE = core.PIPELINE
 RAW = core.RAW
@@ -900,7 +900,7 @@ class DownloadRun:
 
         self._step("tag", "active", 0, n_files)
         self._set(now=f"Identifying {core.plural(n_files, 'song')} on MusicBrainz")
-        self._stream([core.PY, str(PIPELINE / "prunelib.py"), run_cfg])   # forget songs deleted from the folder
+        self._stream([core.PY, "-m", "library_management.prunelib", run_cfg])   # forget songs deleted from the folder
         started = time.time() - 1
         decided = self._identify([core.PY, str(PIPELINE / "identify.py"), run_cfg, str(RAW)] + (["--keep-tags"] if keep else []))
         beets_log: list[str] = []
@@ -947,7 +947,7 @@ class DownloadRun:
         IDENTIFY_RUN.unlink(missing_ok=True)
         self._step("find", "active")
         self._set(now="Looking for new songs in your music folder")
-        self._stream([core.PY, str(PIPELINE / "prunelib.py"), run_cfg])   # forget songs deleted from the folder
+        self._stream([core.PY, "-m", "library_management.prunelib", run_cfg])   # forget songs deleted from the folder
         found = importfolder.strays(root, deep)
         self._step("find", total=len(found))
         started = time.time() - 1
@@ -957,7 +957,7 @@ class DownloadRun:
             SCAN_FILES.write_text(json.dumps([str(p) for p in found], ensure_ascii=False), encoding="utf-8")
             SCAN_IDS.unlink(missing_ok=True)
             self._set(now=f"Adding {core.plural(len(found), 'song')} where they are")
-            self._stream([core.PY, str(PIPELINE / "inplace.py"), run_cfg, str(SCAN_FILES), str(SCAN_IDS)],
+            self._stream([core.PY, "-m", "library_management.inplace", run_cfg, str(SCAN_FILES), str(SCAN_IDS)],
                          self._counted("find", ("scan: added",)))
             to_match = json.loads(SCAN_IDS.read_text(encoding="utf-8")) if SCAN_IDS.exists() else []
         added = next((x["done"] for x in self.status()["steps"] if x["key"] == "find"), 0)
@@ -1151,7 +1151,7 @@ class DownloadRun:
         self._set(now="Saving your changes" if job["kind"] == "edit" else "Unlocking")
         if job["kind"] == "auto":
             IDENTIFY_RUN.unlink(missing_ok=True)   # albums.py: only the songs decided again below
-        self._stream([core.PY, str(PIPELINE / "tageditor.py"), run_cfg, str(EDIT_REQUEST)], on_line)
+        self._stream([core.PY, "-m", "library_management.tageditor", run_cfg, str(EDIT_REQUEST)], on_line)
         n = changed[-1] if changed else 0
         if job["kind"] == "edit":
             self._step("tag", "done", n, n)
@@ -1176,7 +1176,7 @@ class DownloadRun:
         if req["unlock"]:
             self._set(now="Unlocking genres")
             EDIT_REQUEST.write_text(json.dumps({"action": "unlock", "ids": req["ids"], "fields": ["genre"]}), encoding="utf-8")
-            self._stream([core.PY, str(PIPELINE / "tageditor.py"), run_cfg, str(EDIT_REQUEST)])
+            self._stream([core.PY, "-m", "library_management.tageditor", run_cfg, str(EDIT_REQUEST)])
         self._set(now="Genres from Last.fm")
         EDIT_IDS.write_text(json.dumps(req["ids"]), encoding="utf-8")
         picked: collections.Counter = collections.Counter()

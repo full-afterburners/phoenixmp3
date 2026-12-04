@@ -6,7 +6,7 @@ import pytest
 from mediafile import MediaFile
 
 import core
-import importfolder
+from library_management import importfolder
 from conftest import PIPELINE
 
 FFMPEG = PIPELINE / "bin" / "ffmpeg.exe"

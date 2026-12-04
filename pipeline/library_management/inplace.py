@@ -10,7 +10,7 @@
 # one without an album or artist gets them from its folders (tagnames.from_path: Artist/Album/...).
 # The ids of the songs to match (fill and full) go to <out ids.json>, for identify.py --library ids:.
 #
-#   python inplace.py <run-config.yaml> <files.json> <out ids.json>
+#   python -m library_management.inplace <run-config.yaml> <files.json> <out ids.json>
 import json
 import sys
 import time

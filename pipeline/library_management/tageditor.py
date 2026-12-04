@@ -13,7 +13,7 @@
 #  - "undo": the last "fields" or "cover" edit put back (values, locks and covers) from cache/edit-undo.json.
 # check() validates a request without opening the library: the window calls it before queueing the job.
 #
-#   python tageditor.py <run-config.yaml> <request.json>
+#   python -m library_management.tageditor <run-config.yaml> <request.json>
 import datetime
 import json
 import os
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import core
 
-PIPELINE = Path(__file__).resolve().parent
+PIPELINE = Path(__file__).resolve().parents[1]
 CACHE = PIPELINE / "cache"
 UNDO_FILE = CACHE / "edit-undo.json"
 UNDO_DIR = CACHE / "edit-undo"         # covers the last edit replaced, one file per song

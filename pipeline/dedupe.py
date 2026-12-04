@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "beetsplugins"))
 from versionguard import versions   # noqa: E402 - beetsplugins isn't a package
 
 import core   # noqa: E402
-import librarydelete   # noqa: E402 - to_recycle_bin()
+from library_management import librarydelete   # noqa: E402 - to_recycle_bin()
 from playlists import writeplaylists   # noqa: E402
 
 LENGTH_GAP = 15.0      # seconds; only picks pairs to compare (a stored length can be off), the audio decides

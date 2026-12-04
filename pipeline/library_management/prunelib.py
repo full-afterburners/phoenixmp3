@@ -7,7 +7,7 @@
 # this library's (core.folder_state: another drive got the same letter), it does nothing:
 # forgetting everything would lose the run-once flags and redo all the tagging.
 #
-#   python prunelib.py [run-config.yaml]
+#   python -m library_management.prunelib [run-config.yaml]
 import os
 import sys
 
