@@ -27,7 +27,7 @@ def _env() -> dict:
             "FPCALC": str(PIPELINE / "bin" / "fpcalc.exe")}
 
 
-def _run(script: str, *args: str, cwd: str = "pipeline", needs_pass: bool = True, check_exit: bool = True) -> None:
+def _run(script: str, *args: str, cwd: str = "pipeline", needs_pass: bool = True) -> None:
     path = DEV / script
     if not path.exists():
         pytest.skip(f"dev/{script} isn't here (dev/ isn't in the repo)")
@@ -37,8 +37,7 @@ def _run(script: str, *args: str, cwd: str = "pipeline", needs_pass: bool = True
     text = out.stdout + out.stderr
     fails = [ln for ln in text.splitlines() if ln.lstrip().startswith("FAIL")]
     assert not fails, "\n".join(fails) + "\n\n" + text[-4000:]
-    if check_exit:
-        assert out.returncode == 0, f"exit {out.returncode}\n" + text[-4000:]
+    assert out.returncode == 0, f"exit {out.returncode}\n" + text[-4000:]
     if needs_pass:
         assert any(ln.lstrip().startswith("PASS") for ln in text.splitlines()), "no PASS lines\n" + text[-4000:]
 
@@ -99,8 +98,8 @@ def test_sound_features_step():
 
 
 def test_download_retry_rows():
-    # it reports "n/m passed" and always exits 0: the FAIL lines decide
-    _run("pipeline-tests/retry_test.py", check_exit=False)
+    # FAIL lines and the exit code (1 after any FAIL or a crash) both decide
+    _run("pipeline-tests/retry_test.py")
 
 
 def test_full_size_covers():
