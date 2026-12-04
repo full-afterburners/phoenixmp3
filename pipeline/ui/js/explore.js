@@ -31,7 +31,7 @@
       h("div", { class: "row" },
         h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(x => x.id)) }, icon("play"), "Play"),
         h("a", { class: "btn small", href: "#album-" + al.id }, "Open Album")),
-      h("div", { class: "ex-tracks" }, songs.map(x => h("div", { class: "ex-track" + (x.id === s.id ? " cur" : "") },
+      h("div", { class: "ex-tracks" }, songs.map(x => h("div", { class: "ex-track" + (x.id === s.id ? " cur" : ""), "data-song": x.id },
         h("button", { type: "button", class: "ex-play", title: "Play", "aria-label": `Play ${x.t}`, onclick: () => playSongs([x.id]) }, icon("play")),
         h("span", { title: x.t }, x.t),
         h("button", { type: "button", class: "bl-add", "aria-pressed": String(inPl.has(x.id)), title: inPl.has(x.id) ? "In the playlist you're building: click to take it out" : "Add to the playlist you're building",
@@ -88,7 +88,7 @@
   // ---- a list of songs in the side panel (an artist, a day's downloads) ----
   function sideSongs(songs) {
     const inPl = new Set(PL.ids);
-    return h("div", { class: "ex-tracks" }, songs.map(x => h("div", { class: "ex-track" },
+    return h("div", { class: "ex-tracks" }, songs.map(x => h("div", { class: "ex-track", "data-song": x.id },
       h("button", { type: "button", class: "ex-play", title: "Play", "aria-label": `Play ${x.t}`, onclick: () => playSongs([x.id]) }, icon("play")),
       h("span", { title: `${x.t} · ${x.a}` }, x.t, h("small", {}, ` · ${x.a}`)),
       h("button", { type: "button", class: "bl-add", "aria-pressed": String(inPl.has(x.id)), title: inPl.has(x.id) ? "In the playlist you're building: click to take it out" : "Add to the playlist you're building",

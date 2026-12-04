@@ -501,6 +501,25 @@ try {
     await js(`[...document.querySelectorAll('.ctx-menu button')].find(b => b.textContent === ${JSON.stringify(ownFile)})?.click()`);
     check("picking one adds the song to that file", await waitFor(`window.__added && window.__added.name === ${JSON.stringify(ownFile)} && window.__added.ids.length === 1`, 5000));
   } else console.log("SKIP  no playlist file of your own to add to");
+  // right-click anywhere: an album on the wall, a song row, an artist
+  const rclick = sel => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; const r = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 })); return true; })()`);
+  const menuText = () => js(`(m => m && !m.hidden ? m.innerText.split(String.fromCharCode(10)).join(' | ') : '')(document.querySelector('.ctx-menu'))`);
+  await js(`location.hash = 'albums'`); await waitFor(`!!document.querySelector('#view [data-al]')`, 20000);
+  await rclick('#view [data-al]');
+  check("right-click an album: Start a playlist from it, Add to playlist", /Start a playlist from the album/.test(await menuText()) && /Add to playlist/.test(await menuText()), await menuText());
+  await js(`[...document.querySelectorAll('.ctx-menu button')].find(b => /Start a playlist/.test(b.textContent)).click()`);
+  check("Start a playlist from an album opens New Playlist with its songs picked", await waitFor(`location.hash === '#builder-new' && NP.picks.length > 0 && document.querySelectorAll('#npPl .np-simple li').length === NP.picks.length`, 30000),
+    await js(`NP.picks.length + ' picks'`));
+  await js(`location.hash = 'songs'`); await waitFor(`!!document.querySelector('#view tr[data-song]')`, 20000);
+  await rclick('#view tr[data-song]');
+  check("right-click a song row: the same menu", /Start a playlist from this/.test(await menuText()) && /Add to playlist/.test(await menuText()), await menuText());
+  await js(`document.querySelector('.ctx-menu button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  check("Escape closes it", await js(`document.querySelector('.ctx-menu').hidden`));
+  await js(`location.hash = 'artists'`); await waitFor(`!!document.querySelector('#view a[href^="#artist-"]')`, 20000);
+  await rclick('#view a[href^="#artist-"]');
+  check("right-click an artist: Start a playlist from them", /Start a playlist from /.test(await menuText()), await menuText());
+  await js(`document.querySelector('.ctx-menu button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await js(`localStorage.setItem('phx-builder', ${JSON.stringify(keptPL ?? "")}); ${keptPL == null ? "localStorage.removeItem('phx-builder');" : ""}`);
   const files = await js(`window.pywebview.api.playlist_files()`);
   check("it lists the playlist files", Array.isArray(files) && files.length > 0, files.map(f => `${f.name}${f.synced ? "*" : ""}`).join(", "));

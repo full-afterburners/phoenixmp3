@@ -104,7 +104,7 @@
     drawSound();
     if (!mapReady() && L.songs.length >= 8) builderData().then(() => { if (sound.isConnected) drawSound(); }, () => sound.replaceChildren());
     else if (!mapReady()) sound.replaceChildren();
-    return h("div", { class: "ar-page", style: `--ring:hsl(${hue},70%,55%)` },
+    return h("div", { class: "ar-page", "data-artist": a.id, style: `--ring:hsl(${hue},70%,55%)` },
       head(a.name, sep(plural(a.albums.length, "album"), plural(a.songs, "song"), `mostly ${info.genre}`, years),
         h("button", { class: "btn primary", type: "button", id: "artistPlay", onclick: () => playSongs(songs.map(i => L.songs[i].id)) }, icon("play"), "Play All"),
         IN_APP && a.mbid ? h("a", { class: "btn", id: "profileBtn", href: "#mbartist-" + a.mbid }, icon("search"), "Artist Profile")

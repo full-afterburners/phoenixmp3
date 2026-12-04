@@ -73,7 +73,7 @@
     let more = null, order = () => [];
     function row(s) {
       const al = L.albums[s.alb], ar = artistOf(s.a);
-      return h("tr", { class: "r", ondblclick: playOnDouble(s) }, h("td", { class: "selcol" }, selBox(s, () => order())), h("td", { class: "delcol" }, rowBtns(s)), cols.map(c => {
+      return h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s) }, h("td", { class: "selcol" }, selBox(s, () => order())), h("td", { class: "delcol" }, rowBtns(s)), cols.map(c => {
         if (c.key === "t") return h("td", {}, h("div", { class: "ttl" }, h("span", { class: "thumb" }, cover(al, ""), playBtn(s)), h("span", {}, s.t), lockBadge(s)));
         if (c.key === "a") return h("td", { class: "dim" }, ar ? h("a", { href: "#artist-" + ar.id }, s.a) : s.a);
         if (c.key === "al") return h("td", { class: "dim" }, h("a", { href: "#album-" + s.alb }, s.al || al.name));

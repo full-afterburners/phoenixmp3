@@ -83,20 +83,32 @@
   // ---- the menu every library page shows for songs, albums and artists (ids: library song ids) ----
   // Start a playlist: an album starts from up to START_ALBUM songs, an artist from a couple (the 8 bring the rest)
   const START_ALBUM = 12;
-  function libraryMenu(e, title, ids, label, more = []) {
+  function libraryMenu(e, title, ids, label, startWith = ids) {
     if (!ids.length) return;
     ctxMenu(e, title, [
-      [ids.length > 1 ? `Start a playlist from ${label}` : "Start a playlist from this", () => npStartFrom(ids, label)],
-      ...playlistMenuItems(ids),
-      ...more]);
+      [label ? `Start a playlist from ${label}` : "Start a playlist from this", () => npStartFrom(startWith, label || title)],
+      ...playlistMenuItems(ids)]);
   }
   const songIds = idx => idx.map(i => L.songs[i].id);
-  function albumMenu(e, al) { libraryMenu(e, `${al.name} · ${al.artist}`, songIds(al.songs).slice(0, START_ALBUM), `the album “${al.name}”`); }
+  function albumMenu(e, al) { const ids = songIds(al.songs); libraryMenu(e, `${al.name} · ${al.artist}`, ids, `the album “${al.name}”`, ids.slice(0, START_ALBUM)); }
   function artistMenu(e, a) {
     const all = a.albums.flatMap(al => songIds(al.songs));
     ctxMenu(e, a.name, [[`Start a playlist from ${a.name}`, () => npStartFrom(all.slice(0, NP_PER_ARTIST), a.name)], ...playlistMenuItems(all)]);
   }
+  // one listener for the whole page: the innermost song row ([data-song]), album ([data-al], an album link) or artist
+  // ([data-artist], an artist link) under the pointer gets its menu; text boxes and everything else keep the usual one.
+  // A song row that's part of a selection stands for the whole selection.
+  const CTX_TARGETS = '[data-song], [data-al], a[href^="#album-"], [data-artist], a[href^="#artist-"]';
+  document.addEventListener("contextmenu", e => {
+    if (!L || e.target.closest?.("input, textarea, select, [contenteditable], .ctx-menu")) return;
+    const el = e.target.closest?.(CTX_TARGETS); if (!el) return;
+    if (el.dataset.song) { const id = +el.dataset.song; songsMenu(e, SEL.has(id) && SEL.size > 1 ? [...SEL] : [id]); return; }
+    const al = el.dataset.al ?? (el.getAttribute("href") || "").match(/^#album-(\d+)$/)?.[1];
+    if (al != null && L.albums[+al]) { albumMenu(e, L.albums[+al]); return; }
+    const ar = el.dataset.artist ?? (el.getAttribute("href") || "").match(/^#artist-(\d+)$/)?.[1];
+    if (ar != null && artists[+ar]) artistMenu(e, artists[+ar]);
+  });
   function songsMenu(e, ids) {   // song rows: the selection when the row is in it, else that one song
     const s = ids.length === 1 ? L.songs.find(x => x.id === ids[0]) : null;
-    libraryMenu(e, s ? `${s.t} · ${s.a}` : plural(ids.length, "song"), ids, s ? `“${s.t}”` : plural(ids.length, "song"));
+    libraryMenu(e, s ? `${s.t} · ${s.a}` : plural(ids.length, "song"), ids, s ? "" : `these ${plural(ids.length, "song")}`);
   }

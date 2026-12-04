@@ -128,7 +128,7 @@
       songs.length ? h("table", { class: "tbl", id: "plSongs" },
         h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "Artist"), h("th", {}, "Album"), h("th", { class: "time" }, "Time"))),
         h("tbody", {}, songs.map((s, i) => { const a = artistOf(s.a);
-          return h("tr", { class: "r", ondblclick: playOnDouble(s) },
+          return h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s) },
             h("td", { class: "num" }, h("span", { class: "n" }, i + 1), playBtn(s)), h("td", {}, s.t),
             h("td", {}, a ? h("a", { class: "dim", href: "#artist-" + a.id }, s.a) : s.a),
             h("td", {}, L.albums[s.alb] ? h("a", { class: "dim", href: "#album-" + s.alb }, s.al) : s.al), h("td", { class: "time" }, mins(s.len))); })))

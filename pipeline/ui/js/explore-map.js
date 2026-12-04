@@ -267,6 +267,12 @@
       if (!ids.length) toast(MAP.lit ? "None of the lit songs are inside that loop" : "No songs inside that loop");
     });
     cv.addEventListener("keydown", e => { if (e.key === "Escape") { press = null; MAP.stroke = null; MAP.preview = null; drawMap(); } });
+    cv.addEventListener("contextmenu", e => {   // a dot: Start a playlist from it / Add to playlist; the circled songs when it's one of them
+      const r = cv.getBoundingClientRect(), i = nearestDot(e.clientX - r.left, e.clientY - r.top);
+      if (i < 0) return;
+      const circled = MAP.sel.includes(i) ? MAP.sel.map(k => BX.S[k].id) : [BX.S[i].id];
+      songsMenu(e, circled);
+    });
   }
   // vibe: light up songs whose tags match every typed word (or a mood word: its measured ranges, in this library)
   function onVibe(e) {

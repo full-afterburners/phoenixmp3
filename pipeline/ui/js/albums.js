@@ -448,7 +448,7 @@
       h("div", { class: "row" },
         h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(x => x.id)) }, icon("play"), "Play"),
         h("a", { class: "btn small", href: "#album-" + al.id, id: "alOpen" }, "Open Album")),
-      h("div", { class: "ex-tracks" }, songs.map(x => h("div", { class: "ex-track", ondblclick: playOnDouble(x) },
+      h("div", { class: "ex-tracks" }, songs.map(x => h("div", { class: "ex-track", "data-song": x.id, ondblclick: playOnDouble(x) },
         h("button", { type: "button", class: "ex-play", title: "Play", "aria-label": `Play ${x.t}`, onclick: () => playSongs([x.id]) }, icon("play")),
         h("span", { title: x.t }, x.t),
         mapped.length && BX.byId.has(x.id) ? h("button", { type: "button", class: "bl-add", "aria-pressed": String(inPl.has(x.id)),
@@ -533,7 +533,7 @@
     const a = artistOf(al.artist);
     const tickets = norm(al.name).includes("tickets to my downfall");
     const frag = h("div", {});
-    frag.append(h("div", { class: "album-hero" }, cover(al, "art", true),
+    frag.append(h("div", { class: "album-hero", "data-al": al.id }, cover(al, "art", true),
       h("div", {},
         h("h1", {}, al.name),
         a ? h("a", { class: "by", href: "#artist-" + a.id }, al.artist) : h("span", { class: "by" }, al.artist),
@@ -557,7 +557,7 @@
     frag.append(h("table", { class: "tbl" },
       h("thead", {}, h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "File"),
         mixedQ ? h("th", { class: "qual" }, "Quality") : null, h("th", { class: "time" }, "Time"), h("th", { class: "delcol" }))),
-      h("tbody", {}, songs.map((s, i) => h("tr", { class: "r", ondblclick: playOnDouble(s) },
+      h("tbody", {}, songs.map((s, i) => h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s) },
         h("td", { class: "selcol" }, selBox(s, order)),
         h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s)), h("td", {}, s.t, lockBadge(s)), h("td", { class: "dim" }, s.f), mixedQ ? h("td", { class: "dim qual" }, qualityCell(s)) : null, h("td", { class: "time" }, mins(s.len)), h("td", { class: "delcol" }, rowBtns(s)))))));
     return frag;

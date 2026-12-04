@@ -312,6 +312,7 @@
     bar.replaceChildren(h("b", {}, `${plural(SEL.size, "song")} selected`),
       h("button", { class: "btn primary small", type: "button", id: "selEdit", onclick: () => openEditor(picked()) }, icon("pencil"), "Edit"),
       h("button", { class: "btn small", type: "button", onclick: () => playSongs(picked().map(s => s.id)) }, icon("play"), "Play"),
+      h("button", { class: "btn small", type: "button", id: "selPlaylist", title: "Start a playlist from them, or add them to one", onclick: e => songsMenu(e, [...SEL]) }, icon("plus"), "Playlist…"),
       h("button", { class: "btn small", type: "button", onclick: () => deleteSongs(picked(), plural(SEL.size, "song")) }, icon("x"), "Delete"),
       h("button", { class: "btn ghost small", type: "button", onclick: () => { SEL.clear(); document.querySelectorAll(".selbox").forEach(c => c.checked = false); selBar(); } }, "Clear"));
   }
