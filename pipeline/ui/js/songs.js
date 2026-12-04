@@ -1,0 +1,117 @@
+// Songs: audio quality, song tables and the Songs page.
+// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
+"use strict";
+  let songSort = { key: "add", dir: -1 }, songFilter = "";
+  // Audio quality (appdata.quality: tier q + label ql per song). Mockup data has none: nothing is shown.
+  const QUALITY = { hires: { name: "Hi-Res lossless", bars: 4 }, lossless: { name: "Lossless", bars: 4 }, high: { name: "High", bars: 3 },
+    standard: { name: "Standard", bars: 2 }, low: { name: "Low", bars: 1 }, unknown: { name: "Unknown", bars: 0 } };
+  const Q_ORDER = Object.keys(QUALITY);   // best first
+  const qTier = s => QUALITY[s.q] ? s.q : "unknown";
+  // sort value: tier first, then kbps within it (lossless labels have none)
+  const qRank = s => (Q_ORDER.length - Q_ORDER.indexOf(qTier(s))) * 10000 + (+((s.ql || "").match(/(\d+) kbps/) || [])[1] || 0);
+  function qualityCell(s) {
+    if (!s.q) return "";
+    const t = QUALITY[qTier(s)];
+    return h("span", { class: "qcell q-" + qTier(s), title: t.name + (s.ql ? `: ${s.ql}` : "") },
+      h("span", { class: "qbars", "aria-hidden": "true" }, [1, 2, 3, 4].map(n => h("i", n <= t.bars ? { class: "on" } : {}))), s.ql || t.name);
+  }
+  function albumQuality(songs) {   // "AAC 256 kbps", or "Mixed quality" with the counts on hover
+    const n = new Map();
+    songs.forEach(s => { const k = s.ql || (s.ext || "").toUpperCase(); n.set(k, (n.get(k) || 0) + 1); });
+    if (n.size <= 1) return h("span", {}, [...n.keys()][0] || "");
+    return h("span", { title: [...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${c} × ${k}`).join("\n") }, "Mixed quality");
+  }
+  // Song tables list up to ROWS_MAX rows; ROWS_FIRST are drawn at once and the rest ROWS_STEP at a time
+  // as you scroll (drawing all 600 at once took most of the Songs page's ~0.8 s)
+  const ROWS_FIRST = 120, ROWS_STEP = 160, ROWS_MAX = 600;
+  function songTable(idxs, opts = {}) {
+    const cols = [
+      { key: "t", label: "Title" },
+      opts.artist !== false ? { key: "a", label: "Artist" } : null,
+      { key: "al", label: "Album" },
+      { key: "g", label: "Genre" },
+      { key: "y", label: "Year" },
+      L.songs.some(s => s.q) ? { key: "qr", label: "Quality", cls: "qual" } : null,
+      { key: "len", label: "Time", cls: "time" },
+    ].filter(Boolean);
+    const tbody = h("tbody", {});
+    const thead = h("thead", {});
+    function draw() {
+      const f = norm(songFilter);
+      let rows = idxs.map(i => L.songs[i]);
+      if (f && opts.filterable) rows = rows.filter(s => norm(`${s.t} ${s.a} ${s.al} ${s.g}`).includes(f));
+      const k = songSort.key, d = songSort.dir;
+      const val = s => k === "qr" ? qRank(s) : s[k];
+      rows.sort((x, y) => { const a = val(x) ?? "", b = val(y) ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
+      order = () => rows.slice(0, ROWS_MAX).map(s => s.id);   // select-all and shift-click work on every listed row, drawn yet or not
+      thead.replaceChildren(h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "delcol" }), cols.map(c => h("th", {
+        class: "sortable " + (c.cls || ""), scope: "col", tabindex: "0",
+        "aria-sort": songSort.key === c.key ? (songSort.dir > 0 ? "ascending" : "descending") : "none",
+        onclick: () => { songSort = { key: c.key, dir: songSort.key === c.key ? -songSort.dir : 1 }; draw(); },
+        onkeydown: e => { if (e.key === "Enter") e.target.click(); },
+      }, c.label + (songSort.key === c.key ? (songSort.dir > 0 ? " ↑" : " ↓") : ""))).concat([])));
+      const list = rows.slice(0, ROWS_MAX);
+      let drawn = Math.min(ROWS_FIRST, list.length);
+      if (more) more.disconnect();
+      more = null;   // a new one for this order (a re-sort or filter mustn't append rows of the old one)
+      // the first rows at once, the rest in batches as the last drawn row scrolls into view
+      const grow = () => {
+        if (drawn >= list.length) return;
+        more = more || new IntersectionObserver(seen => {
+          if (!seen.some(e => e.isIntersecting)) return;
+          more.disconnect();
+          const next = list.slice(drawn, drawn + ROWS_STEP);
+          drawn += next.length;
+          tbody.append(...next.map(row));
+          grow();
+        }, { rootMargin: "600px" });
+        more.observe(tbody.lastElementChild);
+      };
+      tbody.replaceChildren(...list.slice(0, drawn).map(row));
+      grow();
+    }
+    let more = null, order = () => [];
+    function row(s) {
+      const al = L.albums[s.alb], ar = artistOf(s.a);
+      return h("tr", { class: "r", ondblclick: playOnDouble(s) }, h("td", { class: "selcol" }, selBox(s, () => order())), h("td", { class: "delcol" }, rowBtns(s)), cols.map(c => {
+        if (c.key === "t") return h("td", {}, h("div", { class: "ttl" }, h("span", { class: "thumb" }, cover(al, ""), playBtn(s)), h("span", {}, s.t), lockBadge(s)));
+        if (c.key === "a") return h("td", { class: "dim" }, ar ? h("a", { href: "#artist-" + ar.id }, s.a) : s.a);
+        if (c.key === "al") return h("td", { class: "dim" }, h("a", { href: "#album-" + s.alb }, s.al || al.name));
+        if (c.key === "g") return h("td", { class: "dim" }, s.g ? h("a", { href: "#genre-" + slug(s.g) }, s.g) : h("span", { class: "chip warn" }, "None"));
+        if (c.key === "len") return h("td", { class: "time" }, mins(s.len));
+        if (c.key === "qr") return h("td", { class: "dim qual" }, qualityCell(s));
+        return h("td", { class: "dim" }, s[c.key] ?? "");
+      }));
+    }
+    draw();
+    return h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" }, thead, tbody));
+  }
+  let songsByHand = false;   // Songs: only songs with fields set by hand (Preferences > Set by hand > Show Them)
+  let songsQuality = "";     // Songs: only one quality tier ("" = all)
+  function viewSongs() {
+    const all = L.songs.map((_, i) => i), byHand = all.filter(i => L.songs[i].lk && L.songs[i].lk.length);
+    const holder = h("div", {});
+    const tierCount = new Map();
+    L.songs.forEach(s => { if (s.q) tierCount.set(qTier(s), (tierCount.get(qTier(s)) || 0) + 1); });
+    if (songsQuality && !tierCount.has(songsQuality)) songsQuality = "";
+    const fill = () => {
+      const shown = (songsByHand ? byHand : all).filter(i => !songsQuality || qTier(L.songs[i]) === songsQuality);
+      holder.replaceChildren(songsByHand && !byHand.length
+        ? h("div", { class: "empty" }, "No song has fields set by hand. Edit a song (the pencil on its row) and the fields you change stay as you set them.")
+        : !shown.length ? h("div", { class: "empty" }, "No songs of that quality here.")
+        : songTable(shown, { filterable: true }));
+    };
+    const qualitySel = tierCount.size ? h("select", { class: "select", id: "songsQuality", "aria-label": "Show songs of one quality",
+      title: "Lossless keeps everything; YouTube's own stream is Standard (AAC 128 kbps)",
+      onchange: e => { songsQuality = e.target.value; fill(); } },
+      h("option", { value: "" }, "All qualities"),
+      Q_ORDER.filter(t => tierCount.has(t)).map(t => h("option", { value: t, selected: t === songsQuality }, `${QUALITY[t].name} (${tierCount.get(t)})`))) : null;
+    const input = h("input", { class: "select", id: "songFilter", type: "search", placeholder: "Filter songs", "aria-label": "Filter songs", value: songFilter, style: "width:200px",
+      oninput: e => { songFilter = e.target.value; fill(); } });
+    const handBtn = h("button", { type: "button", class: "btn small al-complete", id: "songsByHand", "aria-pressed": String(songsByHand),
+      title: "Only songs with fields you set by hand (they have a lock on their row)",
+      onclick: e => { songsByHand = !songsByHand; e.currentTarget.setAttribute("aria-pressed", String(songsByHand)); fill(); } }, icon("lock"), `Edited by Hand (${byHand.length})`);
+    fill();
+    return h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, qualitySel, input), holder);
+  }
+

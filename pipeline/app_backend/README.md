@@ -8,7 +8,7 @@ runs them and shows their results.
 ## How it fits together
 
 ```
-ui/index.html ──► window.pywebview.api (app.pyw's Api)
+ui/ (page)    ──► window.pywebview.api (app.pyw's Api; ui/ = index.html + css/ + js/)
                     ├─ appdata.py      library.db read-only (sqlite mode=ro): songs, albums, covers (/art/),
                     │                  genre tree, quality tiers
                     ├─ appsettings.py  Preferences (settings.json, app-prefs.json), music folders, backup

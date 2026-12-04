@@ -248,7 +248,10 @@ files belonging to Synced Playlists open as a copy, since Update rewrites them.
 
 - It's a web page, `ui/index.html`, shown in a native window by pywebview
   (in `libs/`), which uses Microsoft Edge WebView2. WebView2 is built into
-  Windows 10/11.
+  Windows 10/11. `index.html` is only the shell; the styles are in `ui/css/` and
+  the code in `ui/js/`, one file per part of the app (Albums, Edit Metadata,
+  Genres, Get Music, Playlist Builder, Explore, Preferences...), loaded in a
+  fixed order: `core.js` first, `main.js` (the page list and start-up) last.
 - `app.pyw` serves `ui/` on 127.0.0.1:47613. The port stays fixed because the
   page's saved preferences belong to its address.
 - The page asks Python for data through `window.pywebview.api`.
@@ -344,7 +347,9 @@ The same page also runs outside the app as a design mockup. Without
 (sample search results).
 
 `node ui/tests/desktop_test.mjs` opens the real window with WebView2's
-DevTools port and checks it end to end.
+DevTools port and checks it end to end; `node ui/tests/pages_test.mjs` opens
+every page and fails on any script error. `ui/tests/bundle.mjs` puts the page's
+css/ and js/ files back into one file for the mockup.
 
 ## Files
 
