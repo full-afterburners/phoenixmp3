@@ -226,22 +226,28 @@ playlist apart. Songs you turned down count three times against; with 1 or 2 son
 ranks by nearness in the table. Songs not heard by the current listening version count
 as not measured; with fewer than 3 measured songs it learns from tags alone.
 
-The window's Playlist Builder page makes playlists from a map of your library.
-`playlistmap.py` builds the map from the kept tags (Last.fm's and the open-data ones) and the measured sound
-(cached in `cache/playlistmap.json` until the library changes): areas named after
-their most typical tags, three layouts (Sounds alike, Mood ×
-Energy, and Custom: any two measurements, the year, or a pair of tags per axis), each song's similar songs, and sound ranked within your library, so mood
-words like "rainy" or "gym" mean "compared with your other songs". The heard scores
-are ranked too (ties share a rank, since many songs score 0) and become Vocals, Rap,
-Electronic (acoustic at the low end) and Dance (dance music heard plus the beat): axes,
-table columns, two radar points, and moods such as focus (few vocals), acoustic, rap
-and party. Songs not heard yet sit in the middle and are left out of moods that
-need them. Circling an area
-picks songs spread over it with no artist taking over; Recipe (mood, required and
-banned tags, energy and BPM ranges, songs per artist) drives Refill, which grows the
-playlist from what's in it and stops before the vibe drifts. `localplaylists.py`
-saves playlists as .m3u8 files in `Playlists\`, the same folder Synced Playlists uses;
-files belonging to Synced Playlists open as a copy, since Update rewrites them.
+The window's Playlist Builder (New Playlist) has two ways to build. **From sound
+measurements** (the standard): start from songs, an album, an artist, a mood, a few words
+or a loop on the map, then keep or skip 8 songs at a time; every answer teaches the playlist
+model above (skips count three times against), with at most 2 songs per artist in each 8.
+**Manually**: an empty list next to your library. The Builder itself shows the playlist as a
+plain list, suggestions that learn from songs you turn down, Refill (stops before the sound
+drifts: below the playlist's own weakest songs), what holds it together, songs worth a second
+look, and the map in four layouts (Sounds alike, Style = acoustic to electronic, Mood, Tempo;
+energy up). Every page fits the window. Right-click any song, album or artist in the app to
+start a playlist from it or add it to one (the playlist being built or one of your own
+files). "Hide songs already in a playlist" leaves those out of the 8, the suggestions and
+Refill; the Songs page can filter by In a playlist / In no playlist.
+`playlistmap.py` builds the map from the kept tags (Last.fm's and the open-data ones) and the
+measured sound (cached in `cache/playlistmap.json` until the library changes): areas named
+after their most typical tags, each song's similar songs, and sound ranked within your
+library, so mood words like "rainy" or "gym" mean "compared with your other songs". The heard
+scores are ranked too (ties share a rank, since many songs score 0) and become Vocals, Rap,
+Electronic (acoustic at the low end) and Dance; songs not heard yet sit in the middle and are
+left out of moods that need them. Explore keeps its own map (Sounds alike, Mood × Energy,
+Custom) and song table. `localplaylists.py` saves playlists as .m3u8 files in `Playlists\`,
+the same folder Synced Playlists uses, appends for Add to playlist, and says which songs are
+in which file; files belonging to Synced Playlists open as a copy, since Update rewrites them.
 
 ## The app window
 
