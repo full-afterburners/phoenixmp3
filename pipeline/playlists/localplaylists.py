@@ -7,8 +7,14 @@
 #    a synced playlist, and over an existing one only when replace is true
 #  - add(name, ids): appends songs to one of your own playlists (right-click > Add to playlist)
 #  - membership(): which playlists each song is in (the Songs page's "In playlists" filter and column)
+# A line is a path relative to the playlist (what this app writes), a full path, or a file:/// URL (what
+# foobar2000, VLC and MusicBee may write): all three find their library song, so add() never adds it twice.
+import functools
 import json
 import os
+import threading
+import urllib.parse
+import urllib.request
 from contextlib import closing
 from pathlib import Path
 
@@ -18,6 +24,15 @@ from core import load_settings, replace_file
 from .writeplaylists import m3u_line, safe_name
 
 MAX_SONGS = 20000
+_lock = threading.Lock()   # the window calls in on several threads: one read-change-write of a file at a time
+
+
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _lock:
+            return fn(*args, **kwargs)
+    return wrapper
 
 
 def folder() -> Path:
@@ -44,6 +59,15 @@ def _library_paths() -> tuple[dict, dict]:
             by_path[os.path.normcase(os.path.abspath(p))] = rid
             by_id[rid] = (p, length or 0, artist or "", title or "")
     return by_path, by_id
+
+
+def _key(playlist: Path, line: str) -> str:
+    """The normalised file path a playlist line points at (the keys of _library_paths' by_path)."""
+    if line[:5].lower() == "file:":
+        url = urllib.parse.urlparse(line)
+        host = url.netloc if url.netloc.lower() not in ("", "localhost") else ""
+        line = urllib.request.url2pathname(f"//{host}{url.path}" if host else url.path)
+    return os.path.normcase(os.path.abspath(playlist.parent / line))
 
 
 def _lines(path: Path) -> list[str]:
@@ -82,7 +106,7 @@ def read(name: str) -> dict:
     by_path, _ = _library_paths()
     ids, missing = [], 0
     for ln in _lines(f):
-        rid = by_path.get(os.path.normcase(os.path.abspath(f.parent / ln)))
+        rid = by_path.get(_key(f, ln))
         if rid is None:
             missing += 1
         elif rid not in ids:
@@ -90,6 +114,7 @@ def read(name: str) -> dict:
     return {"name": f.stem, "ids": ids, "missing": missing, "synced": f.stem.lower() in _synced_names()}
 
 
+@_locked
 def save(name: str, ids, replace: bool = False) -> dict:
     f = _file(name)
     if f.stem.lower() in _synced_names():
@@ -121,6 +146,7 @@ def _check_ids(ids) -> None:
         raise ValueError("pick at least one song")
 
 
+@_locked
 def add(name: str, ids) -> dict:
     """Appends songs to one of your own playlist files (Add to playlist): songs already in it are left out, and
     every line already there stays as it is (songs not in the library too). Never a synced playlist."""
@@ -131,7 +157,7 @@ def add(name: str, ids) -> dict:
         raise ValueError("that playlist file isn't there any more")
     _check_ids(ids)
     by_path, by_id = _library_paths()
-    have = {by_path.get(os.path.normcase(os.path.abspath(f.parent / ln))) for ln in _lines(f)}
+    have = {by_path.get(_key(f, ln)) for ln in _lines(f)}
     wanted = [rid for rid in dict.fromkeys(ids) if rid in by_id]
     new = [rid for rid in wanted if rid not in have]
     if new:
@@ -159,7 +185,7 @@ def membership() -> dict:
             lines = _lines(f)
         except OSError:
             continue
-        for rid in dict.fromkeys(by_path.get(os.path.normcase(os.path.abspath(f.parent / ln))) for ln in lines):
+        for rid in dict.fromkeys(by_path.get(_key(f, ln)) for ln in lines):
             if rid is not None:
                 out.setdefault(str(rid), []).append(f.stem)
     return out

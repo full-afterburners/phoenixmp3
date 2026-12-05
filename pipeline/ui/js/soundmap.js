@@ -34,7 +34,7 @@
   };
   Object.assign(MOODS, { rain: MOODS.rainy, relax: MOODS.calm, relaxing: MOODS.calm, pump: MOODS.gym, hype: MOODS.energetic, upbeat: MOODS.happy,
     unplugged: MOODS.acoustic, "hip hop": MOODS.rap, edm: MOODS.electronic });
-  export const BX = { forL: null, loading: null, S: [], byId: new Map(), areas: [], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
+  export const BX = { forL: null, readyFor: null, loading: null, S: [], byId: new Map(), areas: [], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
   export const genreHue = g => { const k = g.toLowerCase(); if (k in FAMILY_HUE) return FAMILY_HUE[k]; let x = 0; for (const c of k) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
   export function builderData() {
     if (BX.forL !== L) BX.loading = null;   // the library reloaded (a download): the map may have changed
@@ -51,7 +51,7 @@
     d.songs.forEach((m, k) => { const i = at.get(m.id); if (i == null) return; const s = L.songs[i];
       pos[k] = S.length; S.push({ ...m, t: s.t, a: s.a, aid: s.aid, ft: s.ft, al: s.al, alb: s.alb, len: s.len, g: s.g, yr: s.y, add: s.add, tm: new Map(m.tags) }); });
     S.forEach(s => { s.nb = s.nb.map(j => pos[j]).filter(j => j >= 0); });
-    BX.S = S; BX.byId = new Map(S.map(s => [s.id, s])); BX.areas = d.areas || [];
+    BX.S = S; BX.byId = new Map(S.map(s => [s.id, s])); BX.areas = d.areas || []; BX.readyFor = L;   // the library this map is of
     BX.measured = d.measured || 0; BX.heard = d.heard || 0; BX.total = d.total || S.length;
     BX.tagCount = new Map(); S.forEach(s => s.tags.forEach(([t]) => BX.tagCount.set(t, (BX.tagCount.get(t) || 0) + 1)));
     BX.common = new Set([...(d.common || []), ...[...BX.tagCount].filter(([, n]) => n > S.length * 0.6).map(([t]) => t)]);

@@ -4,7 +4,7 @@
 // (npModel: sound_measuring/playlist.py), learning from the songs you turned down too. Routes: #builder (this
 // playlist, or New Playlist when it's empty), #builder-new and #builder-manual (new-playlist.js).
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { $, IN_APP, apiReady, errText, h, icon, mins, norm, plural, toast, view } from "./core.js";
+  import { $, IN_APP, L, apiReady, errText, h, icon, mins, norm, plural, toast, view } from "./core.js";
   import { go, route } from "./router.js";
   import { BX, builderData } from "./soundmap.js";
   import { CTX, ctxFill, ctxMenu, inPlaylists, inPlaylistsChanged, playlistMenuItems } from "./playlist-menu.js";
@@ -28,14 +28,24 @@
   function savePL() { try { localStorage.setItem("phx-builder", JSON.stringify({ ids: PL.ids, name: PL.name, from: PL.from, copyOf: PL.copyOf, skips: [...PL.skips] })); } catch (e) {} }
   function plRemember(label) { PL.past.push({ ids: PL.ids.slice(), name: PL.name, from: PL.from, copyOf: PL.copyOf, skips: new Set(PL.skips), label }); if (PL.past.length > 50) PL.past.shift(); }
   function plChanged() { savePL(); if ($("npBList")) buChanged(); }
+  // Adds songs to the playlist being built, each once. The playlist shows songs from the sound map, so after a
+  // download (a new library) the new map is loaded first: with the old one, new songs looked "already in the playlist".
   export function plAdd(ids, quiet) {
+    ids = [...new Set(ids)];
+    if (L && BX.readyFor !== L && L.songs.length) { builderData().then(() => plAddNow(ids, quiet), () => plAddNow(ids, quiet)); return; }
+    plAddNow(ids, quiet);
+  }
+  function plAddNow(ids, quiet) {
+    const already = ids.filter(id => PL.ids.includes(id)).length;
     const fresh = ids.filter(id => !PL.ids.includes(id) && (BX.byId.has(id) || !BX.S.length));
-    if (!fresh.length) { if (!quiet) toast("Already in the playlist"); return 0; }
+    const notOnMap = ids.length - already - fresh.length;   // not in the map Python made (shouldn't happen: it has every song)
+    const why = [already ? `${plural(already, "song")} already there` : "",
+      notOnMap ? `${plural(notOnMap, "song")} not on the sound map yet` : ""].filter(Boolean).join(", ");
+    if (!fresh.length) { if (!quiet) toast(already === ids.length ? "Already in the playlist" : `Nothing added: ${why}`); return; }
     const one = BX.byId.get(fresh[0]);
     plRemember(fresh.length === 1 ? `Adding ${one ? one.t : "a song"}` : `Adding ${fresh.length} songs`);
     PL.ids.push(...fresh); fresh.forEach(id => PL.skips.delete(id)); plChanged();
-    if (!quiet) toast(fresh.length === 1 && one ? `Added ${one.t} to “${PL.name}”` : `Added ${plural(fresh.length, "song")} to “${PL.name}”`);
-    return fresh.length;
+    if (!quiet) toast((fresh.length === 1 && one ? `Added ${one.t} to “${PL.name}”` : `Added ${plural(fresh.length, "song")} to “${PL.name}”`) + (why ? ` (${why})` : ""));
   }
   export function plRemove(id) { const s = BX.byId.get(id); plRemember(`Removing ${s ? s.t : "a song"}`); PL.ids = PL.ids.filter(x => x !== id); plChanged(); }
   function plUndo() {

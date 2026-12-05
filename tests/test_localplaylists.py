@@ -67,3 +67,38 @@ def test_membership_lists_every_playlist_a_song_is_in(lib):
 def test_membership_without_a_playlists_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(lp, "folder", lambda: tmp_path / "none")
     assert lp.membership() == {}
+
+
+def test_add_knows_songs_written_as_file_urls_by_other_players(lib):
+    # foobar2000, VLC and MusicBee can write file:/// lines with %20 for spaces: those songs are already there
+    f = lib / "Theirs.m3u8"
+    url = (lib.parent / "Song 1.mp3").resolve().as_uri()
+    assert "%20" in url
+    f.write_text(f"#EXTM3U\n{url}\n", encoding="utf-8")
+    assert lp.add("Theirs", [1, 2]) == {"name": "Theirs", "added": 1, "already": 1}
+    assert lp.read("Theirs")["ids"] == [1, 2]
+    assert lp.membership()["1"] == ["Theirs"]
+
+
+def test_two_adds_at_once_both_land_once(lib, monkeypatch):
+    # pywebview runs each call on its own thread: a double click mustn't lose an add or write a song twice
+    import threading
+    lp.save("Busy", [1])
+    real, gate = lp._lines, threading.Barrier(2, timeout=2)
+
+    def slow_lines(path):
+        out = real(path)
+        try:
+            gate.wait()   # both calls have read the file before either writes, unless add() holds a lock
+        except threading.BrokenBarrierError:
+            pass
+        return out
+    monkeypatch.setattr(lp, "_lines", slow_lines)
+    results = []
+    calls = [threading.Thread(target=lambda ids=ids: results.append(lp.add("Busy", ids))) for ids in ([2, 3], [3, 4])]
+    for t in calls:
+        t.start()
+    for t in calls:
+        t.join()
+    monkeypatch.setattr(lp, "_lines", real)
+    assert lp.read("Busy")["ids"] == [1, 2, 3, 4] or lp.read("Busy")["ids"] == [1, 3, 4, 2]
