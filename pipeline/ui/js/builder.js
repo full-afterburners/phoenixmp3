@@ -103,7 +103,7 @@
       }
       const which = arg === "new" ? "start" : arg === "manual" ? "manual" : PL.ids.length || PL.from ? "builder" : "start";
       page.replaceChildren(which === "start" ? npStartView() : which === "manual" ? npManualView() : buView());
-      if (which === "start") { npRenderMoods(); npRenderRun(); npRenderWords(); npRenderFind(); if (npHasInput() && !NP.batch.length) npNextBatch(); npRenderAll(); }
+      if (which === "start") { npRenderMoods(); npRenderWords(); npRenderFind(); if (npHasInput() && !NP.batch.length) npNextBatch(); npRenderAll(); }
       else if (which === "manual") { npRenderLib(); npRenderManual(); }
       else buChanged();
       requestAnimationFrame(fitView);
