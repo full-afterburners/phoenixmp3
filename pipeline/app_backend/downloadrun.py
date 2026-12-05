@@ -51,6 +51,7 @@ import threading
 import time
 from pathlib import Path
 
+import addons
 import core
 from library_management import importfolder, librarymove, tageditor
 from music_finding import missedsongs, servicelinks
@@ -122,7 +123,14 @@ def _picks(raw, n_tracks: int) -> dict[int, str | None]:
 
 def parse_job(job) -> dict:
     """A checked job from the page. Album track lists are read again from MusicBrainz (cached),
-    not taken from the page."""
+    not taken from the page. Jobs of an add-on switched off in Preferences are refused (addons.py), before
+    anything is looked up."""
+    if isinstance(job, dict):
+        addons.check_job(job)
+    return _parse_job(job)
+
+
+def _parse_job(job) -> dict:
     if not isinstance(job, dict):
         raise ValueError("bad download request")
     if job.get("kind") == "links":
@@ -1049,6 +1057,9 @@ class DownloadRun:
         self._step("genres", "done")
 
         # how each song sounds, for the Playlist Builder (library only; every song that needs it, in this run)
+        if not addons.on("sound"):   # Preferences > Add-ons: Sound measuring is off
+            self._step("sound", "done")
+            return album_log
         self._step("sound", "active", 0, n_new)
         self._set(now="Measuring how the songs sound")
         self._stream([core.PY, "-m", "sound_measuring.step", run_cfg], self._sound_progress)

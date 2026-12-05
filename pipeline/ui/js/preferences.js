@@ -1,7 +1,7 @@
 // Preferences.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { $, IN_APP, L, START_PAGES, apiReady, errText, h, head, icon, plural, setStartPage, setTheme, sheet, startPage, theme,
-    toast } from "./core.js";
+  import { $, ADDONS, IN_APP, L, START_PAGES, addonOn, apiReady, applyAddons, errText, h, head, icon, plural, setStartPage, setTheme,
+    sheet, startPage, theme, toast } from "./core.js";
   import { go } from "./router.js";
   import { BX, builderData } from "./soundmap.js";
   import { wallAcrossSelect, wallShowSelect, wallSpeedSelect } from "./albums.js";
@@ -54,8 +54,8 @@
         window.pywebview.api.check_updates().then(n => { draw(n); toast(n.error ? "Couldn't reach GitHub" : "Checked"); }, err => { toast(`Couldn't check (${errText(err)})`); load(); });
       } }, "Check Now");
       card.replaceChildren(
-        tool(st, "ytdlp", "yt-dlp", "Downloads from YouTube. When YouTube changes something, a newer yt-dlp is what gets downloads working again."),
-        tool(st, "deno", "Deno", "Helps yt-dlp get past YouTube's checks."),
+        tagged(tool(st, "ytdlp", "yt-dlp", "Downloads from YouTube. When YouTube changes something, a newer yt-dlp is what gets downloads working again."), "downloads"),
+        tagged(tool(st, "deno", "Deno", "Helps yt-dlp get past YouTube's checks."), "downloads"),
         pref("phoenixmp3", app.have ? "This app. New versions are on its GitHub page." : "This is a working copy, not a release, so it isn't checked for new versions.",
           h("div", { class: "row" }, h("span", { class: "note" }, !app.have ? "" : app.newer ? `${app.have} · ${app.latest} is out` : `${app.have} · up to date`),
             app.newer ? h("button", { class: "btn primary small", type: "button", onclick: () => window.pywebview.api.open_release_page()
@@ -68,6 +68,30 @@
     return prefGroup("pf-updates", "Updates", null, card);
   }
   // One Preferences section: a heading, an optional line saying what the section covers, and its card
+  const tagged = (el, addon) => { el.dataset.addon = addon; return el; };   // hidden while that add-on is off (base.css)
+  // Preferences > Add-ons (pipeline/addons.py): switch parts of the app off. Off hides their pages and buttons and skips
+  // their steps; nothing is deleted, and on again is instant. Search and Synced Playlists sit under Downloads.
+  const ADDON_TEXT = {
+    downloads: "YouTube, Spotify and Apple Music links, Look Again, and keeping yt-dlp up to date. Off: Get Music is hidden; importing and scanning your own music still work.",
+    search: "Get Music's search, Browse by Genre, and MusicBrainz artist and album pages to download from.",
+    synced: "Playlists from YouTube, Spotify and Apple Music that you keep up to date here. Their playlist files stay in your music folder.",
+    sound: "Measures how each song sounds after downloads and imports, for Explore, artists' sound and the Playlist Builder's suggestions. Off: new songs aren't measured (no Explore); what was measured stays.",
+  };
+  function addonsGroup(pref, save) {   // save({addon_x: bool}) -> Promise; the mockup's just says Saved
+    const boxes = {};
+    const sync = () => Object.entries(boxes).forEach(([n, b]) => { const parent = ADDONS[n][0]; if (parent) b.disabled = !addonOn(parent); });
+    const rows = Object.entries(ADDONS).map(([n, [parent, name]]) => {
+      const key = "addon_" + n;
+      const box = boxes[n] = h("input", { type: "checkbox", id: key, role: "switch", checked: !L || !L.settings || L.settings[key] !== false,
+        onchange: e => { const v = e.target.checked;
+          save({ [key]: v }).then(() => { if (L) { L.settings = { ...(L.settings || {}), [key]: v }; } applyAddons(); sync(); }, () => { e.target.checked = !v; }); } });
+      const row = pref(name, ADDON_TEXT[n], h("label", { class: "switch" }, box, h("span", {})));
+      if (parent) row.classList.add("pref-sub");
+      return row;
+    });
+    sync();
+    return prefGroup("pf-addons", "Add-ons", "Parts of phoenixmp3 you can switch off if you don't use them. Your library, folders, matching, covers, editing and your own playlists are always on.", ...rows);
+  }
   function prefGroup(id, title, desc, ...rows) {
     const card = rows.length === 1 && rows[0] && rows[0].classList && rows[0].classList.contains("card") ? rows[0] : h("div", { class: "card" }, rows);
     return h("section", { class: "group", id, "aria-labelledby": id + "-h" }, h("h3", { id: id + "-h" }, title), desc ? h("p", { class: "gdesc" }, desc) : null, card);
@@ -77,7 +101,7 @@
     const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mark = id => btns.forEach(b => b.setAttribute("aria-current", String(b.dataset.for === id)));
     let pickedUntil = 0;   // a clicked section stays marked while the page scrolls to it (the last ones can't reach the top)
-    const btns = sections.map(([id, t]) => h("button", { type: "button", "data-for": id,
+    const btns = sections.map(([id, t]) => h("button", { type: "button", "data-for": id, "data-addon": id === "pf-dl" ? "downloads" : null,
       onclick: () => { const el = document.getElementById(id); if (!el) return;
         mark(id); pickedUntil = performance.now() + JUMP_SETTLE_MS; el.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" }); } }, t));
     const bar = h("nav", { class: "pf-jump", "aria-label": "Preferences sections" }, btns);
@@ -91,7 +115,7 @@
     return bar;
   }
   const JUMP_SETTLE_MS = 900;
-  const PREF_SECTIONS = [["pf-files", "Music Files"], ["pf-app", "App"], ["pf-dl", "Downloading"], ["pf-fix", "Matches"],
+  const PREF_SECTIONS = [["pf-addons", "Add-ons"], ["pf-files", "Music Files"], ["pf-app", "App"], ["pf-dl", "Downloads"], ["pf-fix", "Matches"],
     ["pf-genres", "Genres"], ["pf-folders", "Folders"], ["pf-look", "Appearance"], ["pf-updates", "Updates"], ["pf-about", "About"]];
   function soundStatus() {   // "640 of 670 measured", once the map is read
     const out = h("span", { class: "note", id: "soundStatus" }, "…");
@@ -209,6 +233,7 @@
     return h("div", {}, head("Preferences", "Changes save as soon as you make them"),
       h("div", { class: "prefs" },
         prefJump(PREF_SECTIONS),
+        addonsGroup(pref, save),
         prefGroup("pf-files", "Written to your music files",
           "Everything here goes into each song file, so it decides how much space your music takes and what other players and devices show. It applies to songs you download or import from now on.",
           pref("Format", "AAC (.m4a) keeps YouTube's audio as it is and is the smallest. MP3 (about 245 kbps) plays on everything, car stereos included, and takes about twice as much space.", seg("format", { aac: "AAC", mp3: "MP3" })),
@@ -230,17 +255,17 @@
           pref("Better covers", "Looks for a bigger cover for every album (your files' own art first, then the Cover Art Archive and YouTube), shows it sharp here and updates each file's cover to the file size above. "
             + "It asks the Cover Art Archive one album a second, so a big library takes a while.",
             h("button", { class: "btn", type: "button", id: "getCovers", onclick: () => startDownload({ kind: "covers" }) }, icon("refresh"), "Find Better Covers")),
-          pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after each download or import, every new song at once.", soundStatus()),
-          pref("Listen for vocals and instruments", "Also hears whether a song has singing or rapping, acoustic or electronic instruments, and a dance beat, "
+          tagged(pref("Sound for Explore and the builder", "How each song sounds (energy, mood, tempo) is measured after each download or import, every new song at once.", soundStatus()), "sound"),
+          tagged(pref("Listen for vocals and instruments", "Also hears whether a song has singing or rapping, acoustic or electronic instruments, and a dance beat, "
             + "for the builder's moods and Explore. Done on your computer after downloads and imports, about a second a song. "
-            + "Off: new songs skip it; what was already heard stays.", sw("sound_listen", "sndListen")),
-          pref("Listen again", "After an update that listens more closely, songs you already have are heard again only when you ask, "
-            + "so your next download isn't held up. Each song is heard from start to end.", listenAgain())),
-        prefGroup("pf-dl", "Downloading", "How phoenixmp3 gets music from YouTube.",
+            + "Off: new songs skip it; what was already heard stays.", sw("sound_listen", "sndListen")), "sound"),
+          tagged(pref("Listen again", "After an update that listens more closely, songs you already have are heard again only when you ask, "
+            + "so your next download isn't held up. Each song is heard from start to end.", listenAgain()), "sound")),
+        tagged(prefGroup("pf-dl", "Downloading", "How phoenixmp3 gets music from YouTube.",
           pref("Pause between songs", "A wait after each song avoids blocking. With no wait, YouTube can start refusing downloads after 50 or so songs.",
             h("div", { class: "range" }, h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs",
               oninput: e => { pauseOut.textContent = pauseText(+e.target.value); }, onchange: e => save({ pause: +e.target.value }).catch(() => {}) }), pauseOut)),
-          pref("Playlist files", "Writes an .m3u8 for each synced playlist when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf"))),
+          pref("Playlist files", "Writes an .m3u8 for each synced playlist when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf"))), "downloads"),
         prefGroup("pf-fix", "Fixing matches", "Songs MusicBrainz couldn't match, and the fields you've set yourself.",
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
           pref("Set by hand", "Fields you change in Edit (the pencil on a song's row, or Edit on an album) stay as you set them, and so do the tags of music you imported. Unlock them and phoenixmp3 works them out again.", handEdits())),
@@ -289,6 +314,7 @@
     return h("div", {}, head("Preferences", "Changes save as soon as you make them"),
       h("div", { class: "prefs" },
         prefJump(sections),
+        addonsGroup(pref, () => { saved(); return Promise.resolve(); }),
         prefGroup("pf-files", "Written to your music files",
           "Everything here goes into each song file, so it decides how much space your music takes and what other players and devices show.",
           pref("Format", "AAC (.m4a) is the smallest. MP3 plays everywhere and takes about twice as much space.", seg("format", { aac: "AAC", mp3: "MP3" })),

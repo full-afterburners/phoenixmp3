@@ -57,6 +57,8 @@ def tell(text: str, ask: bool = False) -> bool:
 try:
     import webview  # noqa: E402  (needs libs on sys.path)
 
+    import addons  # noqa: E402
+
     from app_backend import appdata  # noqa: E402
     from app_backend import appsettings  # noqa: E402
     import core  # noqa: E402
@@ -283,7 +285,8 @@ class Api:
             if not updates.auto_enabled():
                 return
             updates.check()
-            for tool in updates.pending():
+            # yt-dlp and deno are only used for downloads: not updated while Downloads is switched off
+            for tool in updates.pending() if addons.on("downloads") else []:
                 for _ in range(AUTO_WAIT // 60):
                     try:
                         self._reserve_update()

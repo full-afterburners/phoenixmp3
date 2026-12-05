@@ -1,6 +1,6 @@
 // Get Music: the page, live search, artist profiles and album pages from MusicBrainz.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { DEMO, IN_APP, L, albumTile, apiReady, artistOf, artists, cover, errText, h, icon, libByMbid, mins, norm, placeholder,
+  import { DEMO, IN_APP, L, addonOn, albumTile, apiReady, artistOf, artists, cover, errText, h, icon, libByMbid, mins, norm, placeholder,
     plural, toast } from "./core.js";
   import { go, route } from "./router.js";
   import { genreExplorer } from "./genres.js";
@@ -12,7 +12,7 @@
   export const getState = { q: "", tab: "all", pick: null, edition: null, chosen: null, mode: "search", path: [], artist: null };
 
   function modeSwitch() {
-    return h("div", { class: "mode-switch" }, h("div", { class: "seg", role: "group", "aria-label": "How to find music" },
+    return h("div", { class: "mode-switch" }, h("div", { class: "seg", role: "group", "aria-label": "How to find music", "data-addon": "search" },
       [["search", "Search"], ["browse", "Browse by Genre"]].map(([m, t]) => h("button", { type: "button", "aria-pressed": String(getState.mode === m),
         onclick: () => { getState.mode = m; route(); } }, t))),
       h("button", { class: "btn", type: "button", id: "importFolder", title: "Bring in music you already have: a folder, an old library, a device export", onclick: importFolder }, icon("folder"), "Import a Folder"));
@@ -32,12 +32,15 @@
   const getHead = () => h("div", { class: "head", style: "margin:0;justify-content:center;text-align:center" }, h("div", {}, h("h1", {}, "Get Music"),
     h("p", { class: "sub" }, "Search, paste a link or browse by genre. phoenixmp3 finds the official album or song, matches it on YouTube Music and tags it properly.")));
   export function viewGet() {
+    const searching = addonOn("search");   // off (Preferences > Add-ons): only pasted links
+    if (!searching) getState.mode = "search";
     if (getState.mode === "browse") {   // same layout as the Genres tab: chart left, music panel right
       return h("div", {}, h("div", { class: "hero-search" }, getHead(), modeSwitch()), genreExplorer("get", getState));
     }
     const wrap = h("div", {});
     const input = h("input", { id: "getQ", type: "search", value: getState.q, autocomplete: "off",
-      placeholder: "Search for an album, song or artist — or paste a YouTube, Spotify or Apple Music link", "aria-label": "Search or paste a link" });
+      placeholder: searching ? "Search for an album, song or artist — or paste a YouTube, Spotify or Apple Music link" : "Paste a YouTube, Spotify or Apple Music link",
+      "aria-label": searching ? "Search or paste a link" : "Paste a link" });
     const out = h("div", {});
     const tabs = h("div", { class: "seg", role: "group", "aria-label": "Result type" },
       ["all", "albums", "songs", "artists"].map(t => h("button", { type: "button", "aria-pressed": String(getState.tab === t),
@@ -51,6 +54,7 @@
       const q = getState.q.trim();
       if (!q) { out.replaceChildren(); tabs.hidden = true; return; }
       if (isLink(q)) { tabs.hidden = true; out.replaceChildren(linkCard(q)); return; }
+      if (!searching) { tabs.hidden = true; out.replaceChildren(h("div", { class: "empty" }, "Search is switched off in Preferences > Add-ons: paste a link instead.")); return; }
       tabs.hidden = false;
       if (IN_APP) { out.replaceChildren(liveResults(q)); return; }
       if (getState.pick != null && ["all", "albums"].includes(getState.tab) && isDemo(q)) { out.replaceChildren(releaseView()); return; }

@@ -41,7 +41,7 @@ Copy-Item $Exe $Stage
 Copy-Item (Join-Path $Root "README.md") (Join-Path $Stage "pipeline\READ ME.txt")
 
 # Only these files from pipeline\, so nothing personal gets copied.
-$Code = "app.pyw", "core.py", "installdir.py", "make_notices.py", "config.yaml", "genres.txt", "icon.ico", "README.md"
+$Code = "app.pyw", "addons.py", "core.py", "installdir.py", "make_notices.py", "config.yaml", "genres.txt", "icon.ico", "README.md"
 foreach ($f in $Code) { Copy-Item (Join-Path $Pipeline $f) (Join-Path $Stage "pipeline") }
 # Our own beets plugins (config.yaml's pluginpath)
 New-Item -ItemType Directory -Force (Join-Path $Stage "pipeline\beetsplugins") | Out-Null

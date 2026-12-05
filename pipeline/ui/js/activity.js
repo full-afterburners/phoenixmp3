@@ -70,7 +70,7 @@
       frag.append(head("Activity", "What phoenixmp3 is doing, step by step"));
       frag.append(h("div", { class: "summary" }, h("div", {}, h("b", {}, `Last download finished · ${plural(last.length, "new song")}`),
         h("p", { class: "note" }, `${last.length ? fmtDate(L.songs[last[0]].add) : ""} · ${summarizeGenres(last)}`)),
-        h("button", { class: "btn primary", type: "button", onclick: () => go("get") }, icon("get"), "Get Music")));
+        h("button", { class: "btn primary", type: "button", "data-addon": "downloads", onclick: () => go("get") }, icon("get"), "Get Music")));
       frag.append(h("div", { class: "runlist" }, last.slice(0, 20).map(i => { const s = L.songs[i], al = L.albums[s.alb];
         return h("div", { class: "runrow" }, cover(al, ""), h("div", {}, h("b", {}, s.t), h("small", {}, `${s.a} · ${s.al || al.name}`)),
           s.g ? h("span", { class: "chip ok" }, icon("check"), s.g) : h("span", { class: "chip warn" }, "No genre found")); })));

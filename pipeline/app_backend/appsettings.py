@@ -33,7 +33,8 @@ WALL_SPEEDS = (12, 24, 48)   # Wall Show drift in px a second: Slow / Medium / F
 DEFAULT_WALL_SPEED = 24
 CHOICES = {"format": ("aac", "mp3"), "layout": ("flat", "folders")}
 SIZES = {"file_art_size": core.FILE_ART_SIZES, "art_keep": core.ART_KEEP_SIZES}   # cover sizes in px (cover_art/coverart.py)
-SWITCHES = ("square_art", "playlist_files", "replaygain", "keep_tags", "sound_listen")
+SWITCHES = ("square_art", "playlist_files", "replaygain", "keep_tags", "sound_listen",
+            "addon_downloads", "addon_search", "addon_synced", "addon_sound")   # addons.KEYS
 MAX_PAUSE = 30
 NEW_DOWNLOADS = "Downloads"   # a new library's downloads folder, inside the music folder
 MAX_SUBFOLDERS = 200          # top-level folders listed in Preferences with their own matching mode

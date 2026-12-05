@@ -76,6 +76,11 @@ DEFAULTS = {
     "keep_tags": True,        # Import a Folder / Scan Music Folder: the files' own tags stay, gaps get filled
     "sound_listen": True,     # sound_measuring.step also hears each whole song (sound_measuring.listen, ~0.5-0.8 s a song)
     "pause": 10,              # seconds between songs, so YouTube doesn't block us
+    # Preferences > Add-ons (addons.py): parts of the app that can be switched off, all on by default
+    "addon_downloads": True,
+    "addon_search": True,
+    "addon_synced": True,
+    "addon_sound": True,
 }
 FILE_ART_SIZES = (300, 500, 1000)   # Small (older players), Medium, Large (phones, Plex)
 ART_SAME_AS_FILES = -1              # art_keep: the app keeps covers only as big as the files' (a tiny app)

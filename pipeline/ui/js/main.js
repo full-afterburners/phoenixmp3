@@ -54,12 +54,12 @@
   setStartPage(startPage);
   route();
   checkFolder();   // the first-start screen, or the banner when the music folder isn't there
-  checkMissed("start");   // songs without a YouTube match from an earlier session
   Promise.all([load("data"), fetchJSON("demo.json")]).then(([d, demo]) => {
     setDemo(demo); setLibrary(d);
     Object.assign(prefsState, Object.fromEntries(Object.entries(d.settings || {}).filter(([k]) => k in prefsState)));
     useSavedRules();
     refresh();
+    checkMissed("start");   // songs without a YouTube match from an earlier session (once the add-on switches are known)
     // a re-file started before the page reloaded keeps running in Python: show its progress again
     if (IN_APP) window.pywebview.api.refile_status().then(st => { if (st.running) watchRefile(); }, () => {});
     // the same for a download started before a reload

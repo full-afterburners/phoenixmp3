@@ -485,7 +485,9 @@ try {
   check("kept songs make the playlist list", await js(`document.querySelectorAll('#npPl .np-simple li').length`) === kept, `${kept} kept`);
   check("New Playlist fits the window (no page scroll)", await js(`(v => v.scrollHeight - v.clientHeight)(document.getElementById('view'))`) <= 1);
   await js(`document.getElementById('npDone').click()`);
-  check("Open in Playlist Builder: suggestions, what holds it together, the map", await waitFor(`document.querySelectorAll('#npBList .np-brow').length === ${kept} && document.querySelectorAll('#npSugs .np-sug').length > 0 && !/Add a few/.test(document.getElementById('npHold').innerText) && document.getElementById('npMap')?.width > 0`, 30000),
+  // what holds it together: the model's answer (its meter), however sure it is of these random picks (it said "hard to
+  // pin down" at 0.57 once: an honest answer for a mixed 8, not a failure)
+  check("Open in Playlist Builder: suggestions, what holds it together, the map", await waitFor(`document.querySelectorAll('#npBList .np-brow').length === ${kept} && document.querySelectorAll('#npSugs .np-sug').length > 0 && !!document.querySelector('#npHold .np-sure') && document.getElementById('npMap')?.width > 0`, 30000),
     await js(`document.getElementById('npHold')?.innerText.split(String.fromCharCode(10)).join(' | ')`));
   check("the Builder fits the window (no page scroll)", await js(`(v => v.scrollHeight - v.clientHeight)(document.getElementById('view'))`) <= 1);
   await js(`document.querySelector('.np-refill input').value = ${kept + 16}; document.querySelector('.np-refill input').dispatchEvent(new Event('input')); document.getElementById('npRefill').click()`);

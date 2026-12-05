@@ -64,7 +64,7 @@
   export function drawNavPlaylists() {
     // a synced playlist opens its file when Update has written one (its YouTube title or your label)
     $("navPlaylists").replaceChildren(...L.playlists.map(p => { const f = fileFor(p.name, plChecks.get(p.url)?.title);
-      return h("a", { href: f ? plFileHref(f.name) : "#playlists" }, icon("list"), p.name); }));
+      return h("a", { href: f ? plFileHref(f.name) : "#playlists", "data-addon": "synced" }, icon("list"), p.name); }));
     if (plFiles === null && IN_APP) { plFiles = []; loadPlFiles(); }
   }
   function redrawCard(p) {
@@ -130,7 +130,7 @@
         h("button", { class: "btn primary", type: "button", id: "plPlay", disabled: !songs.length, onclick: () => playSongs(songs.map(s => s.id)) }, icon("play"), "Play"),
         h("button", { class: "btn", type: "button", id: "plEdit", title: r.synced ? "Update rewrites this file, so the builder works on your own copy" : "Open it in the Playlist Builder to change it",
           onclick: () => editInBuilder(r.name) }, icon("list"), r.synced ? "Open a Copy in the Builder" : "Edit in Playlist Builder"),
-        h("a", { class: "btn ghost", href: "#playlists" }, "All Playlists")),
+        h("a", { class: "btn ghost", href: "#playlists", "data-addon": "synced" }, "All Playlists")),
       songs.length ? h("table", { class: "tbl", id: "plSongs" },
         h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "Artist"), h("th", {}, "Album"), h("th", { class: "time" }, "Time"))),
         h("tbody", {}, songs.map((s, i) => { const a = artistOf(s.a);

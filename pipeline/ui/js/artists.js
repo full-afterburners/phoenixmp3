@@ -85,8 +85,11 @@
       onclick: e => { artistGroup = !artistGroup; prefSet("phx-artists-group", artistGroup ? "1" : ""); e.currentTarget.setAttribute("aria-pressed", String(artistGroup)); fill(); } }, icon("list"), "Group by Genre");
     const find = filterBox("artistFilter", "Filter artists", artistFilter, v => { artistFilter = v; fill(); });
     fill();
+    let withMap = mapReady();
     const page = h("div", {}, head("Artists", sub, group, find, sel), body);
-    if (!mapReady() && L.songs.length >= 8) builderData().then(() => { if (page.isConnected) fill(); }, () => {});   // then the tiles get their fingerprints
+    const catchUp = () => { if (!withMap && mapReady() && page.isConnected) { withMap = true; fill(); } };   // then the tiles get their fingerprints
+    if (!withMap && L.songs.length >= 8) builderData().then(catchUp, () => {});
+    page.phxShown = catchUp;   // kept as the start page (router.js): the map may have loaded while away
     return page;
   }
   export function viewArtist(id) {
@@ -114,8 +117,8 @@
     return h("div", { class: "ar-page", "data-artist": a.id, style: `--ring:hsl(${hue},70%,55%)` },
       head(a.name, sep(plural(a.albums.length, "album"), plural(a.songs, "song"), `mostly ${info.genre}`, years),
         h("button", { class: "btn primary", type: "button", id: "artistPlay", onclick: () => playSongs(songs.map(i => L.songs[i].id)) }, icon("play"), "Play All"),
-        IN_APP && a.mbid ? h("a", { class: "btn", id: "profileBtn", href: "#mbartist-" + a.mbid }, icon("search"), "Artist Profile")
-          : h("button", { class: "btn", type: "button", onclick: () => { getState.q = a.name; getState.tab = "albums"; go("get"); } }, icon("search"), "Find More by " + a.name)),
+        IN_APP && a.mbid ? h("a", { class: "btn", id: "profileBtn", "data-addon": "search", href: "#mbartist-" + a.mbid }, icon("search"), "Artist Profile")
+          : h("button", { class: "btn", type: "button", "data-addon": "search", onclick: () => { getState.q = a.name; getState.tab = "albums"; go("get"); } }, icon("search"), "Find More by " + a.name)),
       sound,
       h("h2", { class: "section-title" }, "Albums"), h("div", { class: "grid" }, a.albums.map(albumTile)),
       h("h2", { class: "section-title" }, "Songs"), songTable(songs, { artist: false }));

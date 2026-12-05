@@ -161,7 +161,7 @@
           : h("span", { class: "chip mute" }, goesTo ? `Off · filed under ${tc(goesTo)}` : "Off · not on your list"),
         ctx === "library" && tagged.length ? h("span", { class: "chip mute" }, plural(tagged.length, "song") + " tagged") : null),
       h("div", { class: "row", style: "margin-top:8px" },
-        ctx === "library" ? h("button", { class: "btn small", type: "button", onclick: () => { getState.mode = "browse"; getState.sel = sel; go("get"); } }, icon("get"), "Find More")
+        ctx === "library" ? h("button", { class: "btn small", type: "button", "data-addon": "search", onclick: () => { getState.mode = "browse"; getState.sel = sel; go("get"); } }, icon("get"), "Find More")
           : h("button", { class: "btn small", type: "button", onclick: () => { libPath.sel = sel; go("genres"); } }, icon("tag"), "In My Library"))),
       ...[toggle, movedNote].filter(Boolean));
     const popular = [h("h4", { class: "ptitle" }, "Popular in This Genre"),

@@ -37,6 +37,14 @@
     startPage = p; try { localStorage.setItem("phx-start", p); } catch (_) {}
     const brand = $("brand"); brand.href = "#" + p; brand.title = `phoenixmp3 · back to ${START_PAGES[p]}`;
   }
+  // Add-ons (pipeline/addons.py): parts Preferences > Add-ons can switch off, on unless settings say false.
+  // A switched-off one's pages say so (router.js), and anything marked data-addon="<name>" is hidden (base.css).
+  export const ADDONS = { downloads: [null, "Downloads"], search: ["downloads", "Search"], synced: ["downloads", "Synced Playlists"], sound: [null, "Sound measuring"] };
+  export function addonOn(name) {
+    const [parent] = ADDONS[name];
+    return (!L || !L.settings || L.settings["addon_" + name] !== false) && (!parent || addonOn(parent));
+  }
+  export function applyAddons() { Object.keys(ADDONS).forEach(n => document.body.classList.toggle("off-" + n, !addonOn(n))); }
 
   // ---------- tiny helpers ----------
   export function h(tag, attrs, ...kids) {

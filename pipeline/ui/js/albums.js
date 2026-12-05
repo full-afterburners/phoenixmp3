@@ -376,7 +376,7 @@
       box.replaceChildren(
         h("span", {}, h("b", {}, `You have ${tracks ? `${have} of ${tracks} songs` : plural(have, "song")}`),
           tickets ? " of 15 on the standard edition." : tracks ? " on the standard edition." : " from this album."),
-        h("button", { class: "btn primary", type: "button", onclick: () => {
+        h("button", { class: "btn primary", type: "button", "data-addon": "search", onclick: () => {
           if (IN_APP && rg) { go("mbalbum-" + rg); return; }   // the album's own page: tick what's missing
           getState.q = `${al.name} ${al.artist}`; getState.pick = tickets ? 0 : null; go("get");
         } }, icon("get"), "Get the Rest"));

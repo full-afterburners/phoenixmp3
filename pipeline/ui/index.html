@@ -56,15 +56,15 @@
 <div class="app" id="app">
   <aside class="side" aria-label="Sidebar">
     <a class="brand" href="#albums" id="brand" title="phoenixmp3 · back to Albums" aria-label="phoenixmp3, home"><span class="logo"></span><b>phoenixmp3</b></a>
-    <form class="sbox" id="sideSearch" role="search">
+    <form class="sbox" id="sideSearch" role="search" data-addon="search">
       <svg class="i"><use href="#i-search"/></svg>
       <input id="sideQ" type="search" placeholder="Search or paste a link" aria-label="Search your library, find music, or paste a YouTube link" autocomplete="off">
     </form>
     <nav class="nav" id="nav">
       <div>
-        <a href="#get"><svg class="i"><use href="#i-get"/></svg>Get Music</a>
+        <a href="#get" data-addon="downloads"><svg class="i"><use href="#i-get"/></svg>Get Music</a>
         <a href="#activity"><svg class="i"><use href="#i-pulse"/></svg>Activity<span class="dot" id="actDot" hidden></span></a>
-        <a href="#playlists" title="Add, remove and update the YouTube playlists phoenixmp3 keeps in sync"><svg class="i"><use href="#i-list"/></svg>Synced Playlists</a>
+        <a href="#playlists" data-addon="synced" title="Add, remove and update the YouTube playlists phoenixmp3 keeps in sync"><svg class="i"><use href="#i-list"/></svg>Synced Playlists</a>
         <a href="#builder-new" title="Make a playlist: from sound measurements (8 songs at a time to keep or skip) or by hand"><svg class="i"><use href="#i-plus"/></svg>Playlist Builder</a>
       </div>
       <div>
@@ -74,7 +74,7 @@
         <a href="#albums"><svg class="i"><use href="#i-album"/></svg>Albums<span class="badge" id="nAlbums"></span></a>
         <a href="#songs"><svg class="i"><use href="#i-note"/></svg>Songs<span class="badge" id="nSongs"></span></a>
         <a href="#genres"><svg class="i"><use href="#i-tag"/></svg>Genres</a>
-        <a href="#explore" title="Your library on a map, by how it sounds"><svg class="i"><use href="#i-chart"/></svg>Explore</a>
+        <a href="#explore" data-addon="sound" title="Your library on a map, by how it sounds"><svg class="i"><use href="#i-chart"/></svg>Explore</a>
       </div>
       <div>
         <h4>Synced Playlists</h4>

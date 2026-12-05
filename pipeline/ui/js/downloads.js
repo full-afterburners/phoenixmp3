@@ -1,6 +1,6 @@
 // Downloads (downloadrun.py, polled) and Look Again.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { $, IN_APP, apiReady, errText, h, head, icon, mins, norm, placeholder, plural, sheet, toast } from "./core.js";
+  import { $, IN_APP, addonOn, apiReady, errText, h, head, icon, mins, norm, placeholder, plural, sheet, toast } from "./core.js";
   import { go } from "./router.js";
   import { startEdit } from "./editor.js";
   import { reloadLibrary } from "./genres.js";
@@ -100,7 +100,7 @@
       if (dl && !dl.running) drawRun();
       if (lookOpen) { lookOpen(); return; }
       const fresh = m.songs.some(x => !x.seen);
-      if (m.songs.length && ((when === "queue" && fresh) || (when === "start" && !missedAsked))) lookAgainSheet();
+      if (m.songs.length && addonOn("downloads") && ((when === "queue" && fresh) || (when === "start" && !missedAsked))) lookAgainSheet();
     }, e => toast(`Couldn't read the songs without a match (${errText(e)})`));
   }
   function lookAgainSheet() {
@@ -203,12 +203,12 @@
     const kids = [head(title, dl.label,
       dl.running && queue.length ? h("button", { class: "btn ghost", type: "button", id: "stopAll", onclick: () => stop(true) }, "Stop All") : null,
       dl.running ? h("button", { class: "btn", type: "button", id: "stopDownload", onclick: () => stop(false) }, icon("x"), "Stop")
-        : h("button", { class: "btn primary", type: "button", onclick: () => go("get") }, icon("get"), "Get More Music"))];
+        : h("button", { class: "btn primary", type: "button", "data-addon": "downloads", onclick: () => go("get") }, icon("get"), "Get More Music"))];
     if (!dl.running) kids.push(h("div", { class: "summary" + (dl.result === "done" && !dl.problems.length ? "" : " warn") },
       h("div", {}, h("b", {}, dl.summary || title),
         dl.problems.length ? h("ul", {}, dl.problems.slice(-5).map(p => h("li", {}, p))) : null),
       dl.result === "done" ? h("button", { class: "btn", type: "button", onclick: () => go("genres") }, icon("tag"), "Review Genres") : null,
-      missed.songs.length ? h("button", { class: "btn", type: "button", id: "lookAgainBtn", onclick: lookAgainSheet },
+      missed.songs.length ? h("button", { class: "btn", type: "button", id: "lookAgainBtn", "data-addon": "downloads", onclick: lookAgainSheet },
         icon("search"), `Look Again (${missed.songs.length})`) : null,
       // yt-dlp's own words when it's out of date with YouTube: offer the fix right here
       /requested format is not available|unable to extract|nsig|signature (function|extraction)|please report this issue/i.test([...dl.problems, ...dl.log].join("\n"))

@@ -118,12 +118,14 @@
       title: "Songs in a playlist file in your music folder's Playlists (yours and synced ones), or in none yet",
       onchange: e => { songsInPl = e.target.value; fill(); } },
       h("option", { value: "" }, "In playlists or not"), h("option", { value: "in", selected: songsInPl === "in" }, "In a playlist"), h("option", { value: "none", selected: songsInPl === "none" }, "In no playlist"));
-    inPlaylists().then(m => {
+    const readPlaylists = () => inPlaylists().then(m => {
+      if (m === songsPlOf && plSel.options[1].textContent.includes("(")) return;   // the same answer as last time
       songsPlOf = m;
       const n = L.songs.filter(x => m[x.id]).length;
       plSel.options[1].textContent = `In a playlist (${n})`; plSel.options[2].textContent = `In no playlist (${L.songs.length - n})`;
       fill();
     }, e => { plSel.title = `Couldn't read the playlist files (${errText(e)})`; });
+    readPlaylists();
     const qualitySel = tierCount.size ? h("select", { class: "select", id: "songsQuality", "aria-label": "Show songs of one quality",
       title: "Lossless keeps everything; YouTube's own stream is Standard (AAC 128 kbps)",
       onchange: e => { songsQuality = e.target.value; fill(); } },
@@ -135,6 +137,12 @@
       title: "Only songs with fields you set by hand (they have a lock on their row)",
       onclick: e => { songsByHand = !songsByHand; e.currentTarget.setAttribute("aria-pressed", String(songsByHand)); fill(); } }, icon("lock"), `Edited by Hand (${byHand.length})`);
     fill();
-    return h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, plSel, qualitySel, input), holder);
+    const page = h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, plSel, qualitySel, input), holder);
+    // kept as the start page (router.js): catch up with what changed while away (Show Them, songs added to a playlist file)
+    page.phxShown = () => {
+      if (handBtn.getAttribute("aria-pressed") !== String(songsByHand)) { handBtn.setAttribute("aria-pressed", String(songsByHand)); fill(); }
+      readPlaylists();
+    };
+    return page;
   }
 
