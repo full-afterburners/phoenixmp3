@@ -18,15 +18,12 @@
   // picks: songs you chose; kept/skipped: your answers; batch: the 8 on screen ({id, v: "" | "yes" | "no"}); passed: shown
   // and left unanswered by Others (they come back later); manual: the by-hand list
   // Running: songs felt at your pace's steps a minute (within NP_RUN.gap), loud with a clear beat (ranked in your library).
-  // A song at half your stride works too (two steps a beat) when its beat is driving and danceable (heard dance + pulse,
-  // halfDance; songs not heard yet: a very clear beat, halfBeat). The tempo is the felt one since sound_measuring.basic
-  // VERSION 2 decides the octave (it used to read Basket Case at 88 and Heat Waves at 162). cadence 0 = off.
-  const NP_RUN = { start: 165, min: 120, max: 220, gap: .04, energy: .55, beat: .45, halfDance: .45, halfBeat: .6 };
+  // Only the felt tempo counts: half-speed songs (two steps a beat) brought in slow songs like Heat Waves, so the user
+  // dropped them (2026-12-04). The tempo is the felt one since sound_measuring.basic VERSION 2. cadence 0 = off.
+  const NP_RUN = { start: 165, min: 120, max: 220, gap: .04, energy: .55, beat: .45 };
   const NP_PACES = [["Easy jog", 155], ["Steady run", 165], ["Fast run", 175], ["Sprint", 185]];
   function npRunTest(c) {
-    const at = (s, k) => Math.abs(s.bpm * k - c) / c <= NP_RUN.gap;
-    return s => s.bpm > 0 && s.e >= NP_RUN.energy && s.d >= NP_RUN.beat
-      && (at(s, 1) || (at(s, 2) && (s.ls ? s.dn >= NP_RUN.halfDance : s.d >= NP_RUN.halfBeat)));
+    return s => s.bpm > 0 && s.e >= NP_RUN.energy && s.d >= NP_RUN.beat && Math.abs(s.bpm - c) / c <= NP_RUN.gap;
   }
   const npPaceName = c => (NP_PACES.find(([, v]) => v === c) || [`${c} steps a minute`])[0];
   const NP = { picks: [], kept: [], skipped: new Set(), passed: new Set(), batch: [], held: new Map(), mood: "", words: "", area: null, cadence: 0,
@@ -254,7 +251,7 @@
           onchange: e => { const c = Math.round(Math.min(NP_RUN.max, Math.max(NP_RUN.min, +e.target.value || NP_RUN.start))); NP.cadence = 0; use(c); } }),
           h("span", {}, "steps a minute"),
           h("small", { class: "np-note" }, "Count your steps for 15 seconds while running, times 4."))),
-      h("p", { class: "np-note" }, "Songs whose beat matches your stride (or half or double it), and that are loud with a clear beat."));
+      h("p", { class: "np-note" }, "Songs whose beat matches your stride, loud with a clear beat."));
   }
   function npRenderWords() {
     const box = $("npRead"); if (!box) return;
