@@ -1,5 +1,5 @@
 // Opens every page of the real app window and fails on any script error: every route in VIEWS, each
-// Albums view (wall / grid / shelf), each Explore pane, and the pages that take an argument (an album,
+// Albums view (wall / grid / boxes), each Explore pane, and the pages that take an argument (an album,
 // artist, genre, playlist file, a MusicBrainz artist and album), picked from links the app shows.
 // Read-only like desktop_test.mjs: nothing is downloaded, edited or saved; the Albums view and the
 // Explore pane you had are put back. Built as the safety net for splitting index.html (2026-12-03).
@@ -96,11 +96,24 @@ if (plist) await visit("a playlist file", plist); else check("a playlist file li
 // every Albums view, then the one you had
 await visit("albums", "#albums", `!!document.querySelector('#albumView button[aria-pressed="true"]')`);
 const myView = await js(`document.querySelector('#albumView button[aria-pressed="true"]').dataset.view`);
-for (const v of ["wall", "grid", "shelf"]) {
+for (const v of ["wall", "grid", "boxes"]) {
   const before = errors.length;
   await js(`document.querySelector('#albumView button[data-view="${v}"]').click()`);
   await sleep(SETTLE_MS * 2);
   check(`Albums as ${v} without script errors`, errors.length === before, errors.slice(before).join(" | ").slice(0, 300));
+  if (v === "boxes") {
+    // a compartment per genre, records only in the boxes on screen, and the down arrow flips the middle one
+    const got = await js(`(() => { const bins = document.querySelectorAll('.rb-bin'), full = [...bins].filter(b => b.querySelector('.rb-rec'));
+      return { bins: bins.length, full: full.length, recs: document.querySelectorAll('.rb-rec').length }; })()`);
+    check("Record Boxes draws its compartments, records only near the middle", got.bins > 0 && got.full > 0 && got.full <= 5 && got.recs <= 5 * 18, JSON.stringify(got));
+    const at = await js(`+document.querySelector('.rb-scrub input').value`);
+    await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`);
+    await sleep(100);
+    const now = await js(`+document.querySelector('.rb-scrub input').value`);
+    const max = await js(`+document.querySelector('.rb-scrub input').max`);
+    check("the down arrow flips to the next record", now === at + 1 || (at === max && now === at), `${at} -> ${now} of ${max}`);
+    await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`);
+  }
 }
 await js(`document.querySelector('#albumView button[data-view="${myView}"]').click()`);
 check("your Albums view is put back", await waitFor(`document.querySelector('#albumView button[aria-pressed="true"]').dataset.view === ${JSON.stringify(myView)}`, 3000), myView);

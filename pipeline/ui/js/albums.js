@@ -1,4 +1,4 @@
-// Recently Added, the Albums page (colour wall, grid, Record Shelf, Wall Show, side panel, cover colours), an album page, playing and deleting songs.
+// Recently Added, the Albums page (colour wall, grid, Record Boxes (js/record-boxes.js), Wall Show, side panel, cover colours), an album page, playing and deleting songs.
 // One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
 "use strict";
   function viewRecent() {
@@ -21,7 +21,8 @@
   // Albums: a colour wall of every cover (default) or the grid. A click opens the album at the side;
   // "Open Album" there goes to its page. "Complete albums" greys out the ones you don't have every song
   // of, when MusicBrainz knows the album's track count (al.total); albums without one stay as they are.
-  let albumView = prefGet("phx-albums-view", "wall"); if (!["wall", "grid", "shelf"].includes(albumView)) albumView = "wall";
+  let albumView = prefGet("phx-albums-view", "wall"); if (albumView === "shelf") albumView = "boxes";   // the Record Shelf it replaced
+  if (!["wall", "grid", "boxes"].includes(albumView)) albumView = "wall";
   let albumComplete = prefGet("phx-albums-complete", "") === "1";
   let albumSideId = null;   // the album open in the side panel
   const albumState = al => !al.total ? "unknown" : al.songs.length >= al.total ? "complete" : "incomplete";
@@ -62,7 +63,7 @@
           cover(al), h("span", { class: "t1" }, al.name), h("span", { class: "t2" }, al.artist)), al))));
         return;
       }
-      if (albumView === "shelf") { main.replaceChildren(recordShelf(shown, open, mark)); return; }
+      if (albumView === "boxes") { main.replaceChildren(recordBoxes(shown, open, mark)); return; }
       main.replaceChildren(h("p", { class: "note", id: "alWallNote" }, "Sorting covers by colour…"));
       coverColours(shown, (n, all) => { const p = $("alWallNote"); if (p && my === run) p.textContent = `Sorting covers by colour… ${n} of ${all}`; }).then(cols => {
         if (my !== run) return;
@@ -83,7 +84,7 @@
       });
     };
     const find = filterBox("albumFilter", "Filter albums", albumFilter, v => { albumFilter = v; wallLimit = WALL_STEP; fill(); });
-    const viewSeg = h("div", { class: "seg", role: "group", "aria-label": "Show albums as", id: "albumView" }, [["wall", "Colour Wall"], ["grid", "Grid"], ["shelf", "Record Shelf"]].map(([k, t]) =>
+    const viewSeg = h("div", { class: "seg", role: "group", "aria-label": "Show albums as", id: "albumView" }, [["wall", "Colour Wall"], ["grid", "Grid"], ["boxes", "Record Boxes"]].map(([k, t]) =>
       h("button", { type: "button", "data-view": k, "aria-pressed": String(albumView === k), onclick: e => {
         albumView = k; prefSet("phx-albums-view", k);
         e.currentTarget.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === k))); fill(); } }, t)));
@@ -127,117 +128,6 @@
     const out = [];
     for (let i = 0; i < seq.length; i += cols) out.push(...seq.slice(i, i + cols).sort((x, y) => y.L - x.L).map(k => k.al));
     return [...out, ...albums.filter((al, i) => !colours[i])];
-  }
-  // Record Shelf (Albums): one box per genre, its records shuffled once per app start (SHELF_SEED: the
-  // same order all session, a new dig next time; a new album lands at its own random spot). The shelf
-  // shows each box's spines in their cover's colour, as thick as the songs you have; a spine or a box's
-  // name opens the box as a crate to flip through (wheel, arrow keys, clicks). Only the records near the
-  // front exist in the crate (one flipped forward, SHELF_BEHIND behind), so any box size costs the same;
-  // the shelf draws at most SHELF_SPINES spines a box.
-  const SHELF_SEED = Math.floor(Math.random() * 2147483647), SHELF_BEHIND = 14, SHELF_SPINES = 400, SHELF_FLIP_MS = 80;
-  const shelfRank = id => { let x = 2166136261 ^ SHELF_SEED; for (const ch of String(id)) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return x >>> 0; };
-  let shelfBox = null;              // the box open as a crate (its genre), kept while you look elsewhere
-  const shelfPos = new Map();       // where each box was left: genre -> index of the front record
-  let shelfKeys = null;             // the open crate's keys
-  let shelfSize = null;             // the open crate's resize watcher (let go when it closes)
-  document.addEventListener("keydown", e => {
-    if (shelfKeys && !e.defaultPrevented && !e.altKey && !e.ctrlKey && !e.metaKey && !document.querySelector(".sheet-back") && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) shelfKeys(e);
-  });
-  // a cover colour ([hue, chroma, lightness] from coverColours) as a spine: a little richer than the
-  // cover's average so the shelf isn't all grey, with ink that reads on it
-  const spineColour = c => c ? { bg: `oklch(${c[2].toFixed(3)} ${Math.min(.19, c[1] * 1.8).toFixed(3)} ${c[0]})`, ink: c[2] > .66 ? "#161616" : "#f6f6f6" } : null;
-  function recordShelf(shown, open, mark) {
-    const byGenre = new Map();
-    shown.forEach(al => { const g = al.genre || "No genre"; if (!byGenre.has(g)) byGenre.set(g, []); byGenre.get(g).push(al); });
-    const boxes = [...byGenre].map(([name, list]) => ({ name, list: list.sort((a, b) => shelfRank(a.id) - shelfRank(b.id)) }))
-      .sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name));
-    const wrap = h("div", { class: "rs" });
-    const showShelf = () => { shelfBox = null; shelfKeys = null; shelfSize?.disconnect(); wrap.replaceChildren(shelfView()); };
-    const showBox = (box, at) => { shelfBox = box.name; if (at != null) shelfPos.set(box.name, at); wrap.replaceChildren(crateView(box)); };
-    function shelfView() {
-      const spines = new Map();
-      const out = h("div", { class: "rs-shelf" }, boxes.map(box => h("section", { class: "rs-box" },
-        h("button", { type: "button", class: "rs-boxname", onclick: () => showBox(box, shelfPos.get(box.name) || 0) },
-          h("b", {}, box.name), h("span", {}, plural(box.list.length, "record")), h("span", { class: "rs-dig" }, "Dig through", icon("chevron"))),
-        h("div", { class: "rs-row" }, box.list.slice(0, SHELF_SPINES).map((al, i) => {
-          const w = Math.round(Math.max(10, Math.min(44, 7 + al.songs.length * 2.6))), ht = Math.round(148 + (shelfRank("h" + al.id) % 40));
-          // the button is a slot as tall as a shelf row (so the planks line up); the spine stands in it
-          const sp = h("span", { class: "rs-sp", style: `height:${ht}px` }, w >= 15 ? h("span", { class: "rs-st" }, al.name) : null, h("span", { class: "rs-peek", "aria-hidden": "true" }, cover(al)));
-          spines.set(al.id, sp);
-          return mark(h("button", { type: "button", class: "rs-spine", "aria-label": `${al.name} by ${al.artist}`, style: `width:${w}px`, onclick: () => showBox(box, i) }, sp), al);
-        }), box.list.length > SHELF_SPINES ? h("button", { type: "button", class: "rs-more", onclick: () => showBox(box, SHELF_SPINES) }, `+${(box.list.length - SHELF_SPINES).toLocaleString()} more`) : null,
-          h("span", { class: "rs-end", "aria-hidden": "true" })))));
-      coverColours(shown, () => {}).then(cols => shown.forEach((al, i) => { const el = spines.get(al.id), c = spineColour(cols[i]); if (el && c) { el.style.background = c.bg; el.style.color = c.ink; } }));
-      return out;
-    }
-    function crateView(box) {
-      const list = box.list, recs = new Map();
-      let cur = Math.min(shelfPos.get(box.name) || 0, list.length - 1), wheelAt = 0;
-      const stack = h("div", { class: "rs-stack" }), scene = h("div", { class: "rs-scene" }, stack);
-      const count = h("span", { class: "rs-count" }), info = h("div", { class: "rs-info", "aria-live": "polite" });
-      const front = h("div", { class: "rs-front", "aria-hidden": "true" }, h("span", { class: "rs-tape" }, box.name), count);
-      stack.append(front);
-      const tabs = h("div", { class: "rs-tabs", role: "group", "aria-label": "Boxes" }, boxes.map(b => h("button", { type: "button", "aria-pressed": String(b === box),
-        onclick: () => showBox(b) }, b.name)));
-      const sizeIt = () => { const r = scene.getBoundingClientRect(), S = Math.round(Math.max(150, Math.min(330, r.height * .56, r.width * .62)));
-        stack.style.setProperty("--S", S + "px"); };
-      const place = (el, k) => {
-        const tilt = ((+el.dataset.rank % 7) - 3) * .3;
-        // a record flipped past swings forward and fades as it goes (left standing, it would hang over the crate's front)
-        el.style.transform = k < 0 ? `translate3d(0, 12%, ${50 + k * 6}px) rotateX(-58deg)`
-          : k === 0 ? "translate3d(0, -26%, 34px) rotateX(2deg)"
-          : `translate3d(0, ${-k * 6}px, ${-k * 20}px) rotateX(15deg) rotateZ(${tilt}deg)`;
-        el.style.opacity = k < 0 || k > SHELF_BEHIND ? 0 : 1;
-        el.style.filter = k < 0 ? "brightness(.7)" : k === 0 ? "none" : `brightness(${Math.max(.42, 1 - k * .05).toFixed(2)})`;
-        el.style.zIndex = String(k < 0 ? 600 : 500 - k);
-        el.classList.toggle("on", k === 0);
-        el.tabIndex = k === 0 ? 0 : -1;
-        const img = el.firstChild, al = list[+el.dataset.i];
-        if (k >= -1 && k <= 3 && al.art && !img.dataset.sharp) { img.dataset.sharp = "1"; const url = `art/${al.art}/m.jpg`, s = new Image(); s.onload = () => { img.src = url; }; s.src = url; }
-      };
-      const go = i => {
-        cur = Math.max(0, Math.min(list.length - 1, i)); shelfPos.set(box.name, cur);
-        for (const [i2, el] of recs) if (i2 < cur - 2 || i2 > cur + SHELF_BEHIND + 1) { el.remove(); recs.delete(i2); }
-        for (let i2 = Math.max(0, cur - 2); i2 <= Math.min(list.length - 1, cur + SHELF_BEHIND + 1); i2++) {
-          let el = recs.get(i2);
-          if (!el) {   // a record coming into the window starts invisible where it belongs, then fades in
-            const al = list[i2];
-            el = h("div", { class: "rs-rec", role: "button", "aria-label": `${al.name} by ${al.artist}`, "data-i": i2, "data-rank": shelfRank(al.id) % 997,
-              onclick: () => { const j = +el.dataset.i; if (j === cur) open(al); else go(j); },
-              onkeydown: e => { if (e.key === " " && +el.dataset.i === cur) { e.preventDefault(); open(al); } } }, cover(al, "art"));
-            el.classList.add("still"); place(el, i2 - cur); el.style.opacity = 0;
-            stack.insertBefore(el, front); recs.set(i2, el);
-            el.getBoundingClientRect(); el.classList.remove("still");   // the start state is drawn before the move
-          }
-          place(el, i2 - cur);
-        }
-        const al = list[cur];
-        count.textContent = `${cur + 1} / ${list.length}`;
-        info.replaceChildren(h("div", { class: "rs-title" }, h("b", {}, al.name), h("span", {}, [al.artist, al.year].filter(Boolean).join(" · "))),
-          h("div", { class: "row" }, h("button", { type: "button", class: "btn primary small", onclick: () => playSongs(albumSongs(al).map(x => x.id)) }, icon("play"), "Play"),
-            h("button", { type: "button", class: "btn small", onclick: () => open(al) }, "Details")));
-      };
-      scene.addEventListener("wheel", e => { e.preventDefault(); const t = performance.now(); if (t - wheelAt < SHELF_FLIP_MS) return; wheelAt = t; go(cur + (e.deltaY > 0 || e.deltaX > 0 ? 1 : -1)); }, { passive: false });
-      const page = h("div", { class: "rs-crate" },
-        h("div", { class: "rs-top" }, h("button", { type: "button", class: "btn small", onclick: showShelf }, icon("chevron", "i rs-back"), "All Boxes"), tabs,
-          h("span", { class: "note" }, "Scroll or use the arrow keys to flip · Enter opens it")),
-        scene, info);
-      shelfKeys = e => {
-        if (!page.isConnected) return;
-        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key];
-        if (step) { e.preventDefault(); go(cur + step); }
-        else if (e.key === "Home") { e.preventDefault(); go(0); }
-        else if (e.key === "End") { e.preventDefault(); go(list.length - 1); }
-        else if (e.key === "Enter" && !/^(BUTTON|A)$/.test(e.target.tagName)) { e.preventDefault(); open(list[cur]); }
-        else if (e.key === "Escape" && !document.querySelector(".ex-album:not([hidden]) .side-close")) { e.preventDefault(); showShelf(); }   // an open side panel closes first
-      };
-      shelfSize?.disconnect(); shelfSize = new ResizeObserver(sizeIt); shelfSize.observe(scene);
-      requestAnimationFrame(() => { sizeIt(); go(cur); });
-      return page;
-    }
-    const box = shelfBox && boxes.find(b => b.name === shelfBox);
-    if (box) wrap.append(crateView(box)); else wrap.append(shelfView());
-    return wrap;
   }
   // Wall Show (dev/brainstorm/idle-wall.md): left alone on the colour wall for the Preferences time
   // (wallShowMin minutes; 0 = never), or started with the Wall Show button, the sidebar and header fade

@@ -79,8 +79,9 @@ and only songs it hasn't looked for before are searched for on YouTube Music.
 
 ## Looking through it
 
-- **Albums** opens on a wall of every cover, sorted by colour (or switch to a grid, or the Record
-  Shelf: one box per genre to flip through like records). Click one to see it, play it or open the
+- **Albums** opens on a wall of every cover, sorted by colour (or switch to a grid, or Record
+  Boxes: a record store counter with a box per genre; drag down through a box to flip records, drag
+  sideways for the next box, click the front record to play it). Click one to see it, play it or open the
   album. Complete Albums lights up the albums you have every song of. Leave the wall alone for a few
   minutes (or press Wall Show) and it fills the screen and drifts slowly, like a screensaver;
   Preferences > Appearance sets when and how fast.
