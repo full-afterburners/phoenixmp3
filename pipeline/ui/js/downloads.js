@@ -1,19 +1,28 @@
 // Downloads (downloadrun.py, polled) and Look Again.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, apiReady, errText, h, head, icon, mins, norm, placeholder, plural, sheet, toast } from "./core.js";
+  import { go } from "./router.js";
+  import { startEdit } from "./editor.js";
+  import { reloadLibrary } from "./genres.js";
+  import { sep } from "./get-music.js";
+  import { setIdle } from "./activity.js";
+  import { plChecks } from "./playlists.js";
+  import { checkFolder, folderMoved, folderState } from "./folders.js";
   // ---------- real downloads (the app: downloadrun.py, polled) ----------
-  let dl = null, dlWatching = false, dlLogOpen = false;
+  export let dl = null, dlWatching = false, dlLogOpen = false;
+  export const setDl = st => { dl = st; };   // other files can't assign dl
+  export function openRun(st) { dl = st; dlLogOpen = false; watchDownload(); go("activity"); }   // a job Python just started, on Activity
   const STEP_VERB = { find: "Finding songs on YouTube Music", download: "Downloading", clean: "Cleaning titles and art",
     tag: "Matching on MusicBrainz", albums: "Albums and years", genres: "Looking up genres", sound: "Measuring how songs sound" };
   // A download started while one runs waits in Python's queue; Activity lists it under Up Next.
-  function startDownload(job) {
+  export function startDownload(job) {
     return apiReady.then(() => window.pywebview.api.start_download(job)).then(st => {
       if (st.queued) {
         dl = st; dlLcd(); drawRun(); watchDownload();
         toast(`Added to the queue: ${st.queue.length === 1 ? "next up" : `${st.queue.length} waiting`}`);
         return;
       }
-      dl = st; dlLogOpen = false; watchDownload(); go("activity");
+      openRun(st);
     }, e => toast(`Couldn't start the download (${errText(e)})`));
   }
   function downloadEnded(f, kind) {   // one download finished: its songs are in the library now
@@ -27,7 +36,7 @@
     else if (f) toast(f.result === "done" ? `Finished: ${f.summary}` : f.summary || "The download ended");
     reloadLibrary().catch(e => toast(`Couldn't reload the library (${errText(e)})`));
   }
-  function watchDownload() {
+  export function watchDownload() {
     if (dlWatching) return;
     dlWatching = true;
     $("actDot").hidden = false;
@@ -48,7 +57,7 @@
     }, e => { dlWatching = false; toast(`Lost track of the download (${errText(e)})`); });
     tick();
   }
-  function dlLcd() {
+  export function dlLcd() {
     if (!dl || !dl.steps || !dl.running) { $("lcdBar").style.width = "0"; setIdle(); return; }
     const step = dl.steps.find(s => s.state === "active");
     if (dl.waiting_folder && (!folderState || folderState.state === "ok")) checkFolder();   // show the banner
@@ -84,7 +93,7 @@
   // Asked about once the download queue is done (and at start); the user picks an upload (shown with why the
   // automatic search refused it) or skips the song. A pick downloads through the song's own album or link.
   let missed = { songs: [], look: { running: false, keys: [] } }, missedAsked = false, lookOpen = null;
-  function checkMissed(when) {
+  export function checkMissed(when) {
     if (!IN_APP) return Promise.resolve();
     return apiReady.then(() => window.pywebview.api.missed_songs()).then(m => {
       missed = m;
@@ -182,7 +191,7 @@
     const waiting = missed.songs.filter(x => !x.cands && !x.error).map(x => x.key);
     if (waiting.length && !missed.look.running) look(waiting);
   }
-  function drawRun() {
+  export function drawRun() {
     const box = $("runBox");
     if (!box || !dl || !dl.steps) return;
     const logScroll = box.querySelector(".log")?.scrollTop;

@@ -38,7 +38,7 @@ const js = async expr => (await send("Runtime.evaluate", { expression: expr, awa
 const waitFor = async (expr, ms = 15000) => { for (let t = 0; t < ms; t += 200) { if (await js(expr)) return true; await sleep(200); } return false; };
 await send("Runtime.enable");
 try {
-  check("the library loads", await waitFor(`typeof L !== 'undefined' && !!L`, 40000));
+  check("the library loads", await waitFor(`typeof __phx !== 'undefined' && !!__phx.L`, 40000));
   const keptPL = await js(`localStorage.getItem('phx-builder')`);
   // a start with answers, so every column has something in it
   await js(`location.hash = 'builder-new'`);
@@ -50,7 +50,7 @@ try {
   const views = [["New Playlist", "builder-new", `document.querySelectorAll('.np-dec').length > 0`],
     ["Build manually", "builder-manual", `document.querySelectorAll('#npLib .np-albrow').length > 0`],
     ["Playlist Builder", "builder", `document.querySelectorAll('#npSugs .np-sug').length > 0`]];
-  await js(`newPlaylistFrom(NP.kept.concat(NP.picks), [...NP.skipped])`);
+  await js(`__phx.newPlaylistFrom(__phx.NP.kept.concat(__phx.NP.picks), [...__phx.NP.skipped])`);
   for (const [w, hgt] of SIZES) {
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: hgt, deviceScaleFactor: 1, mobile: false });
     for (const theme of ["dark", "light"]) {
@@ -68,8 +68,8 @@ try {
   }
   await send("Emulation.clearDeviceMetricsOverride");
   check("no script errors", !errors.length, errors.slice(0, 3).join(" | "));
-  await js(`(k => { const s = k ? JSON.parse(k) : null; Object.assign(PL, { ids: s?.ids || [], name: s?.name || 'New playlist', from: s?.from || '', skips: new Set(s?.skips || []), past: [] }); if (k == null) localStorage.removeItem('phx-builder'); else localStorage.setItem('phx-builder', k); })(${JSON.stringify(keptPL)})`);
-  await js(`delete document.documentElement.dataset.theme; applyTheme(theme)`);
+  await js(`(k => { const s = k ? JSON.parse(k) : null; Object.assign(__phx.PL, { ids: s?.ids || [], name: s?.name || 'New playlist', from: s?.from || '', skips: new Set(s?.skips || []), past: [] }); if (k == null) localStorage.removeItem('phx-builder'); else localStorage.setItem('phx-builder', k); })(${JSON.stringify(keptPL)})`);
+  await js(`delete document.documentElement.dataset.theme; __phx.applyTheme(__phx.theme)`);
 } finally {
   ws.close(); await stop();
 }

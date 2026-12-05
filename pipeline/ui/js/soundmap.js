@@ -1,15 +1,18 @@
 // Sound map data: playlistmap.py's map of the library joined to L.songs (BX), moods, likeness. Used by
 // Albums, Artists, Explore, Preferences and the Playlist Builder.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { IN_APP, L, apiReady, cover } from "./core.js";
+  import { FAMILY_HUE } from "./genres.js";
+  import { PL } from "./builder.js";
+  import { MAP, mapTarget } from "./explore-map.js";
   // ---------- Playlist Builder: circle a vibe on a map of your library, or describe it in Recipe ----------
   // The map comes from playlistmap.py (Python builds it once per library change): areas named after their tags,
   // positions for three layouts, each song's similar songs, and how it sounds (energy, brightness, beat, mood,
   // BPM; ranked within YOUR library). Playlists are saved as .m3u8 files in the music folder's Playlists.
   // e energy, m mood (darker..brighter), t tempo, d beat: ranks 0-1 within this library; heard by sound_measuring/listen.py
   // (listening on): v vocals, r rap/spoken, el electronic (low = acoustic), dn danceable
-  const HEARD_KEYS = ["v", "r", "el", "dn"];
-  const MOODS = {
+  export const HEARD_KEYS = ["v", "r", "el", "dn"];
+  export const MOODS = {
     rainy: { e: [0, .4], m: [0, .5], tags: ["acoustic", "piano", "jazz", "mellow", "sad", "chill", "ambient", "lo-fi"], say: "calm and darker" },
     calm: { e: [0, .35], tags: ["chill", "mellow", "acoustic", "ambient"], say: "calm" },
     chill: { e: [0, .45], tags: ["chill", "lo-fi", "mellow", "chillout"], say: "calm" },
@@ -31,9 +34,9 @@
   };
   Object.assign(MOODS, { rain: MOODS.rainy, relax: MOODS.calm, relaxing: MOODS.calm, pump: MOODS.gym, hype: MOODS.energetic, upbeat: MOODS.happy,
     unplugged: MOODS.acoustic, "hip hop": MOODS.rap, edm: MOODS.electronic });
-  const BX = { forL: null, loading: null, S: [], byId: new Map(), areas: [], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
-  const genreHue = g => { const k = g.toLowerCase(); if (k in FAMILY_HUE) return FAMILY_HUE[k]; let x = 0; for (const c of k) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
-  function builderData() {
+  export const BX = { forL: null, loading: null, S: [], byId: new Map(), areas: [], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
+  export const genreHue = g => { const k = g.toLowerCase(); if (k in FAMILY_HUE) return FAMILY_HUE[k]; let x = 0; for (const c of k) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
+  export function builderData() {
     if (BX.forL !== L) BX.loading = null;   // the library reloaded (a download): the map may have changed
     if (BX.loading) return BX.loading;
     BX.forL = L;
@@ -64,12 +67,12 @@
   const tempoGap = (a, b) => { const d = Math.abs(Math.log2(a.bpm || 120) - Math.log2(b.bpm || 120)) % 1; return Math.min(d, 1 - d); };
   function tagSim(a, b) { let s = 0; for (const [t, w] of a.tags) { const v = b.tm.get(t); if (v) s += w * v; } return s; }
   function soundSim(a, b) { const d = (a.e - b.e) ** 2 + (a.b - b.b) ** 2 + (a.d - b.d) ** 2 + (a.m - b.m) ** 2 + (2 * tempoGap(a, b)) ** 2; return Math.exp(-d / 0.25); }
-  const vibeSim = (a, b) => 0.75 * tagSim(a, b) + 0.25 * soundSim(a, b);
-  function vibeTags(songs, n = 5) {
+  export const vibeSim = (a, b) => 0.75 * tagSim(a, b) + 0.25 * soundSim(a, b);
+  export function vibeTags(songs, n = 5) {
     const w = new Map(); songs.forEach(s => s.tags.forEach(([t, v]) => { if (!BX.common.has(t)) w.set(t, (w.get(t) || 0) + v); }));
     return [...w].sort((a, b) => b[1] - a[1]).slice(0, n).map(([t]) => t);
   }
-  function inMood(s, mood) {
+  export function inMood(s, mood) {
     const v = { e: s.e, m: s.m, d: s.d, t: BX.bpmRank.get(s.id) ?? .5, v: s.v, r: s.r, el: s.el, dn: s.dn };
     let keys = ["e", "m", "d", "t", ...HEARD_KEYS].filter(k => mood[k]);
     if (!s.ls && keys.some(k => HEARD_KEYS.includes(k))) {   // not heard yet: judged on the rest, or left out if that's all there is
@@ -78,4 +81,4 @@
     }
     return keys.every(k => v[k] >= mood[k][0] && v[k] <= mood[k][1]);
   }
-  const songCover = s => cover(L.albums[s.alb], "art");
+  export const songCover = s => cover(L.albums[s.alb], "art");

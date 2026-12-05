@@ -1,9 +1,15 @@
 // Get Music: the page, live search, artist profiles and album pages from MusicBrainz.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { DEMO, IN_APP, L, albumTile, apiReady, artistOf, artists, cover, errText, h, icon, libByMbid, mins, norm, placeholder,
+    plural, toast } from "./core.js";
+  import { go, route } from "./router.js";
+  import { genreExplorer } from "./genres.js";
+  import { startDownload } from "./downloads.js";
+  import { startRun } from "./activity.js";
+  import { importFolder } from "./folders.js";
   // ---------- get music ----------
   // artist: {name, id} narrows song and album searches to one artist (set from an artist's profile)
-  const getState = { q: "", tab: "all", pick: null, edition: null, chosen: null, mode: "search", path: [], artist: null };
+  export const getState = { q: "", tab: "all", pick: null, edition: null, chosen: null, mode: "search", path: [], artist: null };
 
   function modeSwitch() {
     return h("div", { class: "mode-switch" }, h("div", { class: "seg", role: "group", "aria-label": "How to find music" },
@@ -21,11 +27,11 @@
   }
   const serviceHost = q => (q.trim().match(/^(?:https?:\/\/)?(open\.spotify\.com|music\.apple\.com)(?:\/|$)/i) || [])[1];
   const isLink = q => isYouTube(q) || !!serviceHost(q);
-  const isDemo = q => norm(q).includes("tickets to my downfall") || norm(q).includes("tickets to my");
+  export const isDemo = q => norm(q).includes("tickets to my downfall") || norm(q).includes("tickets to my");
   // the same heading in Search and Browse by Genre, so the switch under it stays put
   const getHead = () => h("div", { class: "head", style: "margin:0;justify-content:center;text-align:center" }, h("div", {}, h("h1", {}, "Get Music"),
     h("p", { class: "sub" }, "Search, paste a link or browse by genre. phoenixmp3 finds the official album or song, matches it on YouTube Music and tags it properly.")));
-  function viewGet() {
+  export function viewGet() {
     if (getState.mode === "browse") {   // same layout as the Genres tab: chart left, music panel right
       return h("div", {}, h("div", { class: "hero-search" }, getHead(), modeSwitch()), genreExplorer("get", getState));
     }
@@ -163,7 +169,7 @@
   // ---------- live search, artist profiles and album pages (the app; MusicBrainz + Last.fm via Python) ----------
   const caa = id => `https://coverartarchive.org/release-group/${id}/front-250`;
   const compact = n => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
-  const sep = (...parts) => parts.filter(p => p != null && p !== "").flatMap((p, i) => i ? [" · ", p] : [p]);
+  export const sep = (...parts) => parts.filter(p => p != null && p !== "").flatMap((p, i) => i ? [" · ", p] : [p]);
   const artistLink = (name, id) => id ? h("a", { href: "#mbartist-" + id }, name) : name;
   function remoteArt(url, label, cls = "art") {   // a picture from the web, or the coloured letter if it won't load
     if (!url) return placeholder(label, cls + " art-ph");
@@ -180,7 +186,7 @@
     }
     return asked.get(key);
   }
-  function later(promise, render, waitText) {   // a box that shows a spinner until the answer comes
+  export function later(promise, render, waitText) {   // a box that shows a spinner until the answer comes
     const box = h("div", {}, h("div", { class: "loading" }, h("span", { class: "spinner", "aria-hidden": "true" }), waitText));
     promise.then(d => { if (box.isConnected) box.replaceChildren(render(d)); },
       e => { if (box.isConnected) box.replaceChildren(h("div", { class: "empty" }, `Couldn't load it (${errText(e)}). `,
@@ -283,7 +289,7 @@
     return box;
   }
 
-  function viewMbArtist(id) {
+  export function viewMbArtist(id) {
     if (!IN_APP) return h("div", { class: "empty" }, "Artist profiles load in the app.");
     return later(ask("artist\u0000" + id, () => window.pywebview.api.artist_profile(id)), artistProfile, "Loading the artist…");
   }
@@ -344,7 +350,7 @@
   }
 
   const mbEdition = new Map();   // album id -> the edition (release id) picked on its page
-  function viewMbAlbum(gid) {
+  export function viewMbAlbum(gid) {
     if (!IN_APP) return h("div", { class: "empty" }, "Album pages load in the app.");
     return later(ask("album\u0000" + gid, () => window.pywebview.api.album_page(gid)), d => {
       const rel = mbEdition.get(gid);

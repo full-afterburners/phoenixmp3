@@ -2,9 +2,14 @@
 // standard: a song, album, artist, mood, words or a loop on the map, then 8 songs at a time to keep or skip, each
 // answer teaching the playlist model) or by hand (an empty list next to your library). Opens blank.
 // The design: dev/gui-mockup/new-playlist (approved v8); why 8, 2 per artist and skips: its sim/RESULTS.md.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
-  const NP_BATCH = 8, NP_PER_ARTIST = 2;   // 8 at a time, a couple per artist in each 8 (the artist's page has the rest)
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, L, apiReady, artistOf, artists, cover, errText, h, icon, mins, norm, plural, prefGet, prefSet, toast } from "./core.js";
+  import { go } from "./router.js";
+  import { BX, HEARD_KEYS, MOODS, inMood, vibeSim } from "./soundmap.js";
+  import { ctxMenu, inPlaylists, playlistMenuItems } from "./playlist-menu.js";
+  import { NPM, npDraw, npLayoutSwitch, npMapBox, npMapKey, npVal } from "./builder-map.js";
+  import { PL, newPlaylistFrom, openButton } from "./builder.js";
+  export const NP_BATCH = 8, NP_PER_ARTIST = 2;   // 8 at a time, a couple per artist in each 8 (the artist's page has the rest)
   const NP_MOODS = ["rainy", "calm", "sad", "happy", "focus", "acoustic", "gym", "party", "instrumental", "rap", "electronic"];
   // words that mean a measurement (key, direction, what it means): "electronic" is how it sounds, before any tag
   const NP_MEASURED = {
@@ -17,13 +22,13 @@
   const NP_NOISE = new Set(["a", "an", "the", "and", "with", "of", "for", "to", "some", "songs", "song", "music", "like", "vibes", "vibe", "kind"]);
   // picks: songs you chose; kept/skipped: your answers; batch: the 8 on screen ({id, v: "" | "yes" | "no"}); passed: shown
   // and left unanswered by Others (they come back later); manual: the by-hand list
-  const NP = { picks: [], kept: [], skipped: new Set(), passed: new Set(), batch: [], held: new Map(), mood: "", words: "", area: null,
+  export const NP = { picks: [], kept: [], skipped: new Set(), passed: new Set(), batch: [], held: new Map(), mood: "", words: "", area: null,
     q: "", round: 0, how: "", lean: "", ask: 0, manual: [], lib: { tab: "albums", q: "", open: -1 } };
 
   // ---- the playlist model (sound_measuring/playlist.py through Api.playlist_model). Outside the app (the mockup)
   // the page ranks by its own likeness instead. Answers: {mode, suggest: [[id, score]], misfits, floor, sure, words} ----
   const NP_MAX_IDS = 5000;   // sound_measuring.playlist.MAX_IDS: the model takes this many of each list (the latest skips)
-  function npModel(ids, skips = [], exclude = [], judge = false) {
+  export function npModel(ids, skips = [], exclude = [], judge = false) {
     if (IN_APP) return apiReady.then(() => window.pywebview.api.playlist_model(ids.slice(0, NP_MAX_IDS), skips.slice(-NP_MAX_IDS), exclude.slice(-NP_MAX_IDS), judge));
     const yes = ids.map(i => BX.byId.get(i)).filter(Boolean), no = skips.map(i => BX.byId.get(i)).filter(Boolean), out = new Set([...ids, ...skips, ...exclude]);
     const mean = (c, list) => list.length ? list.reduce((t, o) => t + vibeSim(c, o), 0) / list.length : 0;
@@ -32,9 +37,9 @@
   }
   // "Hide songs already in a playlist": the 8, suggestions and Refill leave out songs in any playlist file (finding
   // songs you never put anywhere). of: {id: [names]} from inPlaylists(), read when the Builder opens
-  const NP_HIDE = { on: prefGet("phx-np-hide-inpl", "") === "1", of: null };
-  const npHidden = id => NP_HIDE.on && !!NP_HIDE.of?.[id];
-  function npHideToggle(changed) {
+  export const NP_HIDE = { on: prefGet("phx-np-hide-inpl", "") === "1", of: null };
+  export const npHidden = id => NP_HIDE.on && !!NP_HIDE.of?.[id];
+  export function npHideToggle(changed) {
     return h("label", { class: "np-hide", title: "Leave out songs that are already in one of your playlist files (synced ones too)" },
       h("input", { type: "checkbox", checked: NP_HIDE.on, onchange: e => {
         NP_HIDE.on = e.target.checked; prefSet("phx-np-hide-inpl", NP_HIDE.on ? "1" : "");
@@ -42,9 +47,9 @@
         else changed();
       } }), "Hide songs already in a playlist");
   }
-  const NP_HOW = { "sound+tags": "the playlist model", tags: "the playlist model, from tags (songs not heard yet)", near: "closest to your songs", fallback: "" };
+  export const NP_HOW = { "sound+tags": "the playlist model", tags: "the playlist model, from tags (songs not heard yet)", near: "closest to your songs", fallback: "" };
   // consecutive 8s from a ranking, a couple per artist in each (the next 8 may bring more of them)
-  function npBatches(ids, upto) {
+  export function npBatches(ids, upto) {
     const out = [], left = ids.slice();
     while (left.length && out.length < upto) {
       const per = new Map(), b = [];
@@ -85,7 +90,7 @@
     return npVocab;
   }
   const npFilters = () => { const t = npReadWords(NP.words).filter(w => w.test).map(w => w.test); if (NP.mood) t.push(s => inMood(s, MOODS[NP.mood])); return t; };
-  const npHasInput = () => NP.picks.length || NP.kept.length || NP.mood || NP.area || npReadWords(NP.words).some(w => w.test);
+  export const npHasInput = () => NP.picks.length || NP.kept.length || NP.mood || NP.area || npReadWords(NP.words).some(w => w.test);
   const npMine = () => [...NP.picks, ...NP.kept];
   function npPool() {   // every song a start could reach before any answers (partial: nothing has all of it, the closest)
     const tests = npFilters(), done = new Set([...npMine(), ...NP.skipped]);
@@ -97,7 +102,7 @@
     }
     return { songs, partial };
   }
-  async function npNextBatch() {
+  export async function npNextBatch() {
     if (!npHasInput()) { ++NP.ask; NP.batch = []; NP.held = new Map(); NP.round = 0; npRenderAll(); return; }   // nothing to go on: no 8, nothing lit
     const ask = ++NP.ask, yes = npMine(), no = [...NP.skipped], { songs } = npPool(), reach = new Set(songs.map(s => s.id));
     let order;
@@ -139,14 +144,14 @@
   }
   function npOthers() { NP.batch.filter(b => !b.v).forEach(b => NP.passed.add(b.id)); npNextBatch(); }
   // "Start a playlist from this" (a right-click anywhere): a fresh start with these songs picked
-  function npStartFrom(ids, label) {
+  export function npStartFrom(ids, label) {
     Object.assign(NP, { picks: ids.filter(id => BX.byId.has(id) || !BX.S.length), kept: [], skipped: new Set(), passed: new Set(), batch: [], mood: "", words: "", area: null, round: 0 });
     if (label) toast(`New playlist from ${label}`);
     go("builder-new");
   }
 
   // ---- the page ----
-  const npCover = s => cover(L.albums[s.alb], "np-cov");
+  export const npCover = s => cover(L.albums[s.alb], "np-cov");
   function npModeSwitch(active) {   // the two ways to build, side by side; sound measurements is the standard one
     const opt = (k, title, say, badge) => h("button", { type: "button", class: "np-mode" + (active === k ? " on" : ""), "aria-pressed": String(active === k),
       onclick: () => { if (active === k) return; if (k === "manual" && !NP.manual.length) NP.manual = npMine(); go(k === "sound" ? "builder-new" : "builder-manual"); } },
@@ -159,7 +164,7 @@
     return h("div", { class: "np-top" }, h("h1", {}, "New Playlist"), npModeSwitch(active), openButton(),
       PL.ids.length ? h("a", { class: "btn ghost small", href: "#builder", title: `Back to “${PL.name}” in the Playlist Builder` }, "Back to the Builder") : null);
   }
-  function npStartView() {   // one screen: ways in | the 8 over the map | your playlist (each column scrolls inside itself)
+  export function npStartView() {   // one screen: ways in | the 8 over the map | your playlist (each column scrolls inside itself)
     NPM.src = npSource();
     return h("div", { class: "np fit" }, npTop("sound"),
       h("div", { class: "np-sgrid" },
@@ -203,7 +208,7 @@
       [`Start a playlist from “${s.t}”`, () => npStartFrom([s.id], `“${s.t}”`)],
       ...playlistMenuItems([s.id])]);
   }
-  function npRenderFind() {
+  export function npRenderFind() {
     const box = $("npRes"), q = norm(NP.q); if (!box) return;
     if (q.length < 2) { box.replaceChildren(); return; }
     const has = t => q.split(" ").every(w => norm(t).includes(w));
@@ -219,17 +224,17 @@
         npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)), h("small", {}, "Song")))];
     box.replaceChildren(...(items.length ? items : [h("p", { class: "np-note" }, "Nothing in your library matches that.")]));
   }
-  function npRenderMoods() {
+  export function npRenderMoods() {
     const box = $("npMoods"); if (!box) return;
     box.replaceChildren(...NP_MOODS.map(m => h("button", { type: "button", class: "np-chip", "aria-pressed": String(NP.mood === m), title: MOODS[m].say,
       onclick: () => { NP.mood = NP.mood === m ? "" : m; npRenderMoods(); npInputsChanged(); } }, m, h("small", {}, BX.S.filter(s => inMood(s, MOODS[m])).length))));
     $("npSay").textContent = NP.mood ? `${NP.mood[0].toUpperCase()}${NP.mood.slice(1)}: ${MOODS[NP.mood].say}, measured against the rest of your library.` : "";
   }
-  function npRenderWords() {
+  export function npRenderWords() {
     const box = $("npRead"); if (!box) return;
     box.replaceChildren(...npReadWords(NP.words).map(w => h("span", { class: "np-word" + (w.test ? "" : " off") }, h("b", {}, w.phrase), h("span", {}, w.say))));
   }
-  const npTotal = ids => { const sec = ids.reduce((t, id) => t + (BX.byId.get(id)?.len || 0), 0), m = Math.round(sec / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+  export const npTotal = ids => { const sec = ids.reduce((t, id) => t + (BX.byId.get(id)?.len || 0), 0), m = Math.round(sec / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
   function npRenderSum() {
     if (!$("npCount")) return;
     const n = npMine().length, words = npReadWords(NP.words).filter(w => w.test), { songs, partial } = npPool();
@@ -282,7 +287,7 @@
       NP.kept = NP.kept.filter(x => x !== id); const b = NP.batch.find(x => x.id === id); if (b) b.v = ""; npRenderAll();
     }, id => NP.picks.includes(id) ? " · your pick" : "") : h("p", { class: "np-note" }, "Songs you pick or keep show up here."));
   }
-  function npRenderAll() { npRenderBatch(); npRenderPlaylist(); npRenderSum(); if ($("npMap") && $("npCount")) { NPM.src = npSource(); npDraw(); } }
+  export function npRenderAll() { npRenderBatch(); npRenderPlaylist(); npRenderSum(); if ($("npMap") && $("npCount")) { NPM.src = npSource(); npDraw(); } }
 
   // ---- by hand: an empty list next to your library ----
   function npToggleManual(ids) {
@@ -290,7 +295,7 @@
     NP.manual = all ? NP.manual.filter(i => !ids.includes(i)) : [...NP.manual, ...ids.filter(i => !NP.manual.includes(i))];
     npRenderLib(); npRenderManual();
   }
-  function npManualView() {
+  export function npManualView() {
     return h("div", { class: "np fit" }, npTop("manual"),
       h("div", { class: "np-manual np-mfit" },
         h("section", { class: "np-card np-lib np-col np-flexcol" }, h("h3", {}, "Your library", h("small", {}, "add what you like · right-click anything in the app to add it too")),
@@ -306,7 +311,7 @@
             h("button", { class: "btn primary", type: "button", id: "npManDone", onclick: () => newPlaylistFrom(NP.manual) }, "Open in Playlist Builder")))));
   }
   const NP_LIB_ROWS = 120;
-  function npRenderLib() {
+  export function npRenderLib() {
     const box = $("npLib"); if (!box) return;
     const words = norm(NP.lib.q).split(" ").filter(Boolean), has = t => { const n = norm(t); return words.every(w => n.includes(w)); };
     const addBtn = (ids, label) => { const inPl = ids.length && ids.every(i => NP.manual.includes(i));
@@ -331,7 +336,7 @@
     rows = rows.filter(Boolean);
     box.replaceChildren(...(rows.length ? rows : [h("p", { class: "np-note" }, "Nothing in your library matches that.")]));
   }
-  function npRenderManual() {
+  export function npRenderManual() {
     const list = $("npManList"); if (!list) return;
     $("npManSum").textContent = NP.manual.length ? `${plural(NP.manual.length, "song")} · ${npTotal(NP.manual)}` : "";
     $("npManDone").disabled = !NP.manual.length;

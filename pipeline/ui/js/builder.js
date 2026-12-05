@@ -3,14 +3,23 @@
 // not fit, the map. Suggestions, misfits and Refill's stopping point come from the playlist model
 // (npModel: sound_measuring/playlist.py), learning from the songs you turned down too. Routes: #builder (this
 // playlist, or New Playlist when it's empty), #builder-new and #builder-manual (new-playlist.js).
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
-  const PL = (() => { try { const s = JSON.parse(localStorage.getItem("phx-builder") || "null");
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, apiReady, errText, h, icon, mins, norm, plural, toast, view } from "./core.js";
+  import { go, route } from "./router.js";
+  import { BX, builderData } from "./soundmap.js";
+  import { CTX, ctxFill, ctxMenu, inPlaylists, inPlaylistsChanged, playlistMenuItems } from "./playlist-menu.js";
+  import { playSongs } from "./albums.js";
+  import { NPM, npDraw, npLayoutSwitch, npMapBox, npMapKey } from "./builder-map.js";
+  import { NP, NP_BATCH, NP_HIDE, NP_HOW, npBatches, npCover, npHasInput, npHidden, npHideToggle, npManualView, npModel,
+    npNextBatch, npRenderAll, npRenderFind, npRenderLib, npRenderManual, npRenderMoods, npRenderWords, npStartFrom, npStartView,
+    npTotal } from "./new-playlist.js";
+  import { pendingOpen, takePendingOpen } from "./playlists.js";
+  export const PL = (() => { try { const s = JSON.parse(localStorage.getItem("phx-builder") || "null");
     if (s && Array.isArray(s.ids)) return { ids: s.ids, name: s.name || "New playlist", from: s.from || "", copyOf: s.copyOf || "", skips: new Set(s.skips || []), past: [] }; } catch (e) {}
     return { ids: [], name: "New playlist", from: "", copyOf: "", skips: new Set(), past: [] }; })();
   // from: the file it was opened from or saved as (Save writes it again); copyOf: the synced playlist this is your own copy of
   // model: the last answer for this playlist; keepAnyway: misfits you kept; undo: the list before the last Refill
-  const BU = { model: null, ask: 0, sugPage: 0, sugs: [], keepAnyway: new Set(), target: 30, undo: null, q: "", note: "" };
+  export const BU = { model: null, ask: 0, sugPage: 0, sugs: [], keepAnyway: new Set(), target: 30, undo: null, q: "", note: "" };
   let saveArmed = "";   // a name the next Save may replace (asked once)
   const MISFITS_SHOWN = 3;
   const REFILL_DRIFT = 4;   // Refill also stops when a song scores this far below the first picks (log-odds)
@@ -19,7 +28,7 @@
   function savePL() { try { localStorage.setItem("phx-builder", JSON.stringify({ ids: PL.ids, name: PL.name, from: PL.from, copyOf: PL.copyOf, skips: [...PL.skips] })); } catch (e) {} }
   function plRemember(label) { PL.past.push({ ids: PL.ids.slice(), name: PL.name, from: PL.from, copyOf: PL.copyOf, skips: new Set(PL.skips), label }); if (PL.past.length > 50) PL.past.shift(); }
   function plChanged() { savePL(); if ($("npBList")) buChanged(); }
-  function plAdd(ids, quiet) {
+  export function plAdd(ids, quiet) {
     const fresh = ids.filter(id => !PL.ids.includes(id) && (BX.byId.has(id) || !BX.S.length));
     if (!fresh.length) { if (!quiet) toast("Already in the playlist"); return 0; }
     const one = BX.byId.get(fresh[0]);
@@ -28,7 +37,7 @@
     if (!quiet) toast(fresh.length === 1 && one ? `Added ${one.t} to “${PL.name}”` : `Added ${plural(fresh.length, "song")} to “${PL.name}”`);
     return fresh.length;
   }
-  function plRemove(id) { const s = BX.byId.get(id); plRemember(`Removing ${s ? s.t : "a song"}`); PL.ids = PL.ids.filter(x => x !== id); plChanged(); }
+  export function plRemove(id) { const s = BX.byId.get(id); plRemember(`Removing ${s ? s.t : "a song"}`); PL.ids = PL.ids.filter(x => x !== id); plChanged(); }
   function plUndo() {
     const prev = PL.past.pop(); if (!prev) { toast("Nothing to undo"); return; }
     Object.assign(PL, { ids: prev.ids, name: prev.name, from: prev.from ?? PL.from, copyOf: prev.copyOf ?? "", skips: prev.skips || PL.skips });
@@ -39,7 +48,7 @@
     e.preventDefault(); plUndo();
   });
   // A playlist from songs picked elsewhere (New Playlist, Explore, a right-click): the Builder takes over (Undo brings the old one back)
-  function newPlaylistFrom(ids, skips = []) {
+  export function newPlaylistFrom(ids, skips = []) {
     if (!ids.length) return;
     plRemember("New playlist");
     Object.assign(PL, { ids: [...new Set(ids)], name: "New playlist", from: "", copyOf: "", skips: new Set(skips.filter(id => !ids.includes(id))) });
@@ -49,7 +58,7 @@
 
   // ---- open and save playlist files ----
   // Open a Playlist…: your own files open as themselves (Save writes them again); a synced one opens as your own copy
-  function openButton() {
+  export function openButton() {
     return h("button", { class: "btn small", type: "button", id: "blOpen", title: "Open one of your playlist files to change it",
       onclick: e => { ctxMenu(e, "Open a playlist", [["Loading your playlists…", () => {}]]); openChoices(); } }, icon("list"), "Open a Playlist…");
   }
@@ -89,7 +98,7 @@
   }
 
   // ---- the page ----
-  function viewBuilder(arg) {
+  export function viewBuilder(arg) {
     const page = h("div", { class: "builder" }, h("div", { class: "empty" }, "Getting your library ready…"));
     inPlaylists().then(m => { NP_HIDE.of = m; }, () => {});   // for "Hide songs already in a playlist" (fresh each visit)
     builderData().then(() => {
@@ -98,7 +107,7 @@
       PL.ids = PL.ids.filter(id => BX.byId.has(id));
       NP.picks = NP.picks.filter(id => BX.byId.has(id));   // a right-click elsewhere may have brought songs the map doesn't have
       if (pendingOpen) {   // "Edit in Playlist Builder" / "Open a Copy" on a playlist's page: it draws once the file is read
-        const n = pendingOpen; pendingOpen = null;
+        const n = takePendingOpen();
         page.replaceChildren(h("div", { class: "empty" }, `Opening “${n}”…`)); openPlaylist(n); return;
       }
       const which = arg === "new" ? "start" : arg === "manual" ? "manual" : PL.ids.length || PL.from ? "builder" : "start";

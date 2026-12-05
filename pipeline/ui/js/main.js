@@ -1,8 +1,45 @@
 // Last: the page table (VIEWS, which names every page) and the start-up wiring.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import "./core.js";
+  import "./router.js";
+  import "./soundmap.js";
+  import "./playlist-menu.js";
+  import "./albums.js";
+  import "./record-boxes.js";
+  import "./editor.js";
+  import "./artists.js";
+  import "./songs.js";
+  import "./genres.js";
+  import "./get-music.js";
+  import "./downloads.js";
+  import "./activity.js";
+  import "./builder-map.js";
+  import "./new-playlist.js";
+  import "./builder.js";
+  import "./explore-map.js";
+  import "./explore.js";
+  import "./playlists.js";
+  import "./preferences.js";
+  import "./folders.js";
+  import "./handle.js";
+  import { $, IN_APP, START_PAGES, errText, fetchJSON, load, setDemo, setLibrary, setLoadError, setStartPage, setTheme,
+    startPage, theme, view } from "./core.js";
+  import { go, refresh, route } from "./router.js";
+  import { WALL_ACROSS_CHOICES, WALL_SHOW_CHOICES, WALL_SPEED_CHOICES, setWallAcross, setWallShow, setWallSpeed, viewAlbum,
+    viewAlbums, viewRecent, wallShowMin } from "./albums.js";
+  import { viewArtist, viewArtists } from "./artists.js";
+  import { viewSongs } from "./songs.js";
+  import { useSavedRules, viewGenre, viewGenres, watchRefile } from "./genres.js";
+  import { getState, viewGet, viewMbAlbum, viewMbArtist } from "./get-music.js";
+  import { checkMissed, setDl, watchDownload } from "./downloads.js";
+  import { viewActivity } from "./activity.js";
+  import { viewBuilder } from "./builder.js";
+  import { viewExplore } from "./explore.js";
+  import { viewPlaylistFile, viewPlaylists } from "./playlists.js";
+  import { prefsState, viewPrefs } from "./preferences.js";
+  import { checkFolder, folderState, viewFolder } from "./folders.js";
   // ---------- views ----------
-  const VIEWS = {
+  export const VIEWS = {
     recent: viewRecent, albums: viewAlbums, album: viewAlbum, artists: viewArtists, artist: viewArtist,
     songs: viewSongs, genres: viewGenres, genre: viewGenre, get: viewGet, activity: viewActivity,
     playlists: viewPlaylists, playlist: viewPlaylistFile, prefs: viewPrefs, folder: viewFolder, mbartist: viewMbArtist, mbalbum: viewMbAlbum, builder: viewBuilder, explore: viewExplore,
@@ -19,14 +56,14 @@
   checkFolder();   // the first-start screen, or the banner when the music folder isn't there
   checkMissed("start");   // songs without a YouTube match from an earlier session
   Promise.all([load("data"), fetchJSON("demo.json")]).then(([d, demo]) => {
-    DEMO = demo; L = d;
+    setDemo(demo); setLibrary(d);
     Object.assign(prefsState, Object.fromEntries(Object.entries(d.settings || {}).filter(([k]) => k in prefsState)));
     useSavedRules();
-    derive(); route();
+    refresh();
     // a re-file started before the page reloaded keeps running in Python: show its progress again
     if (IN_APP) window.pywebview.api.refile_status().then(st => { if (st.running) watchRefile(); }, () => {});
     // the same for a download started before a reload
-    if (IN_APP) window.pywebview.api.download_status().then(st => { if (st.running) { dl = st; watchDownload();
+    if (IN_APP) window.pywebview.api.download_status().then(st => { if (st.running) { setDl(st); watchDownload();
       if ((location.hash || "").startsWith("#activity")) route();   // already on Activity: show the run, not the last summary
     } }, () => {});
     // The theme is kept in Python too (app-prefs.json): WebView2 can lose a just-saved localStorage value
@@ -37,6 +74,6 @@
       if (r.wall_across in WALL_ACROSS_CHOICES) setWallAcross(r.wall_across);
       if (r.wall_speed in WALL_SPEED_CHOICES) setWallSpeed(r.wall_speed);
       if (!r.theme) return window.pywebview.api.set_theme(theme);   // first start: keep the one the page remembered
-      if (r.theme !== theme) { theme = r.theme; applyTheme(theme); try { localStorage.setItem("phx-theme", theme); } catch (_) {} }
+      if (r.theme !== theme) setTheme(r.theme);
     }).catch(() => {});
-  }).catch(err => { loadError = errText(err); route(); });
+  }).catch(err => { setLoadError(errText(err)); route(); });

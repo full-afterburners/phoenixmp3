@@ -1,6 +1,10 @@
 // Songs: audio quality, song tables and the Songs page.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { L, artistOf, cover, errText, h, head, icon, mins, norm, plural, slug } from "./core.js";
+  import { go } from "./router.js";
+  import { inPlaylists } from "./playlist-menu.js";
+  import { playBtn, playOnDouble } from "./albums.js";
+  import { lockBadge, rowBtns, selAllBox, selBox } from "./editor.js";
   let songSort = { key: "add", dir: -1 }, songFilter = "";
   // Audio quality (appdata.quality: tier q + label ql per song). Mockup data has none: nothing is shown.
   const QUALITY = { hires: { name: "Hi-Res lossless", bars: 4 }, lossless: { name: "Lossless", bars: 4 }, high: { name: "High", bars: 3 },
@@ -9,13 +13,13 @@
   const qTier = s => QUALITY[s.q] ? s.q : "unknown";
   // sort value: tier first, then kbps within it (lossless labels have none)
   const qRank = s => (Q_ORDER.length - Q_ORDER.indexOf(qTier(s))) * 10000 + (+((s.ql || "").match(/(\d+) kbps/) || [])[1] || 0);
-  function qualityCell(s) {
+  export function qualityCell(s) {
     if (!s.q) return "";
     const t = QUALITY[qTier(s)];
     return h("span", { class: "qcell q-" + qTier(s), title: t.name + (s.ql ? `: ${s.ql}` : "") },
       h("span", { class: "qbars", "aria-hidden": "true" }, [1, 2, 3, 4].map(n => h("i", n <= t.bars ? { class: "on" } : {}))), s.ql || t.name);
   }
-  function albumQuality(songs) {   // "AAC 256 kbps", or "Mixed quality" with the counts on hover
+  export function albumQuality(songs) {   // "AAC 256 kbps", or "Mixed quality" with the counts on hover
     const n = new Map();
     songs.forEach(s => { const k = s.ql || (s.ext || "").toUpperCase(); n.set(k, (n.get(k) || 0) + 1); });
     if (n.size <= 1) return h("span", {}, [...n.keys()][0] || "");
@@ -24,7 +28,7 @@
   // Song tables list up to ROWS_MAX rows; ROWS_FIRST are drawn at once and the rest ROWS_STEP at a time
   // as you scroll (drawing all 600 at once took most of the Songs page's ~0.8 s)
   const ROWS_FIRST = 120, ROWS_STEP = 160, ROWS_MAX = 600;
-  function songTable(idxs, opts = {}) {
+  export function songTable(idxs, opts = {}) {
     const cols = [
       { key: "t", label: "Title" },
       opts.artist !== false ? { key: "a", label: "Artist" } : null,
@@ -90,10 +94,11 @@
     return h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" }, thead, tbody));
   }
   let songsByHand = false;   // Songs: only songs with fields set by hand (Preferences > Set by hand > Show Them)
+  export const showByHand = () => { songsByHand = true; go("songs"); };
   let songsQuality = "";     // Songs: only one quality tier ("" = all)
   let songsInPl = "";        // Songs: "in" (in a playlist file), "none" (in none) or "" (all)
   let songsPlOf = null;      // {song id: [playlist names]} once Python has read the Playlists folder (inPlaylists())
-  function viewSongs() {
+  export function viewSongs() {
     const all = L.songs.map((_, i) => i), byHand = all.filter(i => L.songs[i].lk && L.songs[i].lk.length);
     const holder = h("div", {});
     const tierCount = new Map();

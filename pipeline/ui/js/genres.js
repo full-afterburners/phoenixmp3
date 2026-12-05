@@ -1,7 +1,12 @@
 // Genres: the genre tree data (G), the org chart, editing the genre chart and a genre's popular albums.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
-  let G = null, gLoading = false;   // genres.json: tree + popular albums per genre (ListenBrainz, or Last.fm with a Pro key)
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, DEMO, IN_APP, L, albumTile, apiReady, errText, genreMap, h, head, icon, load, norm, placeholder, plural,
+    setLibrary, slug, toast } from "./core.js";
+  import { go, refresh, route } from "./router.js";
+  import { getState, isDemo } from "./get-music.js";
+  import { startRun } from "./activity.js";
+  import { prefsState } from "./preferences.js";
+  export let G = null, gLoading = false;   // genres.json: tree + popular albums per genre (ListenBrainz, or Last.fm with a Pro key)
   function genreCard(g, idxs) {
     const albs = [...new Set(idxs.map(i => L.songs[i].alb))].map(i => L.albums[i]).filter(a => a.cover).slice(0, 4);
     while (albs.length && albs.length < 4) albs.push(albs[albs.length % albs.length]);
@@ -9,13 +14,13 @@
       h("div", { class: "mosaic" }, albs.map(a => h("img", { src: a.cover, alt: "", loading: "lazy" }))),
       h("div", { class: "shade" }), h("div", { class: "lbl" }, h("b", {}, g), h("small", {}, plural(idxs.length, "song"))));
   }
-  function viewGenres() {
+  export function viewGenres() {
     const how = ({ track: "song, then album, then artist", album: "album, then artist", artist: "artist" })[prefsState.source];
     return h("div", {},
       head("Genres", `Genre tags, looked up by ${how}, climb this tree to the nearest genre on your list`),
       genreExplorer("library", libPath));
   }
-  function viewGenre(sl) {   // deep link from "Review genres": open the tree at that genre
+  export function viewGenre(sl) {   // deep link from "Review genres": open the tree at that genre
     const raw = norm(decodeURIComponent(sl).replace(/-/g, " "));
     const name = G ? (Object.keys(G.nodes).find(n => norm(n) === raw) || raw) : raw;
     libPath.sel = name;
@@ -28,7 +33,7 @@
   const gEdit = { on: false, picked: null, moves: {}, before: null };
   const pickedSet = () => gEdit.picked || (gEdit.picked = new Set((L.genres || []).map(g => g.toLowerCase())));
   const parentOf = n => Object.prototype.hasOwnProperty.call(gEdit.moves, n) ? (gEdit.moves[n] || null) : parentMap()[n];
-  function chainOf(n) { const out = []; while (n && out.length < 40) { out.push(n); n = parentOf(n); } return out; }
+  export function chainOf(n) { const out = []; while (n && out.length < 40) { out.push(n); n = parentOf(n); } return out; }
   const filedUnder = n => chainOf(n).find(g => pickedSet().has(g)) || null;
   function gkids(g) { return Object.keys(G.nodes).filter(n => parentOf(n) === g); }
   const gtops = () => Object.keys(G.nodes).filter(n => !parentOf(n));
@@ -70,7 +75,7 @@
   //  - in the Genres tab you can also drag a box onto another to move it, and switch a genre on
   //    or off in the panel. A save bar appears once something changed; nothing changes by accident.
   // Clicks redraw the explorer in place (never the whole page), so nothing jumps.
-  function genreExplorer(ctx, st) {
+  export function genreExplorer(ctx, st) {
     const box = h("div", { class: "browse in-lib" });
     if (!G) return loadGenres(box, ctx === "get" ? "get" : "genre");
     function render() {
@@ -253,7 +258,7 @@
     return px;
   }
   // A hue per genre family (its top-level genre), so a family's boxes share a colour; others get one from their name.
-  const FAMILY_HUE = { rock: 4, metal: 345, punk: 18, electronic: 200, "hip hop": 45, pop: 318, folk: 95, country: 30, jazz: 268,
+  export const FAMILY_HUE = { rock: 4, metal: 345, punk: 18, electronic: 200, "hip hop": 45, pop: 318, folk: 95, country: 30, jazz: 268,
     blues: 222, "r&b": 285, soul: 300, reggae: 130, latin: 24, classical: 52, soundtrack: 175, world: 160, ambient: 190, funk: 330 };
   function familyHue(n) {
     const top = chainOf(n).at(-1) || n;
@@ -394,20 +399,20 @@
   }
 
   // ----- editing the genre tree (the genre chart, built in) -----
-  function useSavedRules() {   // the app sends the settings in use; the mockup keeps its defaults
+  export function useSavedRules() {   // the app sends the settings in use; the mockup keeps its defaults
     const r = L.genre_rules;
     if (!r) return;
     prefsState.source = r.source; prefsState.family = r.family;
     gEdit.moves = { ...r.moves }; gEdit.picked = new Set(r.list); gEdit.before = null;
   }
   const rulesNow = () => ({ list: [...pickedSet()], source: prefsState.source, family: prefsState.family, moves: { ...gEdit.moves } });
-  function reloadLibrary() {   // after a re-file: songs have new genres, so the tree's counts change too
+  export function reloadLibrary() {   // after a re-file: songs have new genres, so the tree's counts change too
     return load("data").then(d => {
-      L = d; G = null; gLoading = false; libCount.clear(); albumsAsked.clear();
-      useSavedRules(); derive(); route();
+      setLibrary(d); G = null; gLoading = false; libCount.clear(); albumsAsked.clear();
+      useSavedRules(); refresh();
     });
   }
-  function watchRefile() {
+  export function watchRefile() {
     const total = L.songs.length;
     const tick = () => apiReady.then(() => window.pywebview.api.refile_status()).then(st => {
       if (st.running) {

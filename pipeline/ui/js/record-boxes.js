@@ -1,6 +1,9 @@
 // Record Boxes (Albums' third view): a record store's bin counter, one compartment per genre, to flip through.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { albumSongs, cover, h, icon, plural } from "./core.js";
+  import { genreHue } from "./soundmap.js";
+  import { playSongs } from "./albums.js";
+  import { G, chainOf } from "./genres.js";
   // The user's design (2026-12-05, prototype dev/record-boxes/index.html): the box you're on sits in the
   // middle under a lamp, its neighbours either side, genres in family order (rock next to folk next to
   // country...). Records in a box are shuffled once per app start (BOX_SEED: the same order all session,
@@ -31,7 +34,7 @@
     return i < 0 ? BOX_FAMILIES.length : i;
   }
 
-  function recordBoxes(shown, open, mark) {
+  export function recordBoxes(shown, open, mark) {
     const by = new Map();
     shown.forEach(al => { const g = al.genre || "No genre"; (by.get(g) || by.set(g, []).get(g)).push(al); });
     const bins = [...by].map(([genre, list]) => ({ genre, list: list.sort((a, b) => boxRank(a.id) - boxRank(b.id)), fam: boxFamily(genre) }))

@@ -1,9 +1,13 @@
 // Explore: the map and table, fingerprints, Eras, Artists constellation, Treemap and Sound.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, L, artistOf, cover, errText, h, head, icon, plural, prefGet, prefSet } from "./core.js";
+  import { BX, HEARD_KEYS, builderData, genreHue } from "./soundmap.js";
+  import { playSongs, sideTop } from "./albums.js";
+  import { PL, newPlaylistFrom, plAdd, plRemove } from "./builder.js";
+  import { AXIS_ATTRS, TB, cssVar, genreList, genreOf, isDark, showPane, shownSong } from "./explore-map.js";
   // ---------- Explore Library: the map and the table of every song, for looking around ----------
   let exAlbum = null;   // the song whose album shows in the side panel
-  function viewExplore() {
+  export function viewExplore() {
     const body = h("div", { class: "ex-body" }, h("div", { class: "empty" }, "Building the map of your library…"));
     const pane = h("div", { class: "seg", id: "blPane", role: "group", "aria-label": "Show the songs as" },
       EX_PANES.map(([k, t]) => h("button", { type: "button", "data-pane": k, "aria-pressed": String(TB.pane === k), onclick: () => showPane(k) }, t)));
@@ -17,7 +21,7 @@
     }, e => body.replaceChildren(h("div", { class: "empty" }, `Couldn't build the map (${errText(e)}).`)));
     return page;
   }
-  function showAlbumSide(s) {
+  export function showAlbumSide(s) {
     const box = $("exAlbum"), al = s && L.albums[s.alb]; if (!box) return;
     if (!al) { box.hidden = true; exAlbum = null; return; }
     exAlbum = s.id;
@@ -41,16 +45,16 @@
   // ---------- Explore: more ways to see the library (all follow the genre list on the left) ----------
   const EX_PANES = [["map", "Map"], ["table", "Table"], ["eras", "Eras"], ["stars", "Artists"], ["tree", "Treemap"], ["sound", "Sound"]];
   const shownSongs = () => BX.S.filter(shownSong);
-  const svgEl = (tag, attrs = {}, ...kids) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); kids.flat().forEach(k => k != null && e.append(k.nodeType ? k : document.createTextNode(String(k)))); return e; };
-  function vizCard(id, note) {   // a pane: the genre list, then a box the pane draws into (it redraws when the box resizes)
+  export const svgEl = (tag, attrs = {}, ...kids) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v); kids.flat().forEach(k => k != null && e.append(k.nodeType ? k : document.createTextNode(String(k)))); return e; };
+  export function vizCard(id, note) {   // a pane: the genre list, then a box the pane draws into (it redraws when the box resizes)
     const box = h("div", { class: "ex-viz", id });
     const card = h("section", { class: "bl-map", "aria-label": note }, h("div", { class: "bl-split" }, genreList(), box), h("p", { class: "note" }, note));
     return card;
   }
-  function renderPane() {
+  export function renderPane() {
     ({ eras: renderEras, stars: renderStars, tree: renderTree, sound: renderSound })[TB.pane]?.();
   }
-  function watchPane(id) {
+  export function watchPane(id) {
     const el = $(id); if (!el) return;
     let w = 0; new ResizeObserver(() => { const nw = Math.round(el.getBoundingClientRect().width); if (nw && nw !== w) { w = nw; renderPane(); } }).observe(el);
   }
@@ -62,9 +66,9 @@
   };
 
   // ---- sound fingerprints: average energy, mood, beat, brightness and tempo (ranks in your library) ----
-  const FP_AXES = [["Energy", s => s.e], ["Mood", s => s.m], ["Beat", s => s.d], ["Bright", s => s.b], ["Tempo", s => BX.bpmRank.get(s.id) ?? .5],
+  export const FP_AXES = [["Energy", s => s.e], ["Mood", s => s.m], ["Beat", s => s.d], ["Bright", s => s.b], ["Tempo", s => BX.bpmRank.get(s.id) ?? .5],
     ["Vocals", s => s.v], ["Electronic", s => s.el]];
-  const fingerprint = songs => FP_AXES.map(([, f]) => songs.length ? songs.reduce((t, s) => t + f(s), 0) / songs.length : .5);
+  export const fingerprint = songs => FP_AXES.map(([, f]) => songs.length ? songs.reduce((t, s) => t + f(s), 0) / songs.length : .5);
   function radar(sets, size = 190) {   // sets: [{ v: [5 numbers 0-1], color, label, dash }]
     const c = size / 2, R = size / 2 - 28, pt = (k, v) => { const a = -Math.PI / 2 + k * 2 * Math.PI / FP_AXES.length; return [c + Math.cos(a) * R * v, c + Math.sin(a) * R * v]; };
     const poly = v => v.map((x, k) => pt(k, Math.max(.04, x)).join(",")).join(" ");
@@ -80,7 +84,7 @@
   function fpLegend(sets) {
     return h("div", { class: "ex-fplegend" }, sets.map(s => h("span", {}, h("i", { style: `border-color:${s.color};${s.dash ? "border-style:dashed" : `background:${s.color}`}` }), s.label)));
   }
-  function fingerprintBlock(songs, label) {
+  export function fingerprintBlock(songs, label) {
     const sets = [{ v: fingerprint(songs), color: cssVar("--accent"), label }, { v: libFingerprint(), color: cssVar("--ink-3"), label: "your whole library", dash: true }];
     return h("div", { class: "ex-fp" }, radar(sets), fpLegend(sets));
   }

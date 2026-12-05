@@ -1,8 +1,13 @@
 // Synced Playlists, one playlist file, my playlists.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, L, apiReady, artistOf, errText, h, head, icon, mins, norm, placeholder, plural, sheet, toast } from "./core.js";
+  import { go, refresh, route } from "./router.js";
+  import { playBtn, playOnDouble, playSongs } from "./albums.js";
+  import { later, sep } from "./get-music.js";
+  import { startDownload } from "./downloads.js";
+  import { startRun } from "./activity.js";
   // ---------- my playlists in the app (playlists.txt via myplaylists.py) ----------
-  const plChecks = new Map();   // url -> "checking", a check_playlist() answer, or {error}
+  export const plChecks = new Map();   // url -> "checking", a check_playlist() answer, or {error}
   let plChecking = false;
   function viewPlaylistsApp() {
     const frag = h("div", {});
@@ -56,7 +61,7 @@
     };
     apiReady.then(next);
   }
-  function drawNavPlaylists() {
+  export function drawNavPlaylists() {
     // a synced playlist opens its file when Update has written one (its YouTube title or your label)
     $("navPlaylists").replaceChildren(...L.playlists.map(p => { const f = fileFor(p.name, plChecks.get(p.url)?.title);
       return h("a", { href: f ? plFileHref(f.name) : "#playlists" }, icon("list"), p.name); }));
@@ -66,7 +71,7 @@
     const old = [...document.querySelectorAll("#plist .pcard")].find(x => x.dataset.url === p.url);
     if (old) old.replaceWith(plCard(p));
   }
-  function playlistsChanged(list) { L.playlists = list; derive(); route(); }
+  function playlistsChanged(list) { L.playlists = list; refresh(); }
   function addPlaylistSheet() {
     const url = h("input", { type: "url", id: "plUrl", placeholder: "https://music.youtube.com/playlist?list=… or open.spotify.com/playlist/…", autocomplete: "off" });
     const name = h("input", { type: "text", id: "plName", placeholder: "Gym", maxlength: 39, autocomplete: "off" });
@@ -97,7 +102,8 @@
 
   // ---------- one playlist file, song by song (any .m3u8 in Playlists, synced ones too) ----------
   let plFiles = null;   // [{name, songs, synced}] from Python, for links to the files
-  let pendingOpen = null;   // a playlist file the builder opens once it's ready
+  export let pendingOpen = null;   // a playlist file the builder opens once it's ready
+  export const takePendingOpen = () => { const n = pendingOpen; pendingOpen = null; return n; };
   const plFileHref = name => "#playlist-" + encodeURIComponent(name);
   function loadPlFiles() {
     if (!IN_APP) { plFiles = []; return Promise.resolve(plFiles); }
@@ -108,7 +114,7 @@
     if (!IN_APP) { toast(`Would open “${name}” in the Playlist Builder`); go("builder"); return; }   // the mockup has no playlist files
     pendingOpen = name; go("builder");
   }
-  function viewPlaylistFile(name) {
+  export function viewPlaylistFile(name) {
     const sample = !IN_APP;   // the mockup: some library songs stand in
     const ask = sample ? Promise.resolve({ name, ids: L.songs.slice(0, 25).map(s => s.id), missing: 0, synced: false })
       : apiReady.then(() => window.pywebview.api.open_playlist_file(name));
@@ -146,7 +152,7 @@
   }
 
   // ---------- my playlists ----------
-  function viewPlaylists() {
+  export function viewPlaylists() {
     if (IN_APP) return viewPlaylistsApp();
     const frag = h("div", {});
     frag.append(head("Synced Playlists", "YouTube, Spotify and Apple Music playlists phoenixmp3 keeps in sync",

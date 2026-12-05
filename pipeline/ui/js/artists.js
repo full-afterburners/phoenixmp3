@@ -1,6 +1,13 @@
 // Artists: tiles, fingerprints, an artist's page and Sounds like.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { IN_APP, L, albumTile, artistOf, artists, filterBox, h, head, icon, matchesAll, placeholder, plural, prefGet, prefSet } from "./core.js";
+  import { go } from "./router.js";
+  import { BX, builderData, genreHue } from "./soundmap.js";
+  import { playSongs } from "./albums.js";
+  import { songTable } from "./songs.js";
+  import { getState, sep } from "./get-music.js";
+  import { FP_AXES, fingerprint, fingerprintBlock, svgEl } from "./explore.js";
+  let artistFilter = "";   // kept while the app runs
   // Artists: tiles ringed in their main genre's colour, each with a small sound fingerprint once the map
   // is loaded; group by genre or not. An artist's page adds the fingerprint against your library and
   // "Sounds like": the artists whose songs show up most among theirs' similar songs (the map's neighbours).
@@ -55,7 +62,7 @@
       h("span", { class: "ar-pic" }, a.albums[0].cover ? h("img", { src: a.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(a.name, "art-ph"), fp, tip),
       h("span", {}, a.name), h("small", {}, sep(plural(a.songs, "song"), artistGroup ? "" : info.genre)));
   }
-  function viewArtists() {
+  export function viewArtists() {
     const sorts = {
       name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
       songs: (a, b) => b.songs - a.songs || a.name.localeCompare(b.name),
@@ -82,7 +89,7 @@
     if (!mapReady() && L.songs.length >= 8) builderData().then(() => { if (page.isConnected) fill(); }, () => {});   // then the tiles get their fingerprints
     return page;
   }
-  function viewArtist(id) {
+  export function viewArtist(id) {
     const a = artists[+id];
     if (!a) return h("div", { class: "empty" }, "That artist isn't in your library.");
     const info = artistInfo(a), songs = info.ids, hue = genreHue(info.genre);

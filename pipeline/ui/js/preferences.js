@@ -1,8 +1,18 @@
 // Preferences.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, L, START_PAGES, apiReady, errText, h, head, icon, plural, setStartPage, setTheme, sheet, startPage, theme,
+    toast } from "./core.js";
+  import { go } from "./router.js";
+  import { BX, builderData } from "./soundmap.js";
+  import { wallAcrossSelect, wallShowSelect, wallSpeedSelect } from "./albums.js";
+  import { unlockSongs } from "./editor.js";
+  import { showByHand } from "./songs.js";
+  import { watchRefile } from "./genres.js";
+  import { later } from "./get-music.js";
+  import { startDownload } from "./downloads.js";
+  import { MATCHING } from "./folders.js";
   // ---------- preferences ----------
-  const prefsState = { format: "aac", layout: "flat", pause: 10, square_art: true, file_art_size: "500", playlist_files: false, replaygain: false, sound_listen: true, source: "album", family: "sound" };
+  export const prefsState = { format: "aac", layout: "flat", pause: 10, square_art: true, file_art_size: "500", playlist_files: false, replaygain: false, sound_listen: true, source: "album", family: "sound" };
   // In the app, settings are read from and saved to settings.json through Python (appsettings.py)
   function viewPrefsApp() {
     return later(apiReady.then(() => window.pywebview.api.get_settings()), prefsPage, "Loading your preferences…");
@@ -10,12 +20,8 @@
   function themeSeg(onPick) {
     return h("div", { class: "seg", role: "group", "aria-label": "Theme" }, ["dark", "light", "system"].map(t => h("button", { type: "button",
       "aria-pressed": String(theme === t),
-      onclick: e => { const btn = e.currentTarget; theme = t; applyTheme(t); try { localStorage.setItem("phx-theme", t); } catch (_) {}
+      onclick: e => { const btn = e.currentTarget; setTheme(t);
         [...btn.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === btn))); onPick && onPick(t); } }, t[0].toUpperCase() + t.slice(1))));
-  }
-  function setStartPage(p) {
-    startPage = p; try { localStorage.setItem("phx-start", p); } catch (_) {}
-    const brand = $("brand"); brand.href = "#" + p; brand.title = `phoenixmp3 · back to ${START_PAGES[p]}`;
   }
   function startSelect(onPick) {
     return h("select", { class: "select", id: "startPage", "aria-label": "Start page", onchange: e => { setStartPage(e.target.value); onPick && onPick(e.target.value); } },
@@ -142,7 +148,7 @@
   // Preferences > Set by hand: how many songs have locked fields, a way to see them and to unlock them all
   function handEdits() {
     const songs = L.songs.filter(s => s.lk && s.lk.length);
-    const show = h("button", { class: "btn", type: "button", id: "showByHand", onclick: () => { songsByHand = true; go("songs"); } }, icon("list"), "Show Them");
+    const show = h("button", { class: "btn", type: "button", id: "showByHand", onclick: showByHand }, icon("list"), "Show Them");
     if (!songs.length) return h("div", { class: "row" }, h("span", { class: "note", id: "byHandCount" }, "No song has fields set by hand"));
     const all = h("button", { class: "btn ghost small", type: "button", id: "unlockAllHand", onclick: () => {
       const close = sheet("Unlock everything", h("h3", {}, `Unlock ${plural(songs.length, "song")}?`),
@@ -265,7 +271,7 @@
               onclick: () => window.pywebview.api.open_doc(doc).catch(e => toast(`Couldn't open it (${errText(e)})`)) }, text)))))));
   }
 
-  function viewPrefs() {
+  export function viewPrefs() {
     if (IN_APP) return viewPrefsApp();
     const s = prefsState;
     const seg = (key, opts) => h("div", { class: "seg", role: "group" }, Object.entries(opts).map(([v, t]) => h("button", { type: "button", "aria-pressed": String(s[key] === v),

@@ -1,30 +1,32 @@
 // The New Playlist / Playlist Builder map: your library from playlistmap.py (BX.S), in four layouts (Sounds alike,
 // Style = acoustic to electronic, Mood, Tempo; energy up in the last three). Click a song, draw a loop (the start
 // page only), right-click for the menu. The page that shows it sets NPM.src: what to light and what a click does.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, h, prefGet, prefSet } from "./core.js";
+  import { BX, HEARD_KEYS } from "./soundmap.js";
+  import { cssVar, insidePoly, isDark } from "./explore-map.js";
   const NP_LAYOUTS = { alike: ["Sounds alike", "Songs that sound alike sit close together; the directions don't mean anything"],
     style: ["Style", "Acoustic to electronic across, calmer to louder up: what playlists keep steady most"],
     mood: ["Mood", "Darker to brighter across, calmer to louder up"], tempo: ["Tempo", "Slower to faster across, calmer to louder up"] };
   const NP_AXES = { el: ["Electronic", "acoustic", "electronic"], m: ["Mood", "darker", "brighter"], t: ["Tempo", "slower", "faster"], e: ["Energy", "calmer", "louder"] };
-  const NPM = { layout: prefGet("phx-np-layout", "alike"), cur: null, from: null, to: null, t0: 0, W: 0, H: 0, drawing: null, down: null, hover: -1, src: null, forS: null };
+  export const NPM = { layout: prefGet("phx-np-layout", "alike"), cur: null, from: null, to: null, t0: 0, W: 0, H: 0, drawing: null, down: null, hover: -1, src: null, forS: null };
   if (!NP_LAYOUTS[NPM.layout]) NPM.layout = "alike";
   const NPM_PAD = 26;
   const npX = x => NPM_PAD + x * (NPM.W - 2 * NPM_PAD), npY = y => NPM_PAD + y * (NPM.H - 2 * NPM_PAD);
   // a measured rank 0-1 (tempo: the BPM's rank in this library); songs not heard yet sit in the middle on heard measures
-  const npVal = (s, k) => k === "t" ? (BX.bpmRank.get(s.id) ?? .5) : (HEARD_KEYS.includes(k) && !s.ls) ? .5 : (s[k] ?? .5);
+  export const npVal = (s, k) => k === "t" ? (BX.bpmRank.get(s.id) ?? .5) : (HEARD_KEYS.includes(k) && !s.ls) ? .5 : (s[k] ?? .5);
   function npTarget(s, i) {
     if (NPM.layout === "alike") return [s.x, s.y];
     const ax = { style: "el", mood: "m", tempo: "t" }[NPM.layout];
     const j = k => ((((i + 1) * (k ? 2654435761 : 40503)) >>> 0) % 1000 / 1000 - .5) * .015;   // a little jitter so equal values don't stack
     return [Math.min(1, Math.max(0, npVal(s, ax) + j(0))), Math.min(1, Math.max(0, 1 - npVal(s, "e") + j(1)))];
   }
-  function npLayoutSwitch() {
+  export function npLayoutSwitch() {
     return h("div", { class: "seg", role: "group", "aria-label": "Map layout", id: "npLayout" }, Object.entries(NP_LAYOUTS).map(([k, [name, tip]]) =>
       h("button", { type: "button", "data-k": k, title: tip, "aria-pressed": String(NPM.layout === k), onclick: () => npSetLayout(k) }, name)));
   }
   // what the map's marks mean: red = your playlist, a glow = the songs the page is showing you now
-  const npMapKey = lit => h("span", { class: "np-key", "aria-hidden": "true", hidden: true }, h("i", { class: "mine" }), "your playlist", h("i", { class: "lit" }), lit);
+  export const npMapKey = lit => h("span", { class: "np-key", "aria-hidden": "true", hidden: true }, h("i", { class: "mine" }), "your playlist", h("i", { class: "lit" }), lit);
   function npSetLayout(k) {
     NPM.layout = k; prefSet("phx-np-layout", k);
     document.querySelectorAll("#npLayout button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
@@ -40,7 +42,7 @@
   // NPM.src: { mine: Set of ids (your playlist), now: Set of ids (lit: the 8 or the suggestions), gone: Set (skipped),
   //   reach: Set of ids or null (songs the start could pick from), picked: Set (your picks, drawn bigger), loop: poly or null,
   //   state(id): words for the tooltip, click(id), onLoop(ids, poly) or none (no loops), menu(e, song) }
-  function npDraw() {
+  export function npDraw() {
     const cv = $("npMap"), src = NPM.src; if (!cv || !src || !BX.S.length) return;
     const S = BX.S;
     if (!NPM.cur || NPM.forS !== S) { NPM.cur = S.map(npTarget); NPM.forS = S; }
@@ -92,7 +94,7 @@
   }
   function npInLoop(poly) { return BX.S.filter((s, i) => insidePoly(poly, NPM.cur[i])).map(s => s.id); }
   // the map's canvas, its tooltip and hint; wired once it's on the page
-  function npMapBox(hint) {
+  export function npMapBox(hint) {
     const cv = h("canvas", { id: "npMap", tabindex: "0", "aria-label": `Your library's sound map. ${hint}` });
     const box = h("div", { class: "np-map grow" }, cv, h("div", { class: "np-tip", id: "npTip" }), h("div", { class: "np-hint", id: "npHint", hidden: NPM.layout !== "alike" }, hint));
     requestAnimationFrame(() => npWireMap(cv));

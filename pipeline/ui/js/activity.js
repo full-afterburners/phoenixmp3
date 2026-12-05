@@ -1,6 +1,9 @@
 // Activity.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, L, cover, fmtDate, h, head, icon, placeholder, plural, toast } from "./core.js";
+  import { go, route } from "./router.js";
+  import { lastRun, summarizeGenres } from "./albums.js";
+  import { dl, drawRun } from "./downloads.js";
   // ---------- activity (simulated run) ----------
   const STEPS = [
     { key: "dl", name: "Download", verb: "Downloading" },
@@ -11,7 +14,7 @@
     { key: "lists", name: "Playlists", verb: "Writing playlist files" },
   ];
   let run = null;
-  function startRun(songs, label) {
+  export function startRun(songs, label) {
     if (run && !run.done) { toast("A download is already running"); go("activity"); return; }
     run = { label, songs: songs.map(s => ({ ...s, stage: -1, genre: null })), step: 0, tick: 0, done: false, log: [`Started: ${label} (${plural(songs.length, "song")})`] };
     $("actDot").hidden = false;
@@ -49,13 +52,13 @@
     $("lcdTitle").textContent = run.step === 0 ? `Downloading ${run.songs.filter(s => s.stage >= 0).length} of ${run.songs.length}` : st.verb;
     $("lcdSub").textContent = cur ? `${cur.a} — ${cur.t}` : run.label;
   }
-  function setIdle() {
+  export function setIdle() {
     if (!L) return;
     $("lcdTitle").textContent = "Ready";
     const last = lastRun();
     $("lcdSub").textContent = `${plural(L.songs.length, "song")} · last download ${last ? fmtDate(L.songs[last[0]].add) : "never"}`;
   }
-  function viewActivity() {
+  export function viewActivity() {
     const frag = h("div", {});
     if (IN_APP && dl && dl.steps) {   // the app's real download; redrawn in place while it runs, so the page doesn't jump
       const box = h("div", { id: "runBox" });

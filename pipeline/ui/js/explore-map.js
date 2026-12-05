@@ -1,13 +1,18 @@
 // Explore's map and song table: layouts (Sounds alike, Mood x Energy, Custom), lasso, genre side list,
 // the sortable table, and the pane switch. (Was part of the old Playlist Builder.)
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
-  const MAP = { axes: "alike", cur: null, from: null, to: null, t0: 0, stroke: null, sel: [], pool: 0, want: 30, seed: 7, preview: null, poly: null, hover: -1, lit: null, W: 0, H: 0 };
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, h, icon, mins, norm, plural, toast } from "./core.js";
+  import { BX, MOODS, genreHue, inMood, songCover, vibeTags } from "./soundmap.js";
+  import { songsMenu } from "./playlist-menu.js";
+  import { playSongs } from "./albums.js";
+  import { PL, newPlaylistFrom, plAdd, plRemove } from "./builder.js";
+  import { renderPane, showAlbumSide, vizCard, watchPane } from "./explore.js";
+  export const MAP = { axes: "alike", cur: null, from: null, to: null, t0: 0, stroke: null, sel: [], pool: 0, want: 30, seed: 7, preview: null, poly: null, hover: -1, lit: null, W: 0, H: 0 };
   // genres unticked in the side list: their songs leave the map and the table (Recipe's Refill still uses everything)
   const GF = (() => { try { return new Set(JSON.parse(localStorage.getItem("phx-builder-genres") || "[]")); } catch (e) { return new Set(); } })();
-  const genreOf = s => s.g || "No genre";
-  const shownSong = s => !GF.has(genreOf(s));
-  function genreList() {
+  export const genreOf = s => s.g || "No genre";
+  export const shownSong = s => !GF.has(genreOf(s));
+  export function genreList() {
     const counts = new Map(); BX.S.forEach(s => counts.set(genreOf(s), (counts.get(genreOf(s)) || 0) + 1));
     const names = [...counts.keys()].sort((a, b) => (a === "No genre") - (b === "No genre") || counts.get(b) - counts.get(a) || a.localeCompare(b));
     const hidden = names.filter(g => GF.has(g)).length;
@@ -30,7 +35,7 @@
 
   // ---- the map ----
   // Custom layout: any two of the table's attributes, each ranked within your library (so the dots spread evenly)
-  const AXIS_ATTRS = { e: ["Energy", "calmer", "louder"], m: ["Mood", "darker", "brighter"], d: ["Beat", "looser", "steadier beat"],
+  export const AXIS_ATTRS = { e: ["Energy", "calmer", "louder"], m: ["Mood", "darker", "brighter"], d: ["Beat", "looser", "steadier beat"],
     b: ["Bright", "warmer", "brighter sound"], v: ["Vocals", "instrumental", "vocals"], r: ["Rap", "sung", "rapped"],
     el: ["Electronic", "acoustic", "electronic"], dn: ["Dance", "still", "danceable"], bpm: ["BPM", "slower", "faster"], len: ["Length", "shorter", "longer"], y: ["Year", "older", "newer"],
     tags: ["Two tags…", "", ""] };   // tags: one tag at each end (CUSTOM.xt / .yt), songs placed by how much they lean to either
@@ -63,7 +68,7 @@
     return [top[0], top.slice(1).sort((a, b) => overlap(a) - overlap(b))[0]];
   }
   const axisEnds = which => { const k = CUSTOM[which]; return k === "tags" ? ["Tags", ...CUSTOM[which + "t"].map(t => t || "?")] : AXIS_ATTRS[k]; };
-  function mapTarget(s, axes) {
+  export function mapTarget(s, axes) {
     if (axes === "mood") return [s.m, 1 - s.e];
     if (axes === "custom") {   // a little jitter from the song id, so equal values don't stack on one spot
       const j = k => (((s.id * (k ? 2654435761 : 40503)) >>> 0) % 1000 / 1000 - .5) * .012;
@@ -88,8 +93,8 @@
   function mapScreen(v) {   // the whole stage is the map; the circled-songs panel opens on the side away from the loop
     return [BL_PAD + v[0] * (MAP.W - 2 * BL_PAD), BL_PAD + 18 + v[1] * (MAP.H - 2 * BL_PAD - 30)];
   }
-  const cssVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  const isDark = () => document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  export const cssVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  export const isDark = () => document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
   function setMapAxes(a) {
     if (a === MAP.axes || !MAP.cur) return;
     $("blTip")?.classList.remove("on"); MAP.hover = -1;
@@ -176,7 +181,7 @@
     MAP.cur.forEach((v, i) => { if (!shownSong(BX.S[i])) return; const p = mapScreen(v), d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; best = i; } });
     return best;
   }
-  function insidePoly(poly, p) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
+  export function insidePoly(poly, p) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
   const inLoop = poly => MAP.cur.map((v, i) => i).filter(i => shownSong(BX.S[i]) && (!MAP.lit || MAP.lit.has(i)) && insidePoly(poly, mapScreen(MAP.cur[i])));
   // Up to `want` songs spread over the whole circled area (round-robin over a 6x6 grid, random within each cell),
   // no artist taking more than about 15%. Reroll draws again with a new seed; +10 takes more.
@@ -306,7 +311,7 @@
 
   // ---- the song table: every song with how it sounds, sortable and filterable ----
   const rNum = (v, dflt) => (v === "" || v == null || isNaN(+v)) ? dflt : +v;   // a blank box means no limit
-  const TB = { pane: (() => { try { return localStorage.getItem("phx-builder-pane") === "table" ? "table" : "map"; } catch (e) { return "map"; } })(),
+  export const TB = { pane: (() => { try { return localStorage.getItem("phx-builder-pane") === "table" ? "table" : "map"; } catch (e) { return "map"; } })(),
     sort: "e", dir: -1, q: "", bpm0: "", bpm1: "", e0: "", limit: 300 };
   const TB_COLS = [   // key, header, sort value, first click direction, tooltip
     ["t", "Song", s => s.t.toLowerCase(), 1, ""], ["g", "Genre", s => s.g || "~", 1, ""],
@@ -371,7 +376,7 @@
       h("p", { class: "note", id: "blTCount" }),
       h("div", { class: "bl-split" }, genreList(), h("div", { class: "bl-tscroll" }, h("table", { class: "tbl" }, h("thead", { id: "blThead" }), h("tbody", { id: "blTbody" })))));
   }
-  function showPane(which) {
+  export function showPane(which) {
     TB.pane = which; try { localStorage.setItem("phx-builder-pane", which); } catch (e) {}
     document.querySelectorAll("#blPane button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pane === which)));
     const old = document.querySelector("#view .bl-map"); if (!old) return;

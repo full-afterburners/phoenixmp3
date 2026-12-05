@@ -2,9 +2,13 @@
 // (libraryMenu): Start a playlist from it, and Add to playlist, a short drop list of the playlist being built and
 // your own playlist files (synced ones aren't listed: Update rewrites them). Keyboard: the menu key or Shift+F10
 // opens it on the focused row, arrows move, Enter picks, Escape closes.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
-  const CTX = { el: null, from: null };
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { IN_APP, L, apiReady, artists, errText, h, plural, toast } from "./core.js";
+  import { go } from "./router.js";
+  import { SEL } from "./editor.js";
+  import { NP_PER_ARTIST, npStartFrom } from "./new-playlist.js";
+  import { PL, newPlaylistFrom, plAdd } from "./builder.js";
+  export const CTX = { el: null, from: null };
   const CTX_EDGE = 8;   // px kept between the menu and the window's edge
   function ctxClose() { if (!CTX.el || CTX.el.hidden) return; CTX.el.hidden = true; CTX.from?.focus?.({ preventScroll: true }); CTX.from = null; }
   function ctxPlace(x, y) {
@@ -13,7 +17,7 @@
     m.style.top = Math.max(CTX_EDGE, Math.min(y, innerHeight - m.offsetHeight - CTX_EDGE)) + "px";
   }
   // items: [label, run] pairs (nulls skipped); run may return a list of items to show instead (a drop list)
-  function ctxMenu(e, title, items) {
+  export function ctxMenu(e, title, items) {
     e.preventDefault(); e.stopPropagation();
     if (!CTX.el) {
       CTX.el = h("div", { class: "ctx-menu", role: "menu", hidden: true });
@@ -29,7 +33,7 @@
     CTX.el.hidden = false; ctxPlace(x, y);
     CTX.el.querySelector("button")?.focus();
   }
-  function ctxFill(title, items) {
+  export function ctxFill(title, items) {
     CTX.el.replaceChildren(h("div", { class: "mh" }, title), ...items.filter(Boolean).map(([label, run, hint]) => h("button", { type: "button", role: "menuitem", title: hint || null,
       onclick: async () => {
         const next = run();
@@ -49,14 +53,14 @@
 
   // which playlist files each song is in ({id: [names]}; Api.playlist_membership), read when first needed, again after a change
   let IN_PL = null;
-  function inPlaylists() {
+  export function inPlaylists() {
     if (!IN_PL) IN_PL = IN_APP ? apiReady.then(() => window.pywebview.api.playlist_membership()).catch(e => { IN_PL = null; throw e; }) : Promise.resolve({});
     return IN_PL;
   }
-  function inPlaylistsChanged() { IN_PL = null; }
+  export function inPlaylistsChanged() { IN_PL = null; }
 
   // ---- Add to playlist: the playlist being built, then your own playlist files (newest first), then a new one ----
-  function playlistMenuItems(ids, opts = {}) {
+  export function playlistMenuItems(ids, opts = {}) {
     return [[`Add to playlist…`, () => addToPlaylistChoices(ids, opts), "Add to the playlist you're building or one of your own playlist files"]];
   }
   async function addToPlaylistChoices(ids, opts) {
@@ -108,7 +112,7 @@
     const ar = el.dataset.artist ?? (el.getAttribute("href") || "").match(/^#artist-(\d+)$/)?.[1];
     if (ar != null && artists[+ar]) artistMenu(e, artists[+ar]);
   });
-  function songsMenu(e, ids) {   // song rows: the selection when the row is in it, else that one song
+  export function songsMenu(e, ids) {   // song rows: the selection when the row is in it, else that one song
     const s = ids.length === 1 ? L.songs.find(x => x.id === ids[0]) : null;
     libraryMenu(e, s ? `${s.t} · ${s.a}` : plural(ids.length, "song"), ids, s ? "" : `these ${plural(ids.length, "song")}`);
   }

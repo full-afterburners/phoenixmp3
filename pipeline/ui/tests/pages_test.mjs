@@ -6,6 +6,7 @@
 //   node pipeline/ui/tests/pages_test.mjs        (Node 22+; the app window must be closed)
 import { spawn, execFileSync } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -50,12 +51,15 @@ const files = await js(`(() => {
   const links = [...document.querySelectorAll('link[rel=stylesheet][href^="css/"]')].map(l => l.getAttribute('href'));
   const sheets = [...document.styleSheets].filter(s => s.href && /\\/css\\//.test(s.href));
   const empty = sheets.filter(s => { try { return !s.cssRules.length; } catch (e) { return true; } }).map(s => s.href);
-  const scripts = [...document.querySelectorAll('script[src^="js/"]')].map(s => s.getAttribute('src'));
-  const loaded = performance.getEntriesByType('resource').filter(r => /\\/js\\/[\\w.-]+\\.js$/.test(r.name) && r.responseStatus !== 404).length;
-  return { links: links.length, sheets: sheets.length, empty, scripts: scripts.length, loaded };
+  const loaded = performance.getEntriesByType('resource').filter(r => /\\/js\\/[\\w.-]+\\.js$/.test(r.name) && r.responseStatus === 200).map(r => r.name.split('/').pop());
+  return { links: links.length, sheets: sheets.length, empty, loaded, handle: typeof window.__phx === 'object' && 'route' in window.__phx };
 })()`);
-check("every css/ stylesheet loads with its rules", files.links === files.sheets && !files.empty.length, JSON.stringify(files));
-check("every js/ script loads", files.scripts === files.loaded, `${files.loaded} of ${files.scripts}`);
+check("every css/ stylesheet loads with its rules", files.links === files.sheets && !files.empty.length, JSON.stringify({ ...files, loaded: files.loaded.length }));
+// js/main.js imports every other module: each file in js/ must have been fetched (one that fails stops the whole page)
+const jsFiles = fs.readdirSync(path.join(PIPELINE, "ui", "js")).filter(f => f.endsWith(".js"));
+const missing = jsFiles.filter(f => !files.loaded.includes(f));
+check("every js/ module loads", !missing.length, missing.length ? `not loaded: ${missing.join(", ")}` : `${jsFiles.length} files`);
+check("the tests' handle (window.__phx) reaches the modules", files.handle);
 
 // One page: go there, let it draw, and report any script error it threw.
 async function visit(label, hash, ready = `document.querySelector('#view').children.length > 0`) {

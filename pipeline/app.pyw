@@ -696,6 +696,9 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
     caching = "no-store"   # always show the current page after an update
     # keep-alive: a page of covers is a hundred small requests, and HTTP/1.0 opened a connection for each
     protocol_version = "HTTP/1.1"
+    # The page's scripts are JavaScript modules, which WebView2 refuses unless served as JavaScript; without this
+    # the type comes from the Windows registry, which some machines map to text/plain for .js.
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript"}
 
     def log_message(self, format, *args):   # pythonw has no console to log to
         pass

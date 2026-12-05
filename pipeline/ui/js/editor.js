@@ -1,6 +1,10 @@
 // Edit Metadata: the edit sheet, covers, Re-file Genre, Wrong song?/Wrong album?, selection and row buttons.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, L, apiReady, cover, errText, h, icon, mins, norm, plural, sheet, toast } from "./core.js";
+  import { songsMenu } from "./playlist-menu.js";
+  import { delBtn, deleteSongs, playSongs } from "./albums.js";
+  import { dlLcd, setDl, watchDownload } from "./downloads.js";
+  import { prefsState } from "./preferences.js";
   // ---------- Edit Metadata: one sheet for a song, a selection or a whole album (tageditor.py) ----------
   // A field you change is written into the file and set by hand (locked), so no download, re-check or
   // genre re-file changes it again. Each lock is a button: click it and that field goes back to
@@ -25,17 +29,17 @@
     return Promise.resolve(songs.map(s => ({ id: s.id, title: s.t, artist: s.a, albumartist: L.albums[s.alb]?.artist || s.a, album: s.al,
       year: s.y || 0, track: s.n || 0, tracktotal: L.albums[s.alb]?.total || 0, disc: 1, genre: s.g || "", file: s.f, locked: s.lk || [], status: "", mb_releasegroupid: s.rg || "" })));
   }
-  function startEdit(job, what) {   // an edit or back-to-automatic job; downloadEnded() reports it and offers Undo
+  export function startEdit(job, what) {   // an edit or back-to-automatic job; downloadEnded() reports it and offers Undo
     if (!IN_APP) { toast(`Would save ${what} (mockup)`); return Promise.resolve(); }
     return apiReady.then(() => window.pywebview.api.start_download(job)).then(st => {
-      dl = st; dlLcd(); watchDownload();
+      setDl(st); dlLcd(); watchDownload();
       toast(st.queued ? `${what[0].toUpperCase() + what.slice(1)}: saved when the running download finishes` : `Saving ${what}…`);
     }, e => toast(`Couldn't save ${what} (${errText(e)})`));
   }
-  function unlockSongs(songs, fields, what) {   // back to automatic: the pipeline works those fields out again
+  export function unlockSongs(songs, fields, what) {   // back to automatic: the pipeline works those fields out again
     return startEdit({ kind: "auto", request: { ids: songs.map(s => s.id), fields } }, what || `${plural(songs.length, "song")} back to automatic`);
   }
-  function openEditor(songs, opts = {}) {
+  export function openEditor(songs, opts = {}) {
     if (!songs.length) return;
     const close = sheet("Edit", h("p", { class: "note" }, "Reading the songs…"));
     songDetails(songs).then(rows => { close(); if (rows.length) editorSheet(rows, opts); else toast("Those songs aren't in the library any more"); },
@@ -211,7 +215,7 @@
   }
   // Re-file Genre (album page): what the genre settings in use would give these songs, from their kept
   // Last.fm tags (fillgenres --preview --ids), then a "regenre" job. Genres set by hand stay unless ticked.
-  function refileSheet(al, songs) {
+  export function refileSheet(al, songs) {
     const ids = songs.map(s => s.id), byHand = songs.filter(s => (s.lk || []).includes("genre"));
     const now = new Map(); songs.forEach(s => now.set(s.g || "no genre", (now.get(s.g || "no genre") || 0) + 1));
     const nowText = [...now].sort((a, b) => b[1] - a[1]).map(([g, n]) => songs.length === 1 ? g : `${g} (${n})`).join(", ");
@@ -301,8 +305,9 @@
     go();
   }
   // Selection in song tables: ticks (shift-click a tick for a range) and a bar to edit, play or delete them
-  const SEL = new Set();
+  export const SEL = new Set();
   let selLast = null;
+  export function clearSelection() { SEL.clear(); selLast = null; if ($("selbar")) $("selbar").hidden = true; }
   function selBar() {
     let bar = $("selbar");
     if (!bar) { bar = h("div", { class: "selbar", id: "selbar", role: "region", "aria-label": "Selected songs" }); document.body.append(bar); }
@@ -316,7 +321,7 @@
       h("button", { class: "btn small", type: "button", onclick: () => deleteSongs(picked(), plural(SEL.size, "song")) }, icon("x"), "Delete"),
       h("button", { class: "btn ghost small", type: "button", onclick: () => { SEL.clear(); document.querySelectorAll(".selbox").forEach(c => c.checked = false); selBar(); } }, "Clear"));
   }
-  function selBox(s, order) {   // order(): the ids of the rows shown, for shift-click ranges
+  export function selBox(s, order) {   // order(): the ids of the rows shown, for shift-click ranges
     return h("input", { type: "checkbox", class: "selbox", checked: SEL.has(s.id), "aria-label": `Select ${s.t}`,
       onclick: e => {
         e.stopPropagation();
@@ -329,7 +334,7 @@
         selLast = s.id; selBar();
       }, "data-id": s.id });
   }
-  function selAllBox(order) {
+  export function selAllBox(order) {
     const box = h("input", { type: "checkbox", class: "selall", "aria-label": "Select all shown",
       onclick: e => { const on = e.target.checked; order().forEach(id => on ? SEL.add(id) : SEL.delete(id));
         document.querySelectorAll(".selbox").forEach(c => c.checked = on); selBar(); } });
@@ -338,7 +343,7 @@
   }
   const editBtn = s => h("button", { class: "delbtn editbtn", type: "button", title: "Edit this song", "aria-label": `Edit ${s.t}`,
     onclick: e => { e.stopPropagation(); openEditor([s]); } }, icon("pencil"));
-  const lockBadge = s => s.lk && s.lk.length ? h("button", { class: "lockbadge", type: "button", title: `Set by hand: ${lockList(s.lk)}. Click to edit or unlock.`,
+  export const lockBadge = s => s.lk && s.lk.length ? h("button", { class: "lockbadge", type: "button", title: `Set by hand: ${lockList(s.lk)}. Click to edit or unlock.`,
     "aria-label": `${s.t}: set by hand (${lockList(s.lk)})`, onclick: e => { e.stopPropagation(); openEditor([s]); } }, icon("lock")) : null;
-  const rowBtns = s => h("span", { class: "rowbtns" }, editBtn(s), delBtn(s));
+  export const rowBtns = s => h("span", { class: "rowbtns" }, editBtn(s), delBtn(s));
 

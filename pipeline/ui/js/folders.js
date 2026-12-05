@@ -1,13 +1,17 @@
 // Music Folders: first start, the missing-folder banner, the folder cards and Import a Folder.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, apiReady, errText, h, head, icon, openMusicFolder, plural, sheet, toast, view } from "./core.js";
+  import { go, route } from "./router.js";
+  import { reloadLibrary } from "./genres.js";
+  import { later } from "./get-music.js";
+  import { openRun, startDownload } from "./downloads.js";
   // ---------- the music folder: chosen on the first start, watched for when it isn't there ----------
   // Python (appsettings.music_status) says "ok", "missing" (an unplugged drive) or "other" (a folder at that
   // path that isn't this library's). While it isn't ok the library still browses from library.db; jobs
   // wait in Python until the folder is back (Try Again, or the window getting focus, wakes them).
   const FOLDER_RECHECK_MS = 60000;
-  let folderState = null, folderTimer = null, folderBoot = true;
-  function checkFolder() {
+  export let folderState = null, folderTimer = null, folderBoot = true;
+  export function checkFolder() {
     if (!IN_APP) return Promise.resolve(null);
     return apiReady.then(() => window.pywebview.api.music_status()).then(st => {
       const was = folderState && folderState.state;
@@ -99,7 +103,7 @@
         h("p", { class: "note" }, "The old folder isn't touched. When the move is done you can put it in the Recycle Bin."),
         h("div", { class: "row" },
           h("button", { class: "btn primary", type: "button", id: "moveGo", onclick: () => { close();
-            window.pywebview.api.use_picked_folder("move").then(st => { dl = st; dlLogOpen = false; watchDownload(); go("activity"); },
+            window.pywebview.api.use_picked_folder("move").then(st => { openRun(st); },
               e => toast(`Couldn't move it (${errText(e)})`)); } }, "Move"),
           h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
     }).catch(e => toast(`Couldn't move it (${errText(e)})`));
@@ -133,7 +137,7 @@
     }).catch(e => toast(`Couldn't switch (${errText(e)})`));
   }
   // How much matching may change music you put in a folder yourself (downloads: always Full)
-  const MATCHING = {
+  export const MATCHING = {
     off: ["Off", "Leaves your files alone. Songs show with the tags they already have."],
     fill: ["Fill gaps", "Keeps your tags and only fills in what's missing: an album, a year, a cover, a real title for \"Track 01\"."],
     full: ["Full", "MusicBrainz sets every tag and can overwrite yours."],
@@ -256,7 +260,7 @@
         h("p", {}, `Its ${plural(x.songs, "song")} leave your library. The files stay where they are, and you can add the folder again any time.`),
         h("div", { class: "row" },
           h("button", { class: "btn primary", type: "button", id: "extraRemoveGo", onclick: () => { close();
-            window.pywebview.api.remove_extra_folder(x.index).then(st => { dl = st; dlLogOpen = false; watchDownload(); go("activity"); },
+            window.pywebview.api.remove_extra_folder(x.index).then(st => { openRun(st); },
               e => toast(`Couldn't remove it (${errText(e)})`)); } }, "Remove"),
           h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
     };
@@ -270,7 +274,7 @@
          btn("Use Another Folder…", () => useOtherFolder(path, redraw), { id: "mfOther", title: "Start a new library somewhere else, or open one saved there" }),
          btn("Back Up Now", () => window.pywebview.api.back_up_now().then(n => { toast("Backed up"); redraw(); }, e => toast(`Couldn't back up (${errText(e)})`)), { id: "backUpNow", disabled: !there })]
       : [...(there ? [scan] : []), there ? btn("Move…", () => window.pywebview.api.move_extra_folder(x.index)
-          .then(st => { if (st) { dl = st; dlLogOpen = false; watchDownload(); go("activity"); } }, e => toast(`Couldn't move it (${errText(e)})`)))
+          .then(st => { if (st) { openRun(st); } }, e => toast(`Couldn't move it (${errText(e)})`)))
           : btn("Locate…", () => locateFolder(x.index, redraw), { class: "btn primary", title: "Found it on another drive, or renamed it? Point at it: nothing is copied" }),
          btn("Remove…", remove, { class: "btn ghost" })];
     return h("section", { class: "mf-folder" + (main ? " main" : "") + (there ? "" : " gone"), "data-root": main ? 0 : x.index },
@@ -287,7 +291,7 @@
           h("div", { class: "row mf-actions" }, ...actions))),
       matchingBlock(main ? 0 : x.index, x.matching, there));
   }
-  function viewFolder() {
+  export function viewFolder() {
     if (!IN_APP) return h("div", {}, head("Music Folders", "Where your music lives"), h("p", { class: "empty" }, "In the app, this page manages your music folders."));
     return later(apiReady.then(() => window.pywebview.api.folder_info()), drawFolderPage, "Looking at your music folders…");
   }
@@ -333,7 +337,7 @@
       sync();
     }, e => toast(`Couldn't look for new songs (${errText(e)})`));
   }
-  function folderMoved(f) {   // a "move" job finished: offer to put the old folder in the Recycle Bin
+  export function folderMoved(f) {   // a "move" job finished: offer to put the old folder in the Recycle Bin
     folderState = null; checkFolder();
     if (!f || f.result !== "done") return;
     toast(f.summary, { label: "Recycle Old Folder", run: () => window.pywebview.api.recycle_old_folder()
@@ -341,7 +345,7 @@
   }
 
   // Import music you already have (importfolder.py): pick a folder, see what would happen, then it runs like a download
-  function importFolder() {
+  export function importFolder() {
     if (!IN_APP) { toast("Would ask for a folder of music to bring in"); return; }
     toast("Choose the folder with your music…");
     apiReady.then(() => window.pywebview.api.scan_import_folder()).then(r => { if (r) importSheet(r); }, e => toast(`Couldn't read that folder (${errText(e)})`));

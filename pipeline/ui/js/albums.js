@@ -1,19 +1,31 @@
 // Recently Added, the Albums page (colour wall, grid, Record Boxes (js/record-boxes.js), Wall Show, side panel, cover colours), an album page, playing and deleting songs.
-// One of the page's plain scripts, loaded in a fixed order by index.html; they share one scope.
-"use strict";
-  function viewRecent() {
+// One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
+  import { $, IN_APP, L, albumSongs, albumTile, apiReady, artistOf, cover, errText, filterBox, h, head, icon, matchesAll, mins,
+    norm, plural, prefGet, prefSet, sheet, toast, view } from "./core.js";
+  import { go } from "./router.js";
+  import { BX, builderData } from "./soundmap.js";
+  import { recordBoxes } from "./record-boxes.js";
+  import { lockBadge, openEditor, refileSheet, rowBtns, selAllBox, selBox } from "./editor.js";
+  import { albumQuality, qualityCell } from "./songs.js";
+  import { reloadLibrary } from "./genres.js";
+  import { getState } from "./get-music.js";
+  import { PL, plAdd, plRemove } from "./builder.js";
+  import { fingerprintBlock } from "./explore.js";
+  import { importFolder } from "./folders.js";
+  let albumSort = "recent", albumFilter = "";   // kept while the app runs, like the page
+  export function viewRecent() {
     const sorted = [...L.albums].sort((a, b) => b.added - a.added);
     if (!sorted.length) return h("div", {}, head("Recently Added"), h("div", { class: "empty" }, "No music yet. ",
       h("a", { href: "#get", style: "color:var(--accent)" }, "Get Music"), " to download your first songs, or ",
       h("a", { href: "#", style: "color:var(--accent)", onclick: e => { e.preventDefault(); importFolder(); } }, "import the music you already have"), "."));
     return h("div", {}, head("Recently Added"), h("div", { class: "grid" }, sorted.slice(0, 60).map(albumTile)));
   }
-  function lastRun() {   // songs added in the most recent session (within 3 h of the newest)
+  export function lastRun() {   // songs added in the most recent session (within 3 h of the newest)
     if (!L.songs.length) return null;
     const newest = Math.max(...L.songs.map(s => s.add));
     return L.songs.map((s, i) => [s, i]).filter(([s]) => newest - s.add < 3 * 3600).map(([, i]) => i);
   }
-  function summarizeGenres(idxs) {
+  export function summarizeGenres(idxs) {
     const c = new Map(); idxs.forEach(i => { const g = L.songs[i].g || "No genre"; c.set(g, (c.get(g) || 0) + 1); });
     return [...c].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g, n]) => `${g} ${n}`).join(", ");
   }
@@ -32,7 +44,7 @@
   // (singles with a B-side are still checked)
   const SINGLE_MAX = 1, isSingle = al => al.total > 0 && al.total <= SINGLE_MAX;
   const WALL_STEP = 1500;   // covers drawn at a time (big libraries)
-  function viewAlbums() {
+  export function viewAlbums() {
     const sorts = {
       recent: (a, b) => b.added - a.added,
       artist: (a, b) => a.artist.localeCompare(b.artist, undefined, { sensitivity: "base" }) || a.name.localeCompare(b.name),
@@ -143,11 +155,11 @@
   // up to this many real pixels a cover -> that copy (a copy stretched ~12% still looks fine); "s" is the
   // wall's own thumbnail, already loaded
   const SHOW_SIZES = [[190, "s"], [540, "m"], [Infinity, "l"]];
-  const WALL_SHOW_CHOICES = { 1: "After 1 minute", 3: "After 3 minutes", 5: "After 5 minutes", 0: "Never" };
+  export const WALL_SHOW_CHOICES = { 1: "After 1 minute", 3: "After 3 minutes", 5: "After 5 minutes", 0: "Never" };
   // appsettings.WALL_ACROSS; 0 = as many as the wall in the app (WALL_TILE), with the page gone
-  const WALL_ACROSS_CHOICES = { 0: "Like the wall", 12: "12 across", 9: "9 across", 7: "7 across", 5: "5 across" };
-  const WALL_SPEED_CHOICES = { 12: "Slow", 24: "Medium", 48: "Fast" };   // px a second, appsettings.WALL_SPEEDS
-  let wallShowMin = 3, wallAcross = 0, wallSpeed = 24;
+  export const WALL_ACROSS_CHOICES = { 0: "Like the wall", 12: "12 across", 9: "9 across", 7: "7 across", 5: "5 across" };
+  export const WALL_SPEED_CHOICES = { 12: "Slow", 24: "Medium", 48: "Fast" };   // px a second, appsettings.WALL_SPEEDS
+  export let wallShowMin = 3, wallAcross = 0, wallSpeed = 24;
   try { const m = localStorage.getItem("phx-wall-show"); if (m in WALL_SHOW_CHOICES) wallShowMin = +m; } catch (e) {}
   try { const n = localStorage.getItem("phx-wall-across"); if (n in WALL_ACROSS_CHOICES) wallAcross = +n; } catch (e) {}
   try { const v = localStorage.getItem("phx-wall-speed"); if (v in WALL_SPEED_CHOICES) wallSpeed = +v; } catch (e) {}
@@ -292,27 +304,27 @@
   ["pointermove", "wheel"].forEach(t => document.addEventListener(t, wakeShow, { capture: true, passive: true }));
   ["pointerdown", "keydown"].forEach(t => document.addEventListener(t, wakeShow, { capture: true, passive: false }));
   armShow();
-  function setWallShow(m) {
+  export function setWallShow(m) {
     wallShowMin = +m; try { localStorage.setItem("phx-wall-show", String(m)); } catch (_) {}
     armShow();   // Preferences changed the time
   }
-  function wallShowSelect(onPick) {
+  export function wallShowSelect(onPick) {
     return h("select", { class: "select", id: "wallShowPref", "aria-label": "Wall Show", onchange: e => { setWallShow(e.target.value); onPick && onPick(+e.target.value); } },
       [1, 3, 5, 0].map(v => h("option", { value: v, selected: v === wallShowMin }, WALL_SHOW_CHOICES[v])));
   }
-  function setWallAcross(n) { wallAcross = +n; try { localStorage.setItem("phx-wall-across", String(n)); } catch (_) {} }
-  function setWallSpeed(v) { wallSpeed = +v; try { localStorage.setItem("phx-wall-speed", String(v)); } catch (_) {} }   // a running show picks it up at once
-  function wallSpeedSelect(onPick) {
+  export function setWallAcross(n) { wallAcross = +n; try { localStorage.setItem("phx-wall-across", String(n)); } catch (_) {} }
+  export function setWallSpeed(v) { wallSpeed = +v; try { localStorage.setItem("phx-wall-speed", String(v)); } catch (_) {} }   // a running show picks it up at once
+  export function wallSpeedSelect(onPick) {
     return h("select", { class: "select", id: "wallSpeedPref", "aria-label": "Wall Show speed", onchange: e => { setWallSpeed(e.target.value); onPick && onPick(+e.target.value); } },
       [12, 24, 48].map(v => h("option", { value: v, selected: v === wallSpeed }, WALL_SPEED_CHOICES[v])));
   }
-  function wallAcrossSelect(onPick) {
+  export function wallAcrossSelect(onPick) {
     return h("select", { class: "select", id: "wallAcrossPref", "aria-label": "Covers across the Wall Show", onchange: e => { setWallAcross(e.target.value); onPick && onPick(+e.target.value); } },
       [0, 12, 9, 7, 5].map(v => h("option", { value: v, selected: v === wallAcross }, WALL_ACROSS_CHOICES[v])));
   }
   // the top of an album side panel (Albums, Explore): a plain Close button above the cover, not an x on it;
   // Escape closes the open panel too (unless a sheet is open: Escape is the sheet's then)
-  function sideTop(close) {
+  export function sideTop(close) {
     return h("div", { class: "side-top" }, h("span", {}, "Album"),
       h("button", { type: "button", class: "btn small side-close", title: "Close this panel (Esc)", onclick: close }, icon("x"), "Close"));
   }
@@ -381,12 +393,12 @@
 
   // Play hands library songs to Windows (VLC, Media Player, whatever opens .m4a/.mp3); an album
   // goes as a playlist so the player queues it. Only song ids go to Python, never paths.
-  function playSongs(ids) {
+  export function playSongs(ids) {
     if (!IN_APP) { toast(`Would play ${plural(ids.length, "song")} in your music player`); return; }
     apiReady.then(() => window.pywebview.api.play(ids)).catch(e => toast(`Couldn't play it (${errText(e)})`));
   }
   // Delete songs: files to the Recycle Bin, out of the library and your playlist files (librarydelete.py)
-  function deleteSongs(songs, what) {
+  export function deleteSongs(songs, what) {
     if (!songs.length) return;
     const one = songs.length === 1;
     const close = sheet("Delete from library", h("h3", {}, `Delete ${what}?`),
@@ -404,17 +416,17 @@
         } }, "Delete"),
         h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
   }
-  const delBtn = s => h("button", { class: "delbtn", type: "button", title: "Delete from your library", "aria-label": `Delete ${s.t}`,
+  export const delBtn = s => h("button", { class: "delbtn", type: "button", title: "Delete from your library", "aria-label": `Delete ${s.t}`,
     onclick: e => { e.stopPropagation(); deleteSongs([s], `“${s.t}”`); } }, icon("x"));
-  const playBtn = s => h("button", { class: "playbtn", type: "button", title: "Play in your music player", "aria-label": `Play ${s.t}`,
+  export const playBtn = s => h("button", { class: "playbtn", type: "button", title: "Play in your music player", "aria-label": `Play ${s.t}`,
     onclick: e => { e.stopPropagation(); playSongs([s.id]); } }, icon("play"));
-  const playOnDouble = s => e => {   // double-click a row: play, unless it was on a link
+  export const playOnDouble = s => e => {   // double-click a row: play, unless it was on a link
     if (e.target.closest("a, button, input")) return;
     getSelection()?.removeAllRanges();
     playSongs([s.id]);
   };
 
-  function viewAlbum(id) {
+  export function viewAlbum(id) {
     const al = L.albums[+id];
     if (!al) return h("div", { class: "empty" }, "That album isn't in your library.");
     const songs = albumSongs(al).sort((a, b) => (a.n || 99) - (b.n || 99) || a.t.localeCompare(b.t));
