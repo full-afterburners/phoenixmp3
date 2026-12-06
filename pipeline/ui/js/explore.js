@@ -8,6 +8,7 @@
   // ---------- Explore Library: the map and the table of every song, for looking around ----------
   let exAlbum = null;   // the song whose album shows in the side panel
   export function viewExplore() {
+    STARS.pick = -1; STARS.path = null;   // only an album panel comes back with the page, so no artist stays picked without its panel
     const body = h("div", { class: "ex-body" }, h("div", { class: "empty" }, "Building the map of your library…"));
     const pane = h("div", { class: "seg", id: "blPane", role: "group", "aria-label": "Show the songs as" },
       EX_PANES.map(([k, t]) => h("button", { type: "button", "data-pane": k, "aria-pressed": String(TB.pane === k), onclick: () => showPane(k) }, t)));
@@ -28,7 +29,7 @@
     const songs = al.songs.map(i => L.songs[i]).sort((a, b) => (a.n || 99) - (b.n || 99) || a.t.localeCompare(b.t)), inPl = new Set(PL.ids);
     box.hidden = false;
     box.replaceChildren(
-      sideTop(() => { box.hidden = true; exAlbum = null; }),
+      sideTop(closeSide),
       cover(al, "art", true),
       h("div", { class: "ex-atitle" }, h("b", {}, al.name), h("span", {}, [al.artist, al.year].filter(Boolean).join(" · "))),
       fingerprintBlock(songs.map(x => BX.byId.get(x.id)).filter(Boolean), "this album"),
@@ -99,6 +100,14 @@
         "aria-label": `${inPl.has(x.id) ? "Remove" : "Add"} ${x.t}`, onclick: e => { inPl.has(x.id) ? (plRemove(x.id), inPl.delete(x.id)) : (plAdd([x.id]), inPl.add(x.id));
           const b = e.currentTarget, on = inPl.has(x.id); b.setAttribute("aria-pressed", String(on)); b.replaceChildren(icon(on ? "check" : "plus")); } }, icon(inPl.has(x.id) ? "check" : "plus")))));
   }
+  // closing the side panel also lets go of the artist picked in the Artists pane, so its connections stop showing
+  function closeSide() {
+    const box = $("exAlbum"); if (box) box.hidden = true;
+    exAlbum = null;
+    if (STARS.pick < 0 && !STARS.path) return;
+    STARS.pick = -1; STARS.path = null;
+    const stars = $("exStars"), cv = stars?.querySelector("canvas"); if (cv) { starChain(stars); drawStars(cv); }
+  }
   function sideBox() { const box = $("exAlbum"); if (box) { box.hidden = false; exAlbum = null; } return box; }
   function showArtistSide(name, compare) {
     const box = sideBox(); if (!box) return;
@@ -111,7 +120,7 @@
     if (compare) sets.push({ v: fingerprint(BX.S.filter(s => s.a === compare)), color: `hsl(${genreHue(genreOf(BX.S.find(s => s.a === compare)))},70%,55%)`, label: compare });
     sets.push({ v: libFingerprint(), color: cssVar("--ink-3"), label: "your whole library", dash: true });
     box.replaceChildren(
-      h("button", { type: "button", class: "bl-close ex-x2", title: "Close", "aria-label": "Close", onclick: () => { box.hidden = true; } }, icon("x")),
+      h("button", { type: "button", class: "bl-close ex-x2", title: "Close", "aria-label": "Close", onclick: closeSide }, icon("x")),
       h("div", { class: "ex-atitle" }, h("b", {}, name), h("span", {}, `${plural(songs.length, "song")} · mostly ${top}`)),
       h("div", { class: "ex-fp" }, radar(sets), fpLegend(sets)),
       h("select", { class: "btn small", "aria-label": "Compare with another artist", onchange: e => showArtistSide(name, e.target.value || null) },
@@ -125,7 +134,7 @@
   function showSongsSide(day, songs, title, what = "that day") {
     const box = sideBox(); if (!box) return;
     box.replaceChildren(
-      h("button", { type: "button", class: "bl-close ex-x2", title: "Close", "aria-label": "Close", onclick: () => { box.hidden = true; } }, icon("x")),
+      h("button", { type: "button", class: "bl-close ex-x2", title: "Close", "aria-label": "Close", onclick: closeSide }, icon("x")),
       h("div", { class: "ex-atitle" }, h("b", {}, title || new Date(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })),
         h("span", {}, `${plural(songs.length, "song")}${title ? "" : " added"}`)),
       fingerprintBlock(songs, what),
@@ -191,19 +200,26 @@
     return [...links].map(k => [...k.split(",").map(Number), 1]);
   }
   const GUEST_R = 2.4;
-  function creditLinks(songs, nodes, idx) {   // [a, b, songs together]; adds the guests you have no songs of to nodes
-    const byId = new Map(); songs.forEach(s => { if (s.aid) byId.set(s.aid, idx.get(s.a)); });
-    const w = new Map(), guests = new Map();
-    songs.forEach(s => (s.ft || []).forEach(([name, id]) => {
-      const host = idx.get(s.a), j = (id ? byId.get(id) : undefined) ?? idx.get(name);   // ("" ?? x is "": guests without an id go by name)
-      if (j != null) { if (j !== host) { const k = host < j ? `${host},${j}` : `${j},${host}`; w.set(k, (w.get(k) || 0) + 1); } return; }
-      const g = guests.get(name) || guests.set(name, { name, hosts: new Map(), on: [] }).get(name);
-      g.on.push(s); g.hosts.set(host, (g.hosts.get(host) || 0) + 1);
+  // [a, b, songs together]; a credit counts both ways (A features B = B features A), read from every song, so
+  // hiding a genre can't drop one direction; the other side of a credit that isn't a star (a guest you have
+  // no songs of, or an artist whose genres are hidden) becomes an open star (added to nodes)
+  function creditLinks(nodes, idx) {
+    const byId = new Map(), yours = new Set(); BX.S.forEach(s => { yours.add(s.a); if (s.aid) byId.set(s.aid, s.a); });
+    const w = new Map(), open = new Map();
+    BX.S.forEach(s => (s.ft || []).forEach(([name, id]) => {
+      const other = (id && byId.get(id)) || name;   // a guest with songs of their own goes by their own spelling
+      if (other === s.a) return;
+      const a = idx.get(s.a), b = idx.get(other);
+      if (a != null && b != null) { const k = a < b ? `${a},${b}` : `${b},${a}`; w.set(k, (w.get(k) || 0) + 1); return; }
+      if (a == null && b == null) return;
+      const star = a == null ? b : a, off = a == null ? s.a : other;
+      const g = open.get(off) || open.set(off, { name: off, hosts: new Map(), on: [], hidden: yours.has(off) }).get(off);
+      g.on.push(s); g.hosts.set(star, (g.hosts.get(star) || 0) + 1);
     }));
     const links = [...w].map(([k, v]) => [...k.split(",").map(Number), v]), around = new Map();
-    guests.forEach(g => {
+    open.forEach(g => {
       const hosts = [...g.hosts.keys()], i = nodes.length, mean = f => hosts.reduce((t, j) => t + nodes[j][f], 0) / hosts.length;
-      const n = { name: g.name, songs: [], guest: true, on: g.on, hosts, genre: nodes[hosts[0]].genre, x: mean("x"), y: mean("y") };
+      const n = { name: g.name, songs: [], guest: true, hidden: g.hidden, on: g.on, hosts, genre: nodes[hosts[0]].genre, x: mean("x"), y: mean("y") };
       if (hosts.length === 1) { const k = around.get(hosts[0]) || 0; around.set(hosts[0], k + 1); n.ring = k; }   // circles its one host (placed in drawStars)
       nodes.push(n); hosts.forEach(j => links.push([j, i, g.hosts.get(j)]));
     });
@@ -225,7 +241,7 @@
     songs.forEach(s => { const n = by.get(s.a) || { name: s.a, songs: [], x: 0, y: 0, g: new Map() }; n.songs.push(s); n.x += s.x; n.y += s.y; n.g.set(genreOf(s), (n.g.get(genreOf(s)) || 0) + 1); by.set(s.a, n); });
     const nodes = [...by.values()].map(n => ({ ...n, x: n.x / n.songs.length, y: n.y / n.songs.length, genre: [...n.g].sort((a, b) => b[1] - a[1])[0][0] }));
     const idx = new Map(nodes.map((n, i) => [n.name, i]));
-    const links = starLinks === "credits" ? creditLinks(songs, nodes, idx) : soundLinks(songs, idx);
+    const links = starLinks === "credits" ? creditLinks(nodes, idx) : soundLinks(songs, idx);
     // the picked star and its chain survive a redraw (opening the side panel narrows the pane), by name
     const named = new Map(nodes.map((n, i) => [n.name, i])), was = STARS.nodes;
     const pick = STARS.pick >= 0 && was[STARS.pick] ? named.get(was[STARS.pick].name) ?? -1 : -1;
@@ -294,7 +310,8 @@
     cv.addEventListener("pointermove", e => { const [i, x, y] = at(e); if (i !== STARS.hover) { STARS.hover = i; drawStars(cv); }
       if (i < 0) { vizTip(box, null); cv.style.cursor = "default"; return; } cv.style.cursor = "pointer";
       const n = STARS.nodes[i], with_ = n.guest ? n.hosts.map(j => STARS.nodes[j].name).join(", ") : "";
-      vizTip(box, [h("div", {}, h("b", {}, n.name), h("span", {}, n.guest ? `featured on ${plural(n.on.length, "song")} by ${with_}` : `${plural(n.songs.length, "song")} · mostly ${n.genre}`))], x, y); });
+      vizTip(box, [h("div", {}, h("b", {}, n.name), h("span", {}, n.hidden ? `${plural(n.on.length, "song")} with ${with_} (their genres are hidden)`
+        : n.guest ? `featured on ${plural(n.on.length, "song")} by ${with_}` : `${plural(n.songs.length, "song")} · mostly ${n.genre}`))], x, y); });
     cv.addEventListener("pointerleave", () => { STARS.hover = -1; drawStars(cv); vizTip(box, null); });
     cv.addEventListener("click", e => {
       const [i] = at(e); if (i < 0) { STARS.pick = -1; STARS.path = null; starChain(box); drawStars(cv); return; }
@@ -302,11 +319,12 @@
         STARS.path = starPath(STARS.pick, i) || false; starChain(box); drawStars(cv); return; }
       STARS.pick = i; STARS.path = null; starChain(box); drawStars(cv);
       const n = STARS.nodes[i];
-      if (n.guest) showSongsSide(null, n.on.slice().sort((a, b) => (b.yr || 0) - (a.yr || 0)), `${n.name}, featured`, "these songs"); else showArtistSide(n.name);
+      if (n.guest) showSongsSide(null, n.on.slice().sort((a, b) => (b.yr || 0) - (a.yr || 0)), n.hidden ? `${n.name}, credits` : `${n.name}, featured`, "these songs"); else showArtistSide(n.name);
     });
   }
   // the mockup's tests find stars by name (dev/gui-mockup/tests/stars_test.mjs)
   if (!IN_APP) window.__phxStars = () => ({ mode: starLinks, links: STARS.links.length, path: STARS.path ? STARS.path.map(([i]) => STARS.nodes[i].name) : STARS.path,
+    pick: STARS.pick >= 0 ? STARS.nodes[STARS.pick].name : null,
     nodes: STARS.nodes.map(n => ({ name: n.name, guest: !!n.guest, songs: n.songs.length, xy: starXY(n) })),
     edges: STARS.links.map(([a, b, w]) => [STARS.nodes[a].name, STARS.nodes[b].name, w]) });
 

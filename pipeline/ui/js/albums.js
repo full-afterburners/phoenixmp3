@@ -330,7 +330,7 @@
   }
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".sheet-back")) return;
-    const btn = document.querySelector(".ex-album:not([hidden]) .side-close");
+    const btn = document.querySelector(".ex-album:not([hidden]) :is(.side-close, .ex-x2)");
     if (btn) { e.preventDefault(); btn.click(); }
   });
   // the album at the side of the Albums page: cover, songs, Play, Open Album; with the map loaded also
