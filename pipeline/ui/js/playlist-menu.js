@@ -1,11 +1,12 @@
 // Right-click menus: one small menu for the whole page (ctxMenu), and what every song, album and artist offers
-// (libraryMenu): Start a playlist from it, and Add to playlist, a short drop list of the playlist being built and
-// your own playlist files (synced ones aren't listed: Update rewrites them). Keyboard: the menu key or Shift+F10
+// (libraryMenu): Start a playlist from it, Add to playlist (a short drop list of the playlist being built and
+// your own playlist files; synced ones aren't listed: Update rewrites them), Edit Metadata and Delete. Keyboard: the menu key or Shift+F10
 // opens it on the focused row, arrows move, Enter picks, Escape closes.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { IN_APP, L, apiReady, artists, errText, h, plural, toast } from "./core.js";
+  import { IN_APP, L, albumSongs, apiReady, artists, errText, h, plural, toast } from "./core.js";
   import { go } from "./router.js";
-  import { SEL } from "./editor.js";
+  import { SEL, openEditor } from "./editor.js";
+  import { deleteSongs } from "./albums.js";
   import { NP_PER_ARTIST, npStartFrom } from "./new-playlist.js";
   import { PL, newPlaylistFrom, plAdd } from "./builder.js";
   export const CTX = { el: null, from: null };
@@ -87,17 +88,29 @@
   // ---- the menu every library page shows for songs, albums and artists (ids: library song ids) ----
   // Start a playlist: an album starts from up to START_ALBUM songs, an artist from a couple (the 8 bring the rest)
   const START_ALBUM = 12;
-  function libraryMenu(e, title, ids, label, startWith = ids) {
+  // what: how the delete sheet names them; editOpts: openEditor's options (an album's Edit shows its track grid)
+  function libraryMenu(e, title, ids, label, { startWith = ids, startLabel = label || title, what, editOpts } = {}) {
     if (!ids.length) return;
     ctxMenu(e, title, [
-      [label ? `Start a playlist from ${label}` : "Start a playlist from this", () => npStartFrom(startWith, label || title)],
-      ...playlistMenuItems(ids)]);
+      [label ? `Start a playlist from ${label}` : "Start a playlist from this", () => npStartFrom(startWith, startLabel)],
+      ...playlistMenuItems(ids),
+      ...editMenuItems(ids, what || title, editOpts)]);
+  }
+  // Edit Metadata… and Delete…: the same sheets as the pencil, the selection bar and the album page's buttons
+  function editMenuItems(ids, what, editOpts = {}) {
+    const songs = () => { const want = new Set(ids); return L.songs.filter(s => want.has(s.id)); };
+    return [["Edit Metadata…", () => openEditor(songs(), editOpts), "Change titles, artists, album, year, genre or cover"],
+      ["Delete…", () => deleteSongs(songs(), what), "Send the files to the Recycle Bin and take them out of your library"]];
   }
   const songIds = idx => idx.map(i => L.songs[i].id);
-  function albumMenu(e, al) { const ids = songIds(al.songs); libraryMenu(e, `${al.name} · ${al.artist}`, ids, `the album “${al.name}”`, ids.slice(0, START_ALBUM)); }
+  function albumMenu(e, al) {
+    const ids = albumSongs(al).sort((a, b) => (a.n || 99) - (b.n || 99) || a.t.localeCompare(b.t)).map(s => s.id);
+    libraryMenu(e, `${al.name} · ${al.artist}`, ids, `the album “${al.name}”`,
+      { startWith: ids.slice(0, START_ALBUM), what: `“${al.name}” (${plural(ids.length, "song")})`, editOpts: { album: al } });
+  }
   function artistMenu(e, a) {
     const all = a.albums.flatMap(al => songIds(al.songs));
-    ctxMenu(e, a.name, [[`Start a playlist from ${a.name}`, () => npStartFrom(all.slice(0, NP_PER_ARTIST), a.name)], ...playlistMenuItems(all)]);
+    libraryMenu(e, a.name, all, a.name, { startWith: all.slice(0, NP_PER_ARTIST), what: `every song by ${a.name} (${plural(all.length, "song")})` });
   }
   // one listener for the whole page: the innermost song row ([data-song]), album ([data-al], an album link) or artist
   // ([data-artist], an artist link) under the pointer gets its menu; text boxes and everything else keep the usual one.
@@ -114,5 +127,6 @@
   });
   export function songsMenu(e, ids) {   // song rows: the selection when the row is in it, else that one song
     const s = ids.length === 1 ? L.songs.find(x => x.id === ids[0]) : null;
-    libraryMenu(e, s ? `${s.t} · ${s.a}` : plural(ids.length, "song"), ids, s ? "" : `these ${plural(ids.length, "song")}`);
+    libraryMenu(e, s ? `${s.t} · ${s.a}` : plural(ids.length, "song"), ids, s ? "" : `these ${plural(ids.length, "song")}`,
+      { what: s ? `“${s.t}”` : plural(ids.length, "song") });
   }

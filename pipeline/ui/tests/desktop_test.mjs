@@ -548,6 +548,25 @@ try {
   check("right-click a song row: the same menu", /Start a playlist from this/.test(await menuText()) && /Add to playlist/.test(await menuText()), await menuText());
   await js(`document.querySelector('.ctx-menu button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   check("Escape closes it", await js(`document.querySelector('.ctx-menu').hidden`));
+  // Edit Metadata… and Delete… open the same sheets as the row's buttons (the sheets are only closed here: nothing is written)
+  const menuPick = word => js(`[...document.querySelectorAll('.ctx-menu button')].find(b => b.textContent.startsWith(${JSON.stringify(word)}))?.click() ?? false`);
+  const closeSheets = () => js(`document.querySelectorAll('.sheet-back').forEach(b => b.closeSheet())`);
+  await rclick('#view tr[data-song]');
+  check("the song menu offers Edit Metadata and Delete", /Edit Metadata…/.test(await menuText()) && /Delete…/.test(await menuText()), await menuText());
+  await menuPick("Edit Metadata");
+  check("Edit Metadata… opens the tag editor for that song", await waitFor(`!!document.querySelector('.sheet-back .tagedit')`, 15000));
+  await closeSheets();
+  await rclick('#view tr[data-song]'); await menuPick("Delete");
+  check("Delete… asks first, naming the song", await waitFor(`!!document.querySelector('.sheet-back #confirmDelete')`) && /Delete “/.test(await js(`document.querySelector('.sheet-back h3').textContent`)),
+    await js(`document.querySelector('.sheet-back h3')?.textContent`));
+  await closeSheets();
+  await js(`location.hash = 'albums'`); await waitFor(`!!document.querySelector('#view [data-al]')`, 20000);
+  await rclick('#view [data-al]'); await menuPick("Delete");
+  check("an album's Delete… names the album and its songs", await waitFor(`/song/.test(document.querySelector('.sheet-back h3')?.textContent || '')`), await js(`document.querySelector('.sheet-back h3')?.textContent`));
+  await closeSheets();
+  await rclick('#view [data-al]'); await menuPick("Edit Metadata");
+  check("an album's Edit Metadata… opens the editor with its songs", await waitFor(`!!document.querySelector('.sheet-back .tagedit')`, 15000));
+  await closeSheets();
   await js(`location.hash = 'artists'`); await waitFor(`!!document.querySelector('#view a[href^="#artist-"]')`, 20000);
   await rclick('#view a[href^="#artist-"]');
   check("right-click an artist: Start a playlist from them", /Start a playlist from /.test(await menuText()), await menuText());
