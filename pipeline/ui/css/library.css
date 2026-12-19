@@ -41,6 +41,12 @@ img.sharp { transition: filter .25s ease; }
 .tbl .dim { color: var(--ink-2); }
 .tbl .time { width: 64px; text-align: right; color: var(--ink-2); }
 .tbl .qual { width: 175px; }   /* fits "FLAC 24-bit/96 kHz" beside the meter */
+/* song shapes (js/shapes.js): an album's songs stacked into its flag (the album side panels) */
+canvas.shape { display: block; width: 100%; height: 100%; }
+.shape-flag { display: grid; gap: 1px; margin: 12px 0 4px; border-radius: 6px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0,0,0,.15), 0 6px 16px rgba(0,0,0,.12); }
+.shape-flag canvas.shape { height: 9px; }
+.shape-flag canvas.shape:not(.on) { display: none; }
 .tbl .plcount { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
 .tbl .ttl { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tbl .ttl img { width: 30px; height: 30px; border-radius: 4px; flex: none; object-fit: cover; }

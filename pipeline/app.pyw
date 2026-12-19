@@ -23,6 +23,7 @@ LOG = PIPELINE / "app.log"
 UI_PORT = 47613   # arbitrary, out of the common ranges
 NOW_PLAYING = PIPELINE / "cache" / "now-playing.m3u8"   # an album handed to the music player
 MAX_PLAY = 500
+MAX_SHAPES = 5000      # song shapes asked for at once (an album, a side panel)
 AUTO_DELAY = 20          # seconds after opening before the daily update check
 AUTO_WAIT = 2 * 3600     # how long an automatic update waits for a running download
 
@@ -74,6 +75,7 @@ try:
     from playlists import myplaylists  # noqa: E402
     from playlists import playlistmap  # noqa: E402
     from sound_measuring import playlist as sound_playlist  # noqa: E402
+    from sound_measuring import shape as sound_shape  # noqa: E402
     from sound_measuring import table as sound_table  # noqa: E402
     from library_management import tageditor  # noqa: E402
     from music_finding import updates  # noqa: E402
@@ -320,6 +322,15 @@ class Api:
         """{"total", "now", "older", "never"}: songs heard by this listening version, an older one, or never
         (Preferences > Listen Again)."""
         return _logged("counting heard songs", sound_table.heard_counts)
+
+    def song_shapes(self, song_ids: list) -> dict:
+        """{id: base64 strip}: the barcodes of these library songs that have one (sound_measuring.shape; album pages
+        and side panels draw them). Read-only."""
+        if not isinstance(song_ids, list) or len(song_ids) > MAX_SHAPES:
+            raise ValueError("bad song list")
+        if not all(isinstance(i, int) and not isinstance(i, bool) for i in song_ids):
+            raise ValueError("bad song id")
+        return _logged("reading song shapes", lambda: sound_shape.strips(song_ids))
 
     def get_settings(self) -> dict:
         return _logged("reading settings", appsettings.get)

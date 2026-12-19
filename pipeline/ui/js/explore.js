@@ -5,6 +5,7 @@
   import { playSongs, sideTop } from "./albums.js";
   import { PL, newPlaylistFrom, plAdd, plRemove } from "./builder.js";
   import { AXIS_ATTRS, TB, cssVar, genreList, genreOf, isDark, showPane, shownSong } from "./explore-map.js";
+  import { paintShapes, shapeFlag } from "./shapes.js";
   // ---------- Explore Library: the map and the table of every song, for looking around ----------
   let exAlbum = null;   // the song whose album shows in the side panel
   export function viewExplore() {
@@ -33,6 +34,7 @@
       cover(al, "art", true),
       h("div", { class: "ex-atitle" }, h("b", {}, al.name), h("span", {}, [al.artist, al.year].filter(Boolean).join(" · "))),
       fingerprintBlock(songs.map(x => BX.byId.get(x.id)).filter(Boolean), "this album"),
+      shapeFlag(songs),
       h("div", { class: "row" },
         h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(x => x.id)) }, icon("play"), "Play"),
         h("a", { class: "btn small", href: "#album-" + al.id }, "Open Album")),
@@ -41,6 +43,7 @@
         h("span", { title: x.t }, x.t),
         h("button", { type: "button", class: "bl-add", "aria-pressed": String(inPl.has(x.id)), title: inPl.has(x.id) ? "In the playlist you're building: click to take it out" : "Add to the playlist you're building",
           "aria-label": `${inPl.has(x.id) ? "Remove" : "Add"} ${x.t}`, onclick: () => { inPl.has(x.id) ? plRemove(x.id) : plAdd([x.id]); showAlbumSide(s); } }, icon(inPl.has(x.id) ? "check" : "plus"))))));
+    paintShapes(box);
   }
 
   // ---------- Explore: more ways to see the library (all follow the genre list on the left) ----------

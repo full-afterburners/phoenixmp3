@@ -4,7 +4,8 @@
 #
 #   step      the step run after downloads/imports and by Preferences > Listen Again  (python -m sound_measuring.step)
 #   basic     the whole-song measurements: tempo, loudness, brightness, beat, major/minor
-#   stream    the whole song decoded in a stream: the clips to listen to, distortion, sub-bass
+#   stream    the whole song decoded once, in a stream, feeding the meters: clips to listen to, distortion, sub-bass
+#   shape     the song's shape: its barcode strip (barcodes.db) and the shape numbers (swing, build, fade...)
 #   listen    the listening model (YAMNet in numpy): what it hears, its fingerprint, packing
 #   tags      every song's tags and stored numbers from library.db, and the tag summary
 #   table     everything measured as one ranked table (cached), and the heard counts

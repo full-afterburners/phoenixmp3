@@ -10,8 +10,11 @@
   // positions for three layouts, each song's similar songs, and how it sounds (energy, brightness, beat, mood,
   // BPM; ranked within YOUR library). Playlists are saved as .m3u8 files in the music folder's Playlists.
   // e energy, m mood (darker..brighter), t tempo, d beat: ranks 0-1 within this library; heard by sound_measuring/listen.py
-  // (listening on): v vocals, r rap/spoken, el electronic (low = acoustic), dn danceable
+  // (listening on): v vocals, r rap/spoken, el electronic (low = acoustic), dn danceable; the song's shape
+  // (sound_measuring/shape.py, the barcode): sw loudness swings, bu builds up, io start vs middle (low = quiet start),
+  // ou end vs middle (low = fades out)
   export const HEARD_KEYS = ["v", "r", "el", "dn"];
+  export const SHAPE_KEYS = ["sw", "bu", "io", "ou"];
   export const MOODS = {
     rainy: { e: [0, .4], m: [0, .5], tags: ["acoustic", "piano", "jazz", "mellow", "sad", "chill", "ambient", "lo-fi"], say: "calm and darker" },
     calm: { e: [0, .35], tags: ["chill", "mellow", "acoustic", "ambient"], say: "calm" },
@@ -31,9 +34,15 @@
     instrumental: { v: [0, .2], tags: ["instrumental", "classical", "jazz", "post-rock", "soundtrack"], say: "no singing" },
     rap: { r: [.75, 1], tags: ["rap", "hip-hop", "hip hop", "trap"], say: "rapping" },
     electronic: { el: [.75, 1], tags: ["electronic", "edm", "house", "techno", "synthpop"], say: "electronic sounds" },
+    steady: { sw: [0, .3], tags: ["chill", "ambient", "lo-fi", "minimal"], say: "steady loudness, no big drops" },
+    "builds up": { bu: [.8, 1], tags: ["post-rock", "progressive"], say: "gets louder as it goes" },
+    "loud throughout": { e: [.65, 1], sw: [0, .35], tags: ["metal", "hard rock", "punk", "edm"], say: "loud from start to end" },
+    "quiet start": { io: [0, .15], tags: [], say: "starts quietly" },
+    "fades out": { ou: [0, .15], tags: [], say: "fades out at the end" },
   };
   Object.assign(MOODS, { rain: MOODS.rainy, relax: MOODS.calm, relaxing: MOODS.calm, pump: MOODS.gym, hype: MOODS.energetic, upbeat: MOODS.happy,
-    unplugged: MOODS.acoustic, "hip hop": MOODS.rap, edm: MOODS.electronic });
+    unplugged: MOODS.acoustic, "hip hop": MOODS.rap, edm: MOODS.electronic,
+    "slow build": MOODS["builds up"], crescendo: MOODS["builds up"], "fade out": MOODS["fades out"] });
   export const BX = { forL: null, readyFor: null, loading: null, S: [], byId: new Map(), areas: [], tagCount: new Map(), common: new Set(), bpmRank: new Map(), measured: 0, total: 0 };
   export const genreHue = g => { const k = g.toLowerCase(); if (k in FAMILY_HUE) return FAMILY_HUE[k]; let x = 0; for (const c of k) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
   export function builderData() {
@@ -73,10 +82,12 @@
     return [...w].sort((a, b) => b[1] - a[1]).slice(0, n).map(([t]) => t);
   }
   export function inMood(s, mood) {
-    const v = { e: s.e, m: s.m, d: s.d, t: BX.bpmRank.get(s.id) ?? .5, v: s.v, r: s.r, el: s.el, dn: s.dn };
-    let keys = ["e", "m", "d", "t", ...HEARD_KEYS].filter(k => mood[k]);
-    if (!s.ls && keys.some(k => HEARD_KEYS.includes(k))) {   // not heard yet: judged on the rest, or left out if that's all there is
-      keys = keys.filter(k => !HEARD_KEYS.includes(k));
+    const v = { e: s.e, m: s.m, d: s.d, t: BX.bpmRank.get(s.id) ?? .5, v: s.v, r: s.r, el: s.el, dn: s.dn, sw: s.sw, bu: s.bu, io: s.io, ou: s.ou };
+    let keys = ["e", "m", "d", "t", ...HEARD_KEYS, ...SHAPE_KEYS].filter(k => mood[k]);
+    // not heard (or no shape) yet: judged on the rest, or left out if that's all there is
+    const missing = [...(s.ls ? [] : HEARD_KEYS), ...(s.sh ? [] : SHAPE_KEYS)];
+    if (keys.some(k => missing.includes(k))) {
+      keys = keys.filter(k => !missing.includes(k));
       if (!keys.length) return false;
     }
     return keys.every(k => v[k] >= mood[k][0] && v[k] <= mood[k][1]);

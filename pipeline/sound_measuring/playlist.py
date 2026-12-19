@@ -30,7 +30,10 @@ NAMED = {fields.FLAT: ("distortion", "distorted", "clean"), fields.SUB: ("sub-ba
          "sound_modality": ("major/minor", "major-key", "minor-key"), "sound_vocal": ("vocals", "vocals", "instrumental"),
          "sound_speech": ("rapping", "rapping", "sung, not rapped"), "sound_acoustic": ("acoustic sound", "acoustic", "not acoustic"),
          "sound_electronic": ("electronic sound", "electronic", "not electronic"),
-         "sound_dance": ("danceability", "danceable", "not for dancing"), "length": ("length", "long", "short")}
+         "sound_dance": ("danceability", "danceable", "not for dancing"), "length": ("length", "long", "short"),
+         fields.SHAPE_SWING: ("loudness swings", "big swings between quiet and loud", "steady loudness"),
+         fields.SHAPE_BUILD: ("build", "builds up", "winds down"),
+         fields.SHAPE_RANGE: ("dynamic range", "wide dynamic range", "loud all the way through")}
 MIN_SONGS = 3          # fewer songs than this: the nearest in the table; fewer measured: tags alone
 MAX_OTHERS = 20000     # non-members the model learns against; a seeded sample beyond
 MAX_IDS = 5000         # songs in one request (each of ids, skips, exclude)

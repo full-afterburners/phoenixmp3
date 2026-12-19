@@ -90,18 +90,21 @@ and only songs it hasn't looked for before are searched for on YouTube Music.
 - **Songs** lists every song with its audio quality (format and bitrate, e.g. "AAC 128 kbps", which is
   what YouTube gives; "FLAC 16-bit/44.1 kHz" for lossless files). Sort by it, or pick one quality
   (Hi-Res, Lossless, High, Standard, Low) to find songs worth replacing with a better copy. An album's
-  page shows its quality too. **Genres** shows your library as a genre chart, and Browse by Genre on
+  page shows its quality too. Click an album on the wall or in Explore and its panel shows the album's
+  shape: one strip per song, read left to right, brighter where it's louder and coloured by the notes
+  playing, so verses, choruses and quiet bridges show up and the songs stack into a striped flag. **Genres** shows your library as a genre chart, and Browse by Genre on
   Get Music shows popular albums in any genre.
 - **Explore** puts every song on a map where songs that sound alike sit together, and has a
   table, a timeline of genres by year, an artist map, a genre treemap and sound comparisons. phoenixmp3
-  listens to each song once (tempo, energy, mood, vocals, rap, acoustic, electronic, dance) to place it.
-  When an update listens more closely, Preferences > Listen Again has the songs you already have
-  heard again.
+  listens to each whole song once (tempo, energy, mood, vocals, rap, acoustic, electronic, dance, and its
+  shape: steady or swinging, building up, quiet start, fading out) to place it. When an update listens more
+  closely, Preferences > Listen Again has the songs you already have heard again.
 
 ## Playlists
 
 Circle songs on the Explore map (or pick them from the table) to start a playlist, or open the
-**Playlist Builder**: add songs by search or mood, get suggestions that fit what's already there, and
+**Playlist Builder**: add songs by search or mood (calm, party, focus… or by shape: steady, builds up,
+loud throughout, quiet start, fades out), get suggestions that fit what's already there, and
 save it. Playlists are saved as .m3u8 files in the Playlists folder inside your music folder, so other
 players can use them too. Synced Playlists lists every playlist file under Playlist Files, and you can
 play or edit any of them.

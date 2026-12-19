@@ -52,7 +52,7 @@ def signature() -> str:
         # sum(id): beets replaces a field's row whenever it stores it (a new row id), so a stamp rewritten
         # with the same length (a listening version bump: "[1, ..." -> "[2, ...") still changes it
         b = db.execute("select count(*), coalesce(sum(length(value)), 0), coalesce(sum(id), 0) from item_attributes "
-                       "where key in ('lastfm_key', 'open_tags_key', 'sound_of', 'sound_heard_of')").fetchone()
+                       "where key in ('lastfm_key', 'open_tags_key', 'sound_of', 'sound_heard_of', 'sound_shape_of')").fetchone()
     return hashlib.sha1(json.dumps([a, b, DIMS, NEIGHBOURS]).encode()).hexdigest()[:16]
 
 
@@ -72,7 +72,22 @@ def sound_table(songs):
         out["m"][have] = rank01(z(get("sound_modality")) + 0.5 * z(get("sound_bright")) + 0.3 * z(np.log2(np.maximum(bp, 1))))
         bpm[have] = bp
     out.update(heard_table(songs, out["d"]))
+    out.update(shape_table(songs))
     return out, bpm
+
+
+def shape_table(songs):
+    """Ranked 0-1 shape (sound_measuring.shape): sw how much the loudness swings, bu how much it builds up, io the
+    start's loudness against the middle (low = a quiet start), ou the end's (low = it fades out); 0.5 for songs
+    without a shape yet."""
+    n = len(songs)
+    out = {k: np.full(n, 0.5) for k in ("sw", "bu", "io", "ou")}
+    have = [i for i, s in enumerate(songs) if s["shape"]]
+    if len(have) < 2:
+        return out
+    for key, field in (("sw", "sound_swing"), ("bu", "sound_build"), ("io", "sound_intro"), ("ou", "sound_outro")):
+        out[key][have] = rank_ties(np.array([songs[i]["shape"][field] for i in have]))
+    return out
 
 
 def heard_table(songs, pulse):
@@ -226,7 +241,8 @@ def build() -> dict:
                     "e": round(float(snd["e"][i]), 3), "b": round(float(snd["b"][i]), 3),
                     "d": round(float(snd["d"][i]), 3), "m": round(float(snd["m"][i]), 3), "ms": bool(s["snd"]),
                     "v": round(float(snd["v"][i]), 3), "r": round(float(snd["r"][i]), 3), "el": round(float(snd["el"][i]), 3),
-                    "dn": round(float(snd["dn"][i]), 3), "ls": bool(s["heard"]), "hd": s["hd"]})
+                    "dn": round(float(snd["dn"][i]), 3), "ls": bool(s["heard"]), "hd": s["hd"],
+                    **{k: round(float(snd[k][i]), 3) for k in ("sw", "bu", "io", "ou")}, "sh": bool(s["shape"])})
     return {"songs": out, "areas": areas,
             "common": [t for t, k2 in df.items() if k2 > n * 0.6],   # tags most songs have: useless for searching
             "measured": sum(1 for s in songs if s["snd"]), "heard": sum(1 for s in songs if s["heard"]), "total": n}

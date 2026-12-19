@@ -4,6 +4,7 @@
   import "./router.js";
   import "./soundmap.js";
   import "./playlist-menu.js";
+  import "./shapes.js";
   import "./albums.js";
   import "./record-boxes.js";
   import "./editor.js";

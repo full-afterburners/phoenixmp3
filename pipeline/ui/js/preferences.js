@@ -140,16 +140,16 @@
           h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
     };
     const listenNow = c => {
-      const remeasure = c && c.basic_old > 0;   // tempo, energy... measured the old way: a plain Listen Again does them
+      const remeasure = c && c.measure_old > 0;   // tempo, energy, shape measured the old way: a plain Listen Again does them
       if (!listening()) { toast("Turn on Listen for vocals and instruments first"); return; }
       if (c && c.total && !c.older && !c.never && !remeasure) everySheet(c.total); else startDownload({ kind: "sound" });
     };
     btn.onclick = () => listenNow(null);
     apiReady.then(() => window.pywebview.api.sound_counts()).then(c => {
-      const waiting = c.older + c.never + (c.basic_old || 0);
+      const waiting = c.older + c.never + (c.measure_old || 0);
       note.textContent = !c.total ? "No songs yet" : c.older ? `${plural(c.older, "song")} heard the old way`
         : c.never ? `${plural(c.never, "song")} not heard yet`
-        : c.basic_old ? `${plural(c.basic_old, "song")} to measure again (tempo, energy)` : "Every song heard";
+        : c.measure_old ? `${plural(c.measure_old, "song")} to measure again (tempo, energy, shape)` : "Every song heard";
       btn.lastChild.textContent = waiting || !c.total ? "Listen Again" : "Listen to Every Song Again…";
       btn.onclick = () => listenNow(c);
     }, e => { note.textContent = `Couldn't count them (${errText(e)})`; });

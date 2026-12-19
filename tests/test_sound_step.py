@@ -240,7 +240,7 @@ def test_stream_measures_the_whole_song(tmp_path):
                     "-c:a", "pcm_f32le", str(p)], check=True, capture_output=True)
     y = _full(p)
     meter = basic.Meter()
-    song = stream.read_song(str(p), 40.0, meter=meter)
+    song = stream.read_song(str(p), 40.0, meters=[meter])
     assert meter.result() == basic.measure(y)
     loud, quiet = basic.measure(y[:20 * 16000])["sound_energy"], basic.measure(y[20 * 16000:])["sound_energy"]
     assert quiet < meter.result()["sound_energy"] < loud
@@ -252,6 +252,6 @@ def test_stream_without_listening_keeps_no_clips(tmp_path):
     from sound_measuring import basic
     p = _make(tmp_path, "noise.wav", "anoisesrc=r=16000:a=0.3:seed=5", 30)
     meter = basic.Meter()
-    song = stream.read_song(str(p), 30.0, clips=False, meter=meter)
+    song = stream.read_song(str(p), 30.0, clips=False, meters=[meter])
     assert song.clips == [] and meter.result()["sound_energy"] < 0
     assert song.frames == 0                        # distortion and sub-bass are listening's: not measured either

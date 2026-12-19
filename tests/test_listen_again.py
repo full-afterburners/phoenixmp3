@@ -35,7 +35,7 @@ def test_the_last_sound_line_is_read(line, n):
     assert not downloadrun.SOUND_MEASURED.match("  sound: measured 10 of 40")
 
 
-def _library(path, stamps, basic=None):
+def _library(path, stamps, basic=None, shape=None):
     db = sqlite3.connect(path)
     db.execute("create table items (id integer primary key, path blob, length real)")
     db.execute("create table item_attributes (id integer primary key, entity_id integer, key text, value text)")
@@ -43,9 +43,10 @@ def _library(path, stamps, basic=None):
         db.execute("insert into items (id, path, length) values (?, ?, ?)", (i, b"x", 100.0))
         if st is not None:
             db.execute("insert into item_attributes (entity_id, key, value) values (?, 'sound_heard_of', ?)", (i, st))
-    for i, st in enumerate(basic or [], 1):
-        if st is not None:
-            db.execute("insert into item_attributes (entity_id, key, value) values (?, 'sound_of', ?)", (i, st))
+    for key, column in (("sound_of", basic), ("sound_shape_of", shape)):
+        for i, st in enumerate(column or [], 1):
+            if st is not None:
+                db.execute("insert into item_attributes (entity_id, key, value) values (?, ?, ?)", (i, key, st))
     db.commit()
     db.close()
 
@@ -54,23 +55,25 @@ def test_heard_counts(tmp_path, monkeypatch):
     lib = tmp_path / "library.db"
     _library(lib, [json.dumps([2, "a", 100]), json.dumps([2, "b", 100]), json.dumps([1, "c", 100]), None, "broken"])
     monkeypatch.setattr(appdata, "LIBRARY_DB", lib)
-    assert table.heard_counts(2) == {"total": 5, "now": 2, "older": 1, "never": 2, "basic_old": 5}   # a broken stamp = never heard
+    assert table.heard_counts(2) == {"total": 5, "now": 2, "older": 1, "never": 2, "measure_old": 5}   # a broken stamp = never heard
 
 
-def test_heard_counts_tell_basic_numbers_measured_the_old_way(tmp_path, monkeypatch):
-    # every song heard by this listening version, but their basic numbers (tempo, energy...) are from an older
-    # basic.VERSION, never measured, or broken: Listen Again must still have something to do
-    from sound_measuring import basic
+def test_heard_counts_tell_songs_to_measure_again(tmp_path, monkeypatch):
+    # every song heard by this listening version, but their basic numbers (tempo, energy...) or their shape are from
+    # an older version, never measured, or broken: Listen Again must still have something to do
+    from sound_measuring import basic, shape
     lib = tmp_path / "library.db"
-    heard = [json.dumps([2, p, 100]) for p in "abcd"]
-    _library(lib, heard, [json.dumps([basic.VERSION, "a", 100]), json.dumps([basic.VERSION - 1, "b", 100]), None, "broken"])
+    heard = [json.dumps([2, p, 100]) for p in "abcde"]
+    b_now, b_old = json.dumps([basic.VERSION, "x", 100]), json.dumps([basic.VERSION - 1, "x", 100])
+    s_now, s_old = json.dumps([shape.VERSION, "x", 100]), json.dumps([shape.VERSION - 1, "x", 100])
+    _library(lib, heard, [b_now, b_old, None, "broken", b_now], [s_now, s_now, s_now, s_now, s_old])
     monkeypatch.setattr(appdata, "LIBRARY_DB", lib)
-    assert table.heard_counts(2) == {"total": 4, "now": 4, "older": 0, "never": 0, "basic_old": 3}
+    assert table.heard_counts(2) == {"total": 5, "now": 5, "older": 0, "never": 0, "measure_old": 4}   # only song 1 is current
 
 
 def test_heard_counts_without_a_library(tmp_path, monkeypatch):
     monkeypatch.setattr(appdata, "LIBRARY_DB", tmp_path / "missing.db")
-    assert table.heard_counts(2) == {"total": 0, "now": 0, "older": 0, "never": 0, "basic_old": 0}
+    assert table.heard_counts(2) == {"total": 0, "now": 0, "older": 0, "never": 0, "measure_old": 0}
     assert not (tmp_path / "missing.db").exists()   # never creates an empty database
 
 

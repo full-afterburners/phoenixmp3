@@ -130,6 +130,11 @@ for (const p of ["map", "table", "eras", "stars", "tree", "sound"]) {
   await js(`document.querySelector('#view [data-pane="${p}"]').click()`);
   await sleep(SETTLE_MS * 2);
   check(`Explore's ${p} pane without script errors`, errors.length === before, errors.slice(before).join(" | ").slice(0, 300));
+  if (p === "table") {   // a row's album in the side panel, with its song shapes (barcodes) painted from barcodes.db
+    await js(`document.querySelector('#blTbody tr.r .bl-t').click()`);
+    check("Explore's album side panel shows the album's shape flag", await waitFor(`!!document.querySelector('#exAlbum .shape-flag:not([hidden]) canvas.shape.on')`, 8000));
+    await js(`document.querySelector('#exAlbum .side-top button, #exAlbum button')?.click()`);
+  }
 }
 await js(`document.querySelector('#view [data-pane="${myPane}"]').click()`);
 check("your Explore pane is put back", await waitFor(`document.querySelector('#view [data-pane][aria-pressed="true"]').dataset.pane === ${JSON.stringify(myPane)}`, 3000), myPane);

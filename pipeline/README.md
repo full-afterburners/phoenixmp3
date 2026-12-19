@@ -115,8 +115,14 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    measures how each song sounds for the Playlist Builder:
    tempo, loudness, brightness, beat strength and a major/minor leaning, from the
    whole song (one ffmpeg decode shared with listening, numpy; the tempo is voted
-   from 45 s sections). The numbers go into the library
-   only (`sound_*` fields), never into the files. Every song that needs it is
+   from 45 s sections), and the song's shape (`sound_measuring\shape.py`): a
+   barcode of 160 slices (the notes playing, how clearly, and how loud) kept in
+   `barcodes.db` next to `library.db`, shown on album pages, plus how much the
+   loudness swings, builds or winds down, its range and a quiet start or fade
+   (`sound_swing`, `sound_build`, `sound_range`, `sound_intro`, `sound_outro`,
+   `sound_lively`; stamped `sound_shape_of`). A strip is only shown while its stamp
+   matches the library's, so another library never shows strips that aren't its own.
+   The numbers go into the library only (`sound_*` fields), never into the files. Every song that needs it is
    measured in the same run, newest first (a whole imported library too); a
    replaced file is measured again.
    With "Listen for vocals and instruments" on (Preferences > Kept by the app, the default)
@@ -402,7 +408,8 @@ In `pipeline\`:
   (`findcopy.py`) and only takes a result by the same artist, the same version
   and within 10 seconds of the original length. A `-` means nothing matched.
   Delete a line to search for that song again.
-- `library.db` is beets' database.
+- `library.db` is beets' database. `barcodes.db` (beside it) holds each song's shape
+  strip; delete it and the next sound step measures them again.
 - `python\`, `bin\` (ffmpeg, ffprobe, deno, fpcalc), `libs\` (beets and its
   libraries), `yt-dlp-master\` and `models\` (the listening model, YAMNet) are the
   bundled dependencies. The libraries are built for Python 3.11 and won't load in

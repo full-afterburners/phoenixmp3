@@ -1,8 +1,8 @@
 # sound_measuring.stream: decodes a whole song at 16 kHz in a stream (ffmpeg into a pipe, read in blocks) and keeps
 # only what listening needs: the 0.975 s clips listen.patch_starts picks, plus the whole song's
 # distortion (fields.FLAT: spectral flatness 100-7500 Hz) and sub-bass (fields.SUB: share of the power
-# under 60 Hz) summed on the way. The same blocks feed a basic.Meter when one is given (meter=), so the basic
-# measurements and listening share one decode. An hour-long mix needs no more memory than a short song. Used by
+# under 60 Hz) summed on the way. The same blocks feed the meters given (meters=: basic.Meter, shape.Meter), so
+# every measurement shares one decode. An hour-long mix needs no more memory than a short song. Used by
 # sound_measuring.step; read-only on the files.
 import subprocess
 import tempfile
@@ -29,8 +29,8 @@ _HANN = np.hanning(FLAT_WIN).astype(np.float32)
 class Song:
     """What read_song keeps of a song: the clips to listen to and the whole-song distortion/sub-bass sums."""
     starts: np.ndarray
-    meter: object = None    # a basic.Meter fed every block, or None
-    listening: bool = True  # False: only feed the meter (no clips, distortion or sub-bass)
+    meters: tuple = ()      # fed every block (basic.Meter, shape.Meter)
+    listening: bool = True  # False: only feed the meters (no clips, distortion or sub-bass)
     clips: list = field(default_factory=list)
     flat_sum: float = 0.0
     frames: int = 0
@@ -41,8 +41,8 @@ class Song:
     _k: int = 0             # the next clip in starts
 
     def feed(self, y: np.ndarray) -> None:
-        if self.meter is not None:
-            self.meter.feed(y)
+        for meter in self.meters:
+            meter.feed(y)
         if not self.listening:
             return
         self._buf = np.concatenate([self._buf, y])
@@ -74,10 +74,10 @@ class Song:
         return float(self.power[_FREQS < SUB_HZ].sum()) / total if total > 0 else 0.0
 
 
-def read_song(path: str, length: float, block: int = BLOCK, clips: bool = True, meter=None) -> Song:
+def read_song(path: str, length: float, block: int = BLOCK, clips: bool = True, meters=()) -> Song:
     """Decodes the whole song at 16 kHz in a stream: the clips to listen to (planned from beets' length;
-    clips past the real end are left out) and the whole-song distortion and sub-bass, feeding `meter` (a
-    basic.Meter) on the way. clips=False: only the meter (the basic numbers alone are due). RuntimeError with ffmpeg's message when it can't decode."""
+    clips past the real end are left out) and the whole-song distortion and sub-bass, feeding `meters` (basic.Meter,
+    shape.Meter) on the way. clips=False: only the meters (listening isn't due). RuntimeError with ffmpeg's message when it can't decode."""
     def plan(samples: int) -> np.ndarray:
         return listen.patch_starts(samples) if clips else np.zeros(0, np.int64)
 
@@ -88,7 +88,7 @@ def read_song(path: str, length: float, block: int = BLOCK, clips: bool = True, 
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, creationflags=core.NO_WINDOW)
         try:
             if known:
-                song = Song(plan(int((length + PLAN_MARGIN_S) * listen.SR)), meter, clips)
+                song = Song(plan(int((length + PLAN_MARGIN_S) * listen.SR)), tuple(meters), clips)
                 rest = b""
                 while chunk := proc.stdout.read(block * 4):
                     chunk = rest + chunk
@@ -98,7 +98,7 @@ def read_song(path: str, length: float, block: int = BLOCK, clips: bool = True, 
             else:
                 data = proc.stdout.read()
                 y = np.frombuffer(data[:len(data) - len(data) % 4], np.float32)
-                song = Song(plan(len(y)), meter, clips)
+                song = Song(plan(len(y)), tuple(meters), clips)
                 for a in range(0, len(y), block):   # in blocks, like a known length: no huge spectrum at once
                     song.feed(y[a:a + block])
         except BaseException:

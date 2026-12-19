@@ -1,6 +1,6 @@
 # sound_measuring.basic: the basic measurements of the whole song, measured with numpy (no audio library needed):
 # tempo, loudness (energy), brightness, how clear the beat is, and a major/minor leaning (fields.BASIC). Used by
-# sound_measuring.step, fed by the same 16 kHz whole-song stream listening uses (stream.read_song(meter=Meter())),
+# sound_measuring.step, fed by the same 16 kHz whole-song stream listening uses (stream.read_song(meters=[Meter()])),
 # so a song is decoded once. Meter keeps only a few numbers a frame, so an hour-long mix needs little memory.
 #  - tempo: autocorrelation of the spectral flux finds the beat (60-200 BPM, a gentle pull toward 120), which gets
 #    the period right but often the octave wrong (Basket Case read at 88, Heat Waves at 162). So the reading is folded

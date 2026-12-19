@@ -425,7 +425,7 @@ try {
   await js(`window.__jobs = []; document.getElementById('listenAgain').click()`);
   if (!listenOn) {
     check("with listening off, Listen Again says to turn it on", await waitFor(`/Turn on Listen/.test(document.body.innerText)`, 5000));
-  } else if (sc.older || sc.never || sc.basic_old) {
+  } else if (sc.older || sc.never || sc.measure_old) {
     check("Listen Again starts a sound job", await waitFor(`window.__jobs.length === 1`, 5000) &&
       await js(`JSON.stringify(window.__jobs[0]) === JSON.stringify({kind: 'sound'})`), await js(`JSON.stringify(window.__jobs[0])`));
   } else {

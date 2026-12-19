@@ -59,7 +59,7 @@ def _heard_names(raw) -> list:
 
 def read_library() -> list[dict]:
     """Every song, by id: {"id", "a" artist, "bag" {tag: weight}, "snd" basic numbers or None, "heard"
-    listening scores or None, "hd" top sounds heard}."""
+    listening scores or None, "shape" the shape numbers (fields.SHAPE) or None, "hd" top sounds heard}."""
     with closing(appdata.open_db()) as db:
         rows = db.execute("select id, title, artist from items order by id").fetchall()
         attrs = {}
@@ -88,7 +88,8 @@ def read_library() -> list[dict]:
                 if c:
                     bag[c] = max(bag.get(c, 0), w)
         songs.append({"id": rid, "a": artist or "", "bag": bag, "snd": _floats(a, fields.BASIC),
-                      "heard": _floats(a, fields.HEARD), "hd": _heard_names(a.get(fields.HEARD_TOP))})
+                      "heard": _floats(a, fields.HEARD), "shape": _floats(a, fields.SHAPE),
+                      "hd": _heard_names(a.get(fields.HEARD_TOP))})
     return songs
 
 

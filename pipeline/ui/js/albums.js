@@ -12,6 +12,7 @@
   import { PL, plAdd, plRemove } from "./builder.js";
   import { fingerprintBlock } from "./explore.js";
   import { importFolder } from "./folders.js";
+  import { paintShapes, shapeFlag } from "./shapes.js";
   let albumSort = "recent", albumFilter = "";   // kept while the app runs, like the page
   export function viewRecent() {
     const sorted = [...L.albums].sort((a, b) => b.added - a.added);
@@ -347,6 +348,7 @@
         h("span", {}, a ? h("a", { href: "#artist-" + a.id }, al.artist) : al.artist, [al.year, al.genre].filter(Boolean).map(x => ` · ${x}`).join(""))),
       h("p", { class: "note al-have" }, st === "unknown" ? plural(songs.length, "song") : st === "complete" ? `All ${plural(al.total, "song")}` : `You have ${songs.length} of ${al.total} songs`),
       mapped.length ? fingerprintBlock(mapped, "this album") : "",   // not null: replaceChildren would print "null"
+      shapeFlag(songs),
       h("div", { class: "row" },
         h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(x => x.id)) }, icon("play"), "Play"),
         h("a", { class: "btn small", href: "#album-" + al.id, id: "alOpen" }, "Open Album")),
@@ -357,6 +359,7 @@
           title: inPl.has(x.id) ? "In the playlist you're building: click to take it out" : "Add to the playlist you're building",
           "aria-label": `${inPl.has(x.id) ? "Remove" : "Add"} ${x.t}`, onclick: () => { inPl.has(x.id) ? plRemove(x.id) : plAdd([x.id]); albumSide(al, box); } }, icon(inPl.has(x.id) ? "check" : "plus"))
           : h("span", { class: "time dim" }, mins(x.len))))));
+    paintShapes(box);
     if (!mapped.length && L.songs.length >= 8 && !box.dataset.waiting) {   // the map (fingerprint, +) isn't loaded yet: load it, then redraw
       box.dataset.waiting = "1";
       builderData().then(() => { delete box.dataset.waiting; if (box.isConnected && !box.hidden && +box.dataset.al === al.id && BX.S.length) albumSide(al, box); },
@@ -458,7 +461,8 @@
     const mixedQ = new Set(songs.map(s => s.ql)).size > 1;   // then each row shows its own quality
     frag.append(h("table", { class: "tbl" },
       h("thead", {}, h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "File"),
-        mixedQ ? h("th", { class: "qual" }, "Quality") : null, h("th", { class: "time" }, "Time"), h("th", { class: "delcol" }))),
+        mixedQ ? h("th", { class: "qual" }, "Quality") : null,
+        h("th", { class: "time" }, "Time"), h("th", { class: "delcol" }))),
       h("tbody", {}, songs.map((s, i) => h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s) },
         h("td", { class: "selcol" }, selBox(s, order)),
         h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s)), h("td", {}, s.t, lockBadge(s)), h("td", { class: "dim" }, s.f), mixedQ ? h("td", { class: "dim qual" }, qualityCell(s)) : null, h("td", { class: "time" }, mins(s.len)), h("td", { class: "delcol" }, rowBtns(s)))))));
