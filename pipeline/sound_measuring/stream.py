@@ -30,6 +30,7 @@ class Song:
     """What read_song keeps of a song: the clips to listen to and the whole-song distortion/sub-bass sums."""
     starts: np.ndarray
     meter: object = None    # a basic.Meter fed every block, or None
+    listening: bool = True  # False: only feed the meter (no clips, distortion or sub-bass)
     clips: list = field(default_factory=list)
     flat_sum: float = 0.0
     frames: int = 0
@@ -42,6 +43,8 @@ class Song:
     def feed(self, y: np.ndarray) -> None:
         if self.meter is not None:
             self.meter.feed(y)
+        if not self.listening:
+            return
         self._buf = np.concatenate([self._buf, y])
         end = self._at + len(self._buf)
         while self._k < len(self.starts) and self.starts[self._k] + listen.CLIP <= end:
@@ -73,8 +76,8 @@ class Song:
 
 def read_song(path: str, length: float, block: int = BLOCK, clips: bool = True, meter=None) -> Song:
     """Decodes the whole song at 16 kHz in a stream: the clips to listen to (planned from beets' length;
-    clips past the real end are left out; none with clips=False) and the whole-song distortion and sub-bass,
-    feeding `meter` (a basic.Meter) on the way. RuntimeError with ffmpeg's message when it can't decode."""
+    clips past the real end are left out) and the whole-song distortion and sub-bass, feeding `meter` (a
+    basic.Meter) on the way. clips=False: only the meter (the basic numbers alone are due). RuntimeError with ffmpeg's message when it can't decode."""
     def plan(samples: int) -> np.ndarray:
         return listen.patch_starts(samples) if clips else np.zeros(0, np.int64)
 
@@ -85,7 +88,7 @@ def read_song(path: str, length: float, block: int = BLOCK, clips: bool = True, 
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, creationflags=core.NO_WINDOW)
         try:
             if known:
-                song = Song(plan(int((length + PLAN_MARGIN_S) * listen.SR)), meter)
+                song = Song(plan(int((length + PLAN_MARGIN_S) * listen.SR)), meter, clips)
                 rest = b""
                 while chunk := proc.stdout.read(block * 4):
                     chunk = rest + chunk
@@ -95,7 +98,7 @@ def read_song(path: str, length: float, block: int = BLOCK, clips: bool = True, 
             else:
                 data = proc.stdout.read()
                 y = np.frombuffer(data[:len(data) - len(data) % 4], np.float32)
-                song = Song(plan(len(y)), meter)
+                song = Song(plan(len(y)), meter, clips)
                 for a in range(0, len(y), block):   # in blocks, like a known length: no huge spectrum at once
                     song.feed(y[a:a + block])
         except BaseException:

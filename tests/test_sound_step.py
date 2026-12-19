@@ -254,3 +254,4 @@ def test_stream_without_listening_keeps_no_clips(tmp_path):
     meter = basic.Meter()
     song = stream.read_song(str(p), 30.0, clips=False, meter=meter)
     assert song.clips == [] and meter.result()["sound_energy"] < 0
+    assert song.frames == 0                        # distortion and sub-bass are listening's: not measured either
