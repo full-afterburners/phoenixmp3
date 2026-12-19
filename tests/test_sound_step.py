@@ -145,7 +145,7 @@ def test_unknown_length_is_measured_in_blocks_too(tmp_path):
     assert small.flatness == pytest.approx(whole.flatness)
 
 
-# ---- the 45-second basic measurements (sound_measuring.basic.measure) ----
+# ---- the basic measurements (sound_measuring.basic.measure) ----
 def _clicks(bpm, seconds=20, level=0.5, sr=None):
     from sound_measuring import basic
     sr = sr or basic.SR
@@ -210,3 +210,47 @@ def test_basic_needs_five_seconds():
     from sound_measuring import basic
     with pytest.raises(ValueError):
         basic.measure(np.zeros(basic.SR * 4, np.float32))
+
+
+# ---- the basic measurements share the whole-song stream: same numbers whatever the block size ----
+def test_basic_in_blocks_matches_one_go():
+    from sound_measuring import basic
+    y = _drums(140, hats=True)
+    whole = basic.measure(y)
+    for block in (1000, 15361, stream.BLOCK):      # block edges land everywhere, also inside a frame
+        meter = basic.Meter()
+        for a in range(0, len(y), block):
+            meter.feed(y[a:a + block])
+        assert meter.result() == whole
+
+
+def test_basic_runs_at_the_stream_rate():
+    from sound_measuring import basic
+    assert basic.SR == listen.SR                   # one decode feeds both
+
+
+@needs_ffmpeg
+def test_stream_measures_the_whole_song(tmp_path):
+    from sound_measuring import basic
+    # 20 s loud then 20 s quiet: the whole song's energy is between the two halves'
+    p = tmp_path / "two.wav"
+    subprocess.run([str(FFMPEG), "-loglevel", "error", "-f", "lavfi", "-i", "anoisesrc=r=16000:a=0.5:seed=1",
+                    "-f", "lavfi", "-i", "anoisesrc=r=16000:a=0.05:seed=2", "-filter_complex",
+                    "[0]atrim=0:20[a];[1]atrim=0:20[b];[a][b]concat=n=2:v=0:a=1", "-ac", "1", "-ar", "16000",
+                    "-c:a", "pcm_f32le", str(p)], check=True, capture_output=True)
+    y = _full(p)
+    meter = basic.Meter()
+    song = stream.read_song(str(p), 40.0, meter=meter)
+    assert meter.result() == basic.measure(y)
+    loud, quiet = basic.measure(y[:20 * 16000])["sound_energy"], basic.measure(y[20 * 16000:])["sound_energy"]
+    assert quiet < meter.result()["sound_energy"] < loud
+    assert song.clips                              # listening still gets its clips
+
+
+@needs_ffmpeg
+def test_stream_without_listening_keeps_no_clips(tmp_path):
+    from sound_measuring import basic
+    p = _make(tmp_path, "noise.wav", "anoisesrc=r=16000:a=0.3:seed=5", 30)
+    meter = basic.Meter()
+    song = stream.read_song(str(p), 30.0, clips=False, meter=meter)
+    assert song.clips == [] and meter.result()["sound_energy"] < 0

@@ -419,13 +419,13 @@ try {
   }
   // Listen Again: the count is the library's (read-only); starting is faked (a real run re-hears every song)
   const sc = await js(`window.pywebview.api.sound_counts()`);
-  check("Listen Again shows how many songs were heard the old way", await waitFor(`/heard the old way|not heard yet|Every song heard|No songs yet/.test(document.getElementById('heardCount')?.textContent || '')`, 10000),
+  check("Listen Again shows how many songs were heard the old way", await waitFor(`/heard the old way|not heard yet|to measure again|Every song heard|No songs yet/.test(document.getElementById('heardCount')?.textContent || '')`, 10000),
     await js(`document.getElementById('heardCount').textContent + ' · ' + JSON.stringify(${JSON.stringify(sc)})`));
   const listenOn = await js(`document.getElementById('sndListen')?.checked !== false`);
   await js(`window.__jobs = []; document.getElementById('listenAgain').click()`);
   if (!listenOn) {
     check("with listening off, Listen Again says to turn it on", await waitFor(`/Turn on Listen/.test(document.body.innerText)`, 5000));
-  } else if (sc.older || sc.never) {
+  } else if (sc.older || sc.never || sc.basic_old) {
     check("Listen Again starts a sound job", await waitFor(`window.__jobs.length === 1`, 5000) &&
       await js(`JSON.stringify(window.__jobs[0]) === JSON.stringify({kind: 'sound'})`), await js(`JSON.stringify(window.__jobs[0])`));
   } else {

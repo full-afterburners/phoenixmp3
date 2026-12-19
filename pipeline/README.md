@@ -113,8 +113,9 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    source knows get no genre and are tried again after 30 days.
 10. The sound step (`python -m sound_measuring.step`; the sound_measuring subsystem, see `sound_measuring\README.md`)
    measures how each song sounds for the Playlist Builder:
-   tempo, loudness, brightness, beat strength and a major/minor leaning, from 45 s
-   of audio (ffmpeg + numpy, about 0.25 s a song). The numbers go into the library
+   tempo, loudness, brightness, beat strength and a major/minor leaning, from the
+   whole song (one ffmpeg decode shared with listening, numpy; the tempo is voted
+   from 45 s sections). The numbers go into the library
    only (`sound_*` fields), never into the files. Every song that needs it is
    measured in the same run, newest first (a whole imported library too); a
    replaced file is measured again.

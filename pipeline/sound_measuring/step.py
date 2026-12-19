@@ -3,10 +3,11 @@
 #
 #   python -m sound_measuring.step <run-config.yaml> [--upgrade | --all]      (from pipeline/)
 #
-# For every song that needs it: the basic measurements (sound_measuring.basic, stamped fields.BASIC_STAMP) and,
-# with listening on (setting sound_listen, the default), the whole song heard (sound_measuring.stream +
-# sound_measuring.listen: the listening fields, distortion and sub-bass, stamped fields.HEARD_STAMP with
-# listen.VERSION, separately, so switching listening on doesn't re-measure the rest). Library only:
+# For every song that needs it, one whole-song decode (sound_measuring.stream) feeds both: the basic measurements
+# (sound_measuring.basic, stamped fields.BASIC_STAMP) and, with listening on (setting sound_listen, the default),
+# listening (sound_measuring.listen: the listening fields, distortion and sub-bass, stamped fields.HEARD_STAMP with
+# listen.VERSION, separately, so switching listening on doesn't re-measure the rest; a song due only one of the two
+# gets only that one). Library only:
 # nothing is written into the files. A missing or broken model or table says "couldn't" once a run and
 # the basic measurements carry on; with listening off nothing is heard.
 # Who gets heard (heard_due): after a download, songs never heard and songs whose file changed (path or
@@ -25,7 +26,6 @@ import os
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
 
 import json  # noqa: E402
-import subprocess  # noqa: E402
 import sys  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -79,17 +79,19 @@ def load_model():
 
 
 def why(err: Exception) -> str:
-    if isinstance(err, subprocess.CalledProcessError):
-        return (err.stderr.decode(errors="replace").strip().splitlines() or ["ffmpeg failed"])[-1]
-    return str(err)
+    return str(err) or type(err).__name__
 
 
-def hear(model, path: str, length: float) -> dict:
-    """The listening fields for one song (fields.LISTENING)."""
-    song = stream.read_song(path, length)
-    found = model.hear(song.clips)
-    found[fields.FLAT] = round(song.flatness, 4)
-    found[fields.SUB] = round(song.sub_bass, 5)
+def measure(model, path: str, length: float, basic_due: bool, heard_due_: bool) -> dict:
+    """The fields due for one song from one decode: fields.BASIC (basic_due) and fields.LISTENING (heard_due_,
+    with `model`). Raises what the decode or a measurement raised (ValueError: too short for the basic numbers)."""
+    meter = basic.Meter() if basic_due else None
+    song = stream.read_song(path, length, clips=heard_due_, meter=meter)
+    found = meter.result() if meter else {}
+    if heard_due_:
+        found.update(model.hear(song.clips))
+        found[fields.FLAT] = round(song.flatness, 4)
+        found[fields.SUB] = round(song.sub_bass, 5)
     return found
 
 
@@ -116,20 +118,16 @@ def main():
     def work(item):
         path = item.path.decode() if isinstance(item.path, bytes) else item.path
         length = float(item.length or 0)
-        found, errors = {}, []
-        if needs_basic(item):
-            try:
-                found.update(basic.measure(basic.decode(path, length)))
-                found[fields.BASIC_STAMP] = stamp(item, basic.VERSION)
-            except Exception as e:   # noqa: BLE001 - one bad file mustn't stop the rest
-                errors.append(why(e))
-        if needs_heard(item) and not errors:
-            try:
-                found.update(hear(model, path, length))
-                found[fields.HEARD_STAMP] = stamp(item, listen.VERSION)
-            except Exception as e:   # noqa: BLE001
-                errors.append(why(e))
-        return item, found, errors
+        basic_due, heard = needs_basic(item), needs_heard(item)
+        try:
+            found = measure(model, path, length, basic_due, heard)
+        except Exception as e:   # noqa: BLE001 - one bad file mustn't stop the rest
+            return item, {}, [why(e)]
+        if basic_due:
+            found[fields.BASIC_STAMP] = stamp(item, basic.VERSION)
+        if heard:
+            found[fields.HEARD_STAMP] = stamp(item, listen.VERSION)
+        return item, found, []
 
     done = 0
     with ThreadPoolExecutor(workers(os.cpu_count())) as pool:

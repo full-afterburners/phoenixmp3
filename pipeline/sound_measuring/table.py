@@ -19,7 +19,7 @@ import numpy as np
 
 from app_backend import appdata
 
-from . import fields, listen, tags
+from . import basic, fields, listen, tags
 
 log = logging.getLogger(__name__)
 CACHE = appdata.CACHE / "soundmodel.npz"
@@ -169,11 +169,33 @@ def forget() -> None:
         _mem = None
 
 
+def _stamp_version(value):
+    """The version a [version, path, length] stamp was measured with, or None when it's broken."""
+    try:
+        return json.loads(appdata.as_text(value))[0]
+    except (ValueError, TypeError, IndexError, KeyError):
+        return None
+
+
 def heard_counts(version: int = listen.VERSION) -> dict:
-    """How many songs were heard with this listening version, an older one, or never."""
-    out = {"total": 0, "now": 0, "older": 0, "never": 0}
+    """How many songs were heard with this listening version, an older one, or never, and how many have basic
+    numbers (tempo, energy...) from another basic.VERSION or none (basic_old: Listen Again measures them too)."""
+    out = {"total": 0, "now": 0, "older": 0, "never": 0, "basic_old": 0}
     if not appdata.has_library():
         return out
+    with closing(appdata.open_db()) as db:
+        out["total"] = db.execute("select count(*) from items").fetchone()[0] or 0
+        def stamps(key):
+            return db.execute("select value from item_attributes where key = ? and entity_id in (select id from items)",
+                              (key,)).fetchall()
+        heard, measured = stamps(fields.HEARD_STAMP), stamps(fields.BASIC_STAMP)
+    for (value,) in heard:
+        v = _stamp_version(value)
+        if v is not None:   # a broken stamp: counted as never heard
+            out["now" if v == version else "older"] += 1
+    out["never"] = out["total"] - out["now"] - out["older"]
+    out["basic_old"] = out["total"] - sum(_stamp_version(value) == basic.VERSION for (value,) in measured)
+    return out
     with closing(appdata.open_db()) as db:
         out["total"] = db.execute("select count(*) from items").fetchone()[0] or 0
         stamps = db.execute("select value from item_attributes where key = ? and entity_id in (select id from items)",

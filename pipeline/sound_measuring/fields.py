@@ -1,6 +1,6 @@
 # Every library field the sound_measuring subsystem writes or reads, in one place. All are beets flexible
 # attributes kept in library.db only, never written into the music files.
-BASIC = ("sound_bpm", "sound_energy", "sound_bright", "sound_pulse", "sound_modality")   # basic.measure, 45 s
+BASIC = ("sound_bpm", "sound_energy", "sound_bright", "sound_pulse", "sound_modality")   # basic.Meter, the whole song
 BASIC_STAMP = "sound_of"                  # [basic.VERSION, path, length] the basic numbers belong to
 HEARD = ("sound_vocal", "sound_speech", "sound_acoustic", "sound_electronic", "sound_dance")   # listen.GROUPS
 HEARD_TOP = "sound_heard"                 # the top classes heard, JSON [[name, score], ...]

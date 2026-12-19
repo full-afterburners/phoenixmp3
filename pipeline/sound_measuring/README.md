@@ -13,9 +13,11 @@ prepares; every later feature only reads what this folder produces.
 download / import / Listen Again
         │
         ▼
-step.py ──► basic.py   45 s from ~30% in → tempo, energy, brightness, pulse, major/minor   (sound_of stamp)
-   │
-   └────► stream.py ─► listen.py   whole song, 16 kHz stream → clips every ~4 s → YAMNet
+step.py ──► stream.py   whole song, one 16 kHz decode, read in blocks
+               │
+               ├──► basic.Meter   every block → tempo (45 s sections vote), energy, brightness, pulse,
+               │                   major/minor                                        (sound_of stamp)
+               └──► listen.py     clips every ~4 s → YAMNet
                          │            → vocal/speech/acoustic/electronic/dance, top heard,
                          │              sound_fp (32), sound_cls (60)
                          └──────────→ distortion (sound_flat), sub-bass (sound_sub)  (sound_heard_of stamp)
@@ -42,9 +44,9 @@ Outside users, all at the edges:
 
 | File | What it does |
 |---|---|
-| `step.py` | The step. Who gets measured (`heard_due`: a download hears new and changed songs; `--upgrade` older listening versions; `--all` everything), one worker per CPU (1-8) with numpy held to one thread each |
-| `basic.py` | The 45-second measurements (`fields.BASIC`). Tempo: the beat from the flux autocorrelation, folded to 60-120 BPM, then `_felt_double()` (a 5-feature logistic: folded tempo, kick repeat at the faster tempo, pulse, kick-to-snare timing, onsets a second) picks that or double. Made on 53 songs with known tempos: `dev/tempo-fix/` (labels.json, experiment.py, with_style.py --export, check_basic.py: 48/53 right, 40 before). VERSION 2 re-measures every song |
-| `stream.py` | `read_song`: ffmpeg into a pipe, read in blocks; keeps only the chosen clips and sums distortion and sub-bass, so an hour-long mix needs no more memory than a short song |
+| `step.py` | The step. `measure()`: one decode per song for whatever is due (basic, listening or both). Who gets measured (`heard_due`: a download hears new and changed songs; `--upgrade` older listening versions; `--all` everything), one worker per CPU (1-8) with numpy held to one thread each |
+| `basic.py` | The basic measurements (`fields.BASIC`) of the whole song: `Meter` is fed the stream's blocks (16 kHz, 93 ms frames 43.5 a second) and keeps three flux numbers a frame plus running sums. Tempo: the beat from the flux autocorrelation, folded to 60-120 BPM, then `felt_double()` (a 5-feature logistic: folded tempo, kick repeat at the faster tempo, pulse, kick-to-snare timing, onsets a second) picks that or double, in 45 s `sections()` every 15 s that vote (`tempo()`): the model was made on 45 s stretches and reads whole songs worse. Made on 53 songs with known tempos: `dev/tempo-fix/` (labels.json, experiment.py, with_style.py --export, check_basic.py: 47/53 right, 40 before; whole_song.py: retrained on whole songs, worse). VERSION 3 (2026-12-19, was 45 s at 22 kHz) re-measures every song on the next run |
+| `stream.py` | `read_song(meter=, clips=)`: ffmpeg into a pipe, read in blocks; feeds a `basic.Meter`, keeps only the chosen clips (none with `clips=False`) and sums distortion and sub-bass, so an hour-long mix needs no more memory than a short song |
 | `listen.py` | YAMNet ported to numpy (weights in `models/yamnet.npz`), `patch_starts` (one 0.96 s patch in four, at most 90), `Model.hear`, `pack`/`unpack` (half floats, base64), the fixed 32-direction table `models/sound_fp.npz` |
 | `tags.py` | `read_library`, `tag_summary` (shared with the map) |
 | `table.py` | `matrix()`, `signature()`, `rank_z`, `heard_counts()` |
@@ -54,7 +56,9 @@ Outside users, all at the edges:
 ## Versions and re-measuring
 
 - `basic.VERSION` and `listen.VERSION` are stamped on every song. Bumping one makes the step measure
-  again; a bumped `listen.VERSION` only re-hears songs through Listen Again (downloads hear new songs).
+  again; a bumped `basic.VERSION` re-measures on the next run (cheap: no listening), a bumped `listen.VERSION`
+  only re-hears songs through Listen Again (downloads hear new songs). `table.heard_counts` counts both
+  (`basic_old`), so Listen Again offers the basic re-measure too.
 - `models/sound_fp.npz` is made by `dev/sound-correlations/make_sound_fp.py` from the research data
   and tracked in git (the research data isn't). Changing it means bumping `listen.VERSION`.
 
