@@ -86,6 +86,15 @@ def versions(title):
             if not m.group(0).lower().startswith("edit")}
 
 
+def search_title(title):
+    """The title as YouTube Music is searched for it: a bracketed note without a version word is left out
+    ("Jamaica Farewell (Based On Traditional Aire)", "Brown Skin Girl (Calypso)": YouTube's titles rarely
+    carry it, and "... (Calypso)" found only "Skin To Skin"); a version note stays, so the search doesn't
+    drift to another version. Only the search words: matches are still judged on the whole title."""
+    kept = re.sub(r"\s*[(\[][^()\[\]]*[)\]]", lambda m: m.group(0) if VERSION.search(m.group(0)) else "", title or "")
+    return " ".join(kept.split()) or (title or "")
+
+
 def same_artist(a, b):
     a, b = norm(a), norm(b)
     return bool(a and b) and (a in b or b in a or SequenceMatcher(None, a, b).ratio() > 0.8)
@@ -98,7 +107,7 @@ def same_title(a, b):
 
 def find(flat, full, song):
     title, artist, length = song["title"], clean_artist(song["artist"]), song.get("duration")
-    q = urllib.parse.quote(f"{artist} {title}")
+    q = urllib.parse.quote(f"{artist} {search_title(title)}")
     res = flat.extract_info(f"https://music.youtube.com/search?q={q}#songs", download=False)
     failed = gated = None
     for e in list((res or {}).get("entries") or [])[:SONG_RESULTS]:
@@ -143,7 +152,7 @@ def find_reupload(flat, full, song, artists=None):
         return None
     title = song["title"]
     names = [clean_artist(a) for a in (artists or [song["artist"]]) if a]
-    q = urllib.parse.quote(f"{names[0] if names else ''} {title}")
+    q = urllib.parse.quote(f"{names[0] if names else ''} {search_title(title)}")
     res = flat.extract_info(f"https://music.youtube.com/search?q={q}#videos", download=False)
     for e in list((res or {}).get("entries") or [])[:REUPLOAD_RESULTS]:
         if not e or e.get("id") == song.get("id"):
@@ -207,7 +216,7 @@ def candidates(search, full, song, age=False):
     need a sign-in), the first LOOK_CHECKED of them checked in full. Uploads that need a sign-in or
     won't play are left out. Returns [{"video", "title", "artist", "length", "refused": [...]}],
     the ones that pass first. search: searcher(LOOK_RESULTS)."""
-    q = urllib.parse.quote(f"{clean_artist(song['artist'])} {song['title']}")
+    q = urllib.parse.quote(f"{clean_artist(song['artist'])} {search_title(song['title'])}")
     seen, entries = {song.get("id")}, []
     for kind in (("videos",) if age else ("songs", "videos")):
         res = search.extract_info(f"https://music.youtube.com/search?q={q}#{kind}", download=False)

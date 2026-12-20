@@ -92,11 +92,35 @@
   // ---------- Look again: songs a download found no safe YouTube match for (missedsongs.py) ----------
   // Asked about once the download queue is done (and at start); the user picks an upload (shown with why the
   // automatic search refused it) or skips the song. A pick downloads through the song's own album or link.
-  let missed = { songs: [], look: { running: false, keys: [] } }, missedAsked = false, lookOpen = null;
+  let missed = { songs: [], look: { running: false, keys: [] } }, missedAsked = false, lookOpen = null, lookPoll = null;
+  const LOOK_POLL_MS = 1200;
+  // the look-again search runs beside downloads (not a job): "N of M" for the top bar and Activity while it runs
+  export const lookProgress = () => missed.look.running ? { done: missed.look.done || 0, total: missed.look.keys.length } : null;
+  const stillLooking = x => missed.look.running && missed.look.keys.includes(x.key) && !(x.looked >= missed.look.since);
+  export function lookCard() {   // Activity: the search running, or the songs waiting for a pick
+    const p = lookProgress();
+    if (!p && !missed.songs.length) return null;
+    return h("div", { class: "summary" + (p ? "" : " warn"), id: "lookCard", "data-addon": "downloads" },
+      h("div", { style: "flex:1" }, p ? [h("b", {}, `Looking on YouTube Music: ${p.done} of ${plural(p.total, "song")} done`),
+          h("div", { class: "pb" }, h("i", { style: `width:${Math.round(p.done / Math.max(1, p.total) * 100)}%` }))]
+        : [h("b", {}, `${plural(missed.songs.length, "song")} without a safe YouTube match`),
+          h("p", { class: "note" }, "Pick an upload for each, or skip it.")]),
+      h("button", { class: "btn", type: "button", id: "lookAgainBtn", onclick: lookAgainSheet }, icon("search"), p ? "Show" : `Look Again (${missed.songs.length})`));
+  }
+  function lookChanged(was) {   // redraw what shows the search, and say when it ends
+    const card = $("lookCard"), fresh = lookCard();
+    if (card) card.replaceWith(fresh || h("div", { id: "lookCard", hidden: true }));
+    if (!dl || !dl.running) setIdle();
+    clearTimeout(lookPoll);
+    if (missed.look.running) lookPoll = setTimeout(() => checkMissed(), LOOK_POLL_MS);
+    else if (was) toast(missed.look.problem ? `Look Again stopped: ${missed.look.problem}` : "Look Again finished: the results are in");
+  }
   export function checkMissed(when) {
     if (!IN_APP) return Promise.resolve();
     return apiReady.then(() => window.pywebview.api.missed_songs()).then(m => {
+      const was = missed.look.running;
       missed = m;
+      lookChanged(was);
       if (dl && !dl.running) drawRun();
       if (lookOpen) { lookOpen(); return; }
       const fresh = m.songs.some(x => !x.seen);
@@ -109,9 +133,8 @@
     const list = h("div", { class: "la-list", id: "laList" });
     const count = h("span", { class: "note" });
     const doBtn = h("button", { class: "btn primary", type: "button", id: "laDo", onclick: apply }, "Done");
-    let poll = null;
     function songBlock(x) {
-      const looking = missed.look.running && missed.look.keys.includes(x.key) && !x.cands && !x.error;
+      const looking = stillLooking(x);   // its old results hide until its own new ones are in
       const pick = choice.get(x.key) || "";
       const radio = (value, kids) => {
         const r = h("input", { type: "radio", name: "la-" + x.key, value, checked: pick === value });
@@ -148,15 +171,17 @@
     function draw() {
       const keep = list.scrollTop;
       for (const k of [...choice.keys()]) if (!missed.songs.some(x => x.key === k)) choice.delete(k);
-      list.replaceChildren(...missed.songs.map(songBlock));
+      const p = lookProgress();
+      const blocks = missed.songs.map(songBlock);   // (never a null in replaceChildren: it prints "null")
+      list.replaceChildren(...(p ? [h("p", { class: "note la-progress" }, icon("refresh"), ` Looking on YouTube Music: ${p.done} of ${plural(p.total, "song")} done…`)] : []), ...blocks);
       list.scrollTop = keep;
       tally();
-      clearTimeout(poll);
-      if (missed.look.running) poll = setTimeout(() => checkMissed(), 1200);
+      retry.disabled = !!p;   // already looking (the search answers "already looking" otherwise)
+      retry.lastChild.textContent = p ? `Looking… ${p.done} of ${p.total}` : "Look Again";
       if (!missed.songs.length) close();
     }
     function look(keys) {
-      return window.pywebview.api.look_again(keys).then(st => { missed.look = st; draw(); },
+      return window.pywebview.api.look_again(keys).then(st => { missed.look = st; lookChanged(false); draw(); },
         e => toast(`Couldn't look again (${errText(e)})`));
     }
     function apply() {
@@ -174,9 +199,11 @@
         }, e => toast(`Couldn't do that (${errText(e)})`))
         .finally(() => { doBtn.disabled = false; });
     }
-    const retry = h("button", { class: "btn", type: "button", id: "laAgain", onclick: () => {
-      const keys = missed.songs.filter(x => !x.cands || x.error).map(x => x.key);
-      keys.length ? look(keys) : toast("Every song has been looked for");
+    // the songs not looked for yet; when every song has been, all of them again (YouTube's results change, and
+    // a search on a bad day can miss the artist's own uploads: never a button that does nothing)
+    const retry = h("button", { class: "btn", type: "button", id: "laAgain", title: "Search YouTube Music again", onclick: () => {
+      const waiting = missed.songs.filter(x => !x.cands || x.error).map(x => x.key);
+      look(waiting.length ? waiting : missed.songs.map(x => x.key));
     } }, icon("refresh"), "Look Again");
     const close0 = sheet("Songs without a safe match", h("div", { class: "tagedit" },
       h("h3", {}, "Songs without a safe YouTube match"),
@@ -184,7 +211,7 @@
         + "Here are the closest ones and why each was refused. Pick one only when you're sure it's the right recording."),
       list, h("div", { class: "row ed-actions" }, count, h("span", { style: "flex:1" }),
         retry, h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Not Now"), doBtn)));
-    function close() { clearTimeout(poll); lookOpen = null; close0(); }
+    function close() { lookOpen = null; close0(); }
     lookOpen = draw;
     window.pywebview.api.missed_seen().catch(() => {});
     draw();
@@ -208,8 +235,6 @@
       h("div", {}, h("b", {}, dl.summary || title),
         dl.problems.length ? h("ul", {}, dl.problems.slice(-5).map(p => h("li", {}, p))) : null),
       dl.result === "done" ? h("button", { class: "btn", type: "button", onclick: () => go("genres") }, icon("tag"), "Review Genres") : null,
-      missed.songs.length ? h("button", { class: "btn", type: "button", id: "lookAgainBtn", "data-addon": "downloads", onclick: lookAgainSheet },
-        icon("search"), `Look Again (${missed.songs.length})`) : null,
       // yt-dlp's own words when it's out of date with YouTube: offer the fix right here
       /requested format is not available|unable to extract|nsig|signature (function|extraction)|please report this issue/i.test([...dl.problems, ...dl.log].join("\n"))
         ? h("button", { class: "btn primary", type: "button", id: "fixYtdlp", onclick: e => {
@@ -219,6 +244,8 @@
               .then(st => { b.textContent = "Updated"; toast(`yt-dlp updated to ${st.ytdlp.have}. Try the download again.`); },
                 err => { b.disabled = false; b.textContent = "Update yt-dlp"; toast(`Couldn't update (${errText(err)})`); });
           } }, icon("refresh"), "Update yt-dlp") : null));
+    const look = lookCard();   // Look Again: searching, or songs waiting for a pick
+    if (look) kids.push(look);
     kids.push(h("div", { class: "steps" }, dl.steps.map(st => {
       const pct = st.state === "done" ? 100 : st.total ? Math.round(st.done / st.total * 100) : 0;
       // "12 of 718 albums": each step says what it counts (downloadrun._first_step's unit)

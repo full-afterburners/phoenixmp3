@@ -171,7 +171,7 @@ class LookAgain:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._state = {"running": False, "keys": [], "done": 0, "problem": ""}
+        self._state = {"running": False, "keys": [], "done": 0, "problem": "", "since": None}
 
     def status(self) -> dict:
         with self._lock:
@@ -184,7 +184,8 @@ class LookAgain:
         with self._lock:
             if self._state["running"]:
                 raise ValueError("already looking; wait for it to finish")
-            self._state = {"running": True, "keys": [x["key"] for x in wanted], "done": 0, "problem": ""}
+            # since: a song whose "looked" is older is still being looked for (the window shows its old results only after)
+            self._state = {"running": True, "keys": [x["key"] for x in wanted], "done": 0, "problem": "", "since": time.time()}
         threading.Thread(target=self._run, args=(wanted,), daemon=True).start()
         return self.status()
 
@@ -206,7 +207,7 @@ class LookAgain:
                 if parts[0] == "cands" and len(parts) == 3:
                     _set(parts[1], cands=json.loads(parts[2]), looked=time.time(), error="")
                 elif parts[0] == "error" and len(parts) >= 2:
-                    _set(parts[1], error=parts[2] if len(parts) > 2 else "the search failed")
+                    _set(parts[1], error=parts[2] if len(parts) > 2 else "the search failed", looked=time.time())
                 else:
                     continue
                 with self._lock:

@@ -70,7 +70,8 @@ Songs that find no safe match on YouTube Music (from an album or a Spotify / App
 kept for later. When the downloads are done, phoenixmp3 asks whether to look again: it shows the
 closest uploads and why each was turned down ("different version: Classic Version", "20 s longer",
 "different artist"). Listen first if you like, then pick one, skip the song, or decide later.
-A pick is downloaded like the rest of its album or playlist. Look Again in Activity opens the list.
+A pick is downloaded like the rest of its album or playlist. Look Again in Activity opens the list, and
+searches YouTube Music again (the bar at the top and Activity show how far it's got).
 
 If there are YouTube, Spotify or Apple Music playlists you keep adding songs to, add them in Synced
 Playlists. After that, Update checks those playlists for new songs and downloads them. A Spotify or

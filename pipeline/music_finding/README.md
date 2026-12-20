@@ -31,7 +31,7 @@ missedsongs.py (cache/missed.json) ──► Look Again in the window ──► 
 | `mbsearch.py` | MusicBrainz searches through beets' client (`search_albums`, `search_songs`, `search_artists`, `tracks`, `editions`, `browse_all`); also a step: `python -m music_finding.mbsearch albums\|songs\|… <text> ["<artist>"]`, JSON out |
 | `ytmsearch.py` | `search()`: YouTube Music's search through yt-dlp's own client; never raises ([] = use MusicBrainz's order) |
 | `findtracks.py` | `python -m music_finding.findtracks <tracks.json> [--reupload]`: each track's video (`unsure` lines for the user to confirm) |
-| `findcopy.py` | `find()`, `find_reupload()`, `candidates()`, `searcher()`; as a step, another upload for each song in a list (`python -m music_finding.findcopy <songs.json>`) |
+| `findcopy.py` | `find()`, `find_reupload()`, `candidates()`, `searcher()`; all three search with `search_title()` (a bracketed note without a version word, "(Calypso)", left out of the search words; matches are still judged on the whole title); as a step, another upload for each song in a list (`python -m music_finding.findcopy <songs.json>`) |
 | `servicelinks.py` | `describe()` (what a pasted link is), `read()` (its songs), `ReadError`, `clean_title()` |
 | `spotifylist.py` | Spotify's public embed page (`__NEXT_DATA__`) |
 | `applemusiclist.py` | Apple Music's page (`serialized-server-data` "trackLockup" items) |
@@ -60,4 +60,4 @@ their callers write (`findtracks-run.json` from downloadrun, `findcopy-run.json`
 - Unit: `tests/test_servicelinks.py`, `tests/test_service_pages.py`, `tests/test_synced_service.py`
   (pages built in the test; whether the services still send that shape is the integration suite's job).
 - Sandbox: `dev/service-links/service_test.py` + `lookagain_job.py` (real YouTube downloads),
-  `dev/pipeline-tests/retry_test.py` (scripted findcopy).
+  `dev/pipeline-tests/retry_test.py` (scripted findcopy). `tests/test_findcopy_search.py` (`search_title`).

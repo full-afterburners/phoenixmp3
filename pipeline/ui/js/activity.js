@@ -3,7 +3,7 @@
   import { $, IN_APP, L, cover, fmtDate, h, head, icon, placeholder, plural, toast } from "./core.js";
   import { go, route } from "./router.js";
   import { lastRun, summarizeGenres } from "./albums.js";
-  import { dl, drawRun } from "./downloads.js";
+  import { dl, drawRun, lookCard, lookProgress } from "./downloads.js";
   // ---------- activity (simulated run) ----------
   const STEPS = [
     { key: "dl", name: "Download", verb: "Downloading" },
@@ -54,6 +54,14 @@
   }
   export function setIdle() {
     if (!L) return;
+    const look = lookProgress();   // Look Again's search runs beside downloads: say so while nothing else does
+    if (look) {
+      $("lcdTitle").textContent = `Looking again · ${look.done} of ${plural(look.total, "song")}`;
+      $("lcdSub").textContent = "Songs without a safe match, on YouTube Music · click for details";
+      $("lcdBar").style.width = Math.round(look.done / Math.max(1, look.total) * 100) + "%";
+      return;
+    }
+    $("lcdBar").style.width = "0";
     $("lcdTitle").textContent = "Ready";
     const last = lastRun();
     $("lcdSub").textContent = `${plural(L.songs.length, "song")} · last download ${last ? fmtDate(L.songs[last[0]].add) : "never"}`;
@@ -68,6 +76,7 @@
     if (!run) {
       const last = lastRun() || [];
       frag.append(head("Activity", "What phoenixmp3 is doing, step by step"));
+      if (IN_APP) { const look = lookCard(); if (look) frag.append(look); }
       frag.append(h("div", { class: "summary" }, h("div", {}, h("b", {}, `Last download finished · ${plural(last.length, "new song")}`),
         h("p", { class: "note" }, `${last.length ? fmtDate(L.songs[last[0]].add) : ""} · ${summarizeGenres(last)}`)),
         h("button", { class: "btn primary", type: "button", "data-addon": "downloads", onclick: () => go("get") }, icon("get"), "Get Music")));
