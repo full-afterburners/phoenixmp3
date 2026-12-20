@@ -117,7 +117,8 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    whole song (one ffmpeg decode shared with listening, numpy; the tempo is voted
    from 45 s sections), and the song's shape (`sound_measuring\shape.py`): a
    barcode of 160 slices (the notes playing, how clearly, and how loud) kept in
-   `barcodes.db` next to `library.db`, shown on album pages, plus how much the
+   `barcodes.db` next to `library.db`, shown as the album's flag in the album side
+   panels (Albums and Explore), plus how much the
    loudness swings, builds or winds down, its range and a quiet start or fade
    (`sound_swing`, `sound_build`, `sound_range`, `sound_intro`, `sound_outro`,
    `sound_lively`; stamped `sound_shape_of`). A strip is only shown while its stamp
@@ -192,8 +193,8 @@ then runs it as its own `service` download (`"synced": true`) that searches only
 songs no earlier update tried: songs are recognised by title and artist (not by
 place, since a synced playlist gains and loses songs), a song downloaded before is
 skipped, one whose video never finished downloading gets that video again without a
-search, and one waiting in Look Again is left for you to pick. The playlist file is
-rewritten in the playlist's current order each time.
+search, and one waiting in Look Again is left for you to pick. When it's kept as a
+playlist, its playlist file is rewritten in the playlist's current order each time.
 
 Test: `dev/service-links/service_test.py` (a sandbox: a Spotify playlist cut to
 3 songs and an Apple Music song link, really downloaded and tagged);
@@ -309,7 +310,10 @@ in which file; files belonging to Synced Playlists open as a copy, since Update 
   Stop ends the running one and the next starts; Stop All also empties the
   queue. A download and a genre re-file never run at the same time.
 - Synced Playlists (`myplaylists.py`) reads and edits `playlists.txt`, keeping
-  its comments; a "# Name" line right above a link names it. Update runs
+  its comments; a "# Name" line right above a link names it. Each card's
+  "Playlist in the app" switch (`set_playlist_keep`) keeps it as a playlist or
+  only downloads its songs; the second kind's links are the `playlists_songs_only`
+  setting, and switching one off sends its file to the Recycle Bin. Update runs
   Update Synced Playlists as a download job
   (`playlistrun.py`: list the playlists, look for another copy of songs
   YouTube won't serve, download, tag, write .m3u8 files for the ones kept as

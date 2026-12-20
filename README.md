@@ -82,18 +82,19 @@ and only songs it hasn't looked for before are searched for on YouTube Music.
 - **Albums** opens on a wall of every cover, sorted by colour (or switch to a grid, or Record
   Boxes: a record store counter with a box per genre; drag down through a box to flip records, drag
   sideways for the next box, click the front record to play it). Click one to see it, play it or open the
-  album. Complete Albums lights up the albums you have every song of. Leave the wall alone for a few
-  minutes (or press Wall Show) and it fills the screen and drifts slowly, like a screensaver;
-  Preferences > Appearance sets when and how fast.
+  album. Its panel shows the album's shape: one strip per song, read left to right, brighter where it's
+  louder and coloured by the notes playing, so verses, choruses and quiet bridges show up and the songs
+  stack into a striped flag (Explore's album panel has it too). Complete Albums lights up the albums you
+  have every song of. Leave the wall alone for a few minutes (or press Wall Show) and it fills the screen
+  and drifts slowly, like a screensaver; Preferences > Appearance sets when and how fast.
 - **Artists** shows everyone in your library, ringed in their main genre's colour. An artist's page
   has their albums, their sound compared with the rest of your library, and who they sound like.
 - **Songs** lists every song with its audio quality (format and bitrate, e.g. "AAC 128 kbps", which is
   what YouTube gives; "FLAC 16-bit/44.1 kHz" for lossless files). Sort by it, or pick one quality
   (Hi-Res, Lossless, High, Standard, Low) to find songs worth replacing with a better copy. An album's
-  page shows its quality too. Click an album on the wall or in Explore and its panel shows the album's
-  shape: one strip per song, read left to right, brighter where it's louder and coloured by the notes
-  playing, so verses, choruses and quiet bridges show up and the songs stack into a striped flag. **Genres** shows your library as a genre chart, and Browse by Genre on
-  Get Music shows popular albums in any genre.
+  page shows its quality too.
+- **Genres** shows your library as a genre chart, and Browse by Genre on Get Music shows popular
+  albums in any genre.
 - **Explore** puts every song on a map where songs that sound alike sit together, and has a
   table, a timeline of genres by year, an artist map, a genre treemap and sound comparisons. phoenixmp3
   listens to each whole song once (tempo, energy, mood, vocals, rap, acoustic, electronic, dance, and its
@@ -111,9 +112,11 @@ play or edit any of them.
 
 Each synced playlist is either **kept as a playlist** (Update downloads its new songs and keeps it as a
 playlist in the app and the sidebar) or **just for downloading** (its songs come into your library, and that's
-all). Add Playlist asks which; the "Playlist in the app" switch on its card changes it any time (off sends its playlist file to the Recycle Bin, your songs stay; on again rebuilds it with the next Update). **Delete…** (on a card, or
-on any playlist's page, yours too) asks whether to delete just the playlist or the playlist and its songs.
-Songs that are also in another playlist always stay, and deleted songs go to the Recycle Bin.
+all). Add Playlist asks which, and the "Playlist in the app" switch on its card changes it any time:
+off sends its playlist file to the Recycle Bin (your songs stay), on again rebuilds it with the next
+Update. **Delete…** (on a card, or on any playlist's page, yours too) asks whether to delete just the
+playlist or the playlist and its songs. Songs that are also in another playlist always stay, and deleted
+songs go to the Recycle Bin.
 
 ## Fixing tags
 
@@ -163,6 +166,11 @@ not the whole music folder: the hidden folders would only take up space there.
 YouTube changes stuff every now and then, which breaks downloading. phoenixmp3 keeps
 its YouTube downloader (yt-dlp) up to date by itself, once a day; Preferences > Updates
 shows the versions and has Check Now. It also tells you when a new phoenixmp3 is out.
+
+Only want it for the music you already have? Preferences > Add-ons switches off Downloads (Get Music,
+Look Again and the daily yt-dlp update; Import and Scan still work), or just its Search or Synced
+Playlists, or Sound (measuring new songs, Explore). Nothing is deleted, and switching one back on
+brings it all back.
 
 
 Only download stuff you're allowed to, for your own use. This is built on a bunch of
