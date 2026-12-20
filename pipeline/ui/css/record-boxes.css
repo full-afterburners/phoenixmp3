@@ -3,7 +3,8 @@
    --bw a compartment's width, --rs a record's, --fw a wall frame's, --rb-top where the counter's stage starts. */
 .rb-store { --rb-ink: #f3ede3; --rb-dim: #b4a999; --rb-gold: #e9c98f; --rb-wood: #7a5334; --rb-wood-hi: #9a6c45; --rb-wood-lo: #4a3020; --rb-post: #3a2516;
   position: relative; height: max(460px, calc(100vh - 196px)); overflow: hidden; border-radius: 14px; background: #14110e; color: var(--rb-ink);
-  user-select: none; outline: none; }
+  user-select: none; outline: none;
+  isolation: isolate; }   /* its z-indexes (records up to 500) stay inside: they rose over sheets and menus */
 .rb-wall { position: absolute; inset: 0 0 140px 0;
   background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .18) 0 2px, transparent 2px 160px), linear-gradient(#22302b, #1b2622 60%, #151d1a); }
 .rb-wall::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 16px; background: linear-gradient(#3b2a1c, #22170f); }

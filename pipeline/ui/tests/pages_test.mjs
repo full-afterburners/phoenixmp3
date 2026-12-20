@@ -110,6 +110,12 @@ for (const v of ["wall", "grid", "boxes"]) {
     const got = await js(`(() => { const bins = document.querySelectorAll('.rb-bin'), full = [...bins].filter(b => b.querySelector('.rb-rec'));
       return { bins: bins.length, full: full.length, recs: document.querySelectorAll('.rb-rec').length }; })()`);
     check("Record Boxes draws its compartments, records only near the middle", got.bins > 0 && got.full > 0 && got.full <= 5 && got.recs <= 5 * 18, JSON.stringify(got));
+    // a sheet (z-index 45, like .sheet-back) must cover the boxes' play bar: Record Boxes' own z-indexes went over
+    // the Look Again sheet's buttons and left the app unusable (2026-12-20)
+    check("a sheet sits above Record Boxes", await js(`(() => { const cover = document.createElement('div');
+      cover.style.cssText = 'position:fixed;inset:0;z-index:45'; document.body.append(cover);
+      const r = document.querySelector('.rb-info').getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      cover.remove(); return top === cover; })()`));
     // keys are ignored while a sheet is open on purpose, and Look Again opens one at start when songs wait there
     await js(`[...document.querySelectorAll('.sheet-back')].forEach(b => b.closeSheet())`);
     await sleep(100);
