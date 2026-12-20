@@ -1,4 +1,4 @@
-/* Synced Playlists. index.html loads the css/ files in a fixed order: later rules win ties. */
+/* Synced Playlists (kept as playlists / just for downloading, the delete sheet). index.html loads the css/ files in a fixed order: later rules win ties. */
 /* playlists */
 .plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .pcard { border-radius: 14px; border: 1px solid var(--line); padding: 14px; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; background: var(--raised); }
@@ -18,3 +18,20 @@ a.pcard.plf:hover, a.pcard.plf:focus-visible { border-color: var(--accent); tran
 .switch input:disabled + span { opacity: .4; }
 .switch input:disabled { cursor: default; }
 
+/* Add a Playlist's "What's it for?" and the Delete sheet's two choices (js/playlists.js) */
+.pl-modes { border: 0; padding: 0; margin: 12px 0 4px; display: grid; gap: 8px; }
+.pl-modes legend { font-weight: 600; margin-bottom: 6px; }
+.pl-mode { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.pl-mode:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.pl-mode input { margin-top: 3px; }
+.pl-mode span { display: grid; gap: 2px; }
+.pl-mode small { color: var(--ink-2); }
+.pl-choice { padding: 12px 0; border-top: 1px solid var(--line); }
+.pl-choice:first-child { border-top: 0; }
+.pl-choice .note { margin: 6px 0 0; }
+#plist .pcard .row { flex-wrap: wrap; gap: 6px; }
+#plist .pcard .pc-switch { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+#plist .pcard .pc-switch .switch { transform: scale(.85); transform-origin: left center; }
+#plist .pcard .pc-acts { margin-top: 4px; gap: 2px; }
+#plist .pcard .pc-acts .btn { padding: 4px 8px; }
+#plist .pcard .pc-more { font-size: 18px; line-height: 1; letter-spacing: 1px; }

@@ -141,8 +141,9 @@ runs the same steps (Scan Music Folder is different: see "Music you put in a fol
    Listen Again (`python -m sound_measuring.step --upgrade`, `--all` for every song). Numpy runs one
    thread per song and the step measures one song per logical CPU (at most 8).
    A missing model file is reported once and the rest still runs.
-11. With playlist files turned on, `writeplaylists.py` writes an .m3u8 for each
-   saved playlist into `Playlists\` in the output folder.
+11. `writeplaylists.py` writes an .m3u8 into `Playlists\` in the output folder for each
+   synced playlist kept as a playlist (not the ones just for downloading) and each pasted
+   playlist link.
 
 The app shows a short summary. Everything each step prints goes to `last-run.log`.
 
@@ -184,7 +185,7 @@ A pasted Spotify or Apple Music playlist, album or song link is a `service` down
    listed as not found.
 3. The found videos download, are tagged as usual (no `presettags`: there's no
    MusicBrainz id yet, `identify.py` finds it), and a playlist gets an .m3u8 in
-   its own order when playlist files are on.
+   its own order (a synced one only when it's kept as a playlist).
 
 A Spotify or Apple Music **playlist** can also be saved in Synced Playlists. Update
 then runs it as its own `service` download (`"synced": true`) that searches only the
@@ -311,7 +312,9 @@ in which file; files belonging to Synced Playlists open as a copy, since Update 
   its comments; a "# Name" line right above a link names it. Update runs
   Update Synced Playlists as a download job
   (`playlistrun.py`: list the playlists, look for another copy of songs
-  YouTube won't serve, download, tag, write .m3u8 files when that's on).
+  YouTube won't serve, download, tag, write .m3u8 files for the ones kept as
+  playlists). `playlistdelete.py` deletes a playlist, with or without its songs
+  (songs also in another playlist file stay).
   Saved Spotify / Apple Music playlists each update as their own `service`
   download (see "Spotify and Apple Music links").
 - Preferences (`appsettings.py`) go through `core.py`'s

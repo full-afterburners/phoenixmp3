@@ -12,7 +12,7 @@
   import { startDownload } from "./downloads.js";
   import { MATCHING } from "./folders.js";
   // ---------- preferences ----------
-  export const prefsState = { format: "aac", layout: "flat", pause: 10, square_art: true, file_art_size: "500", playlist_files: false, replaygain: false, sound_listen: true, source: "album", family: "sound" };
+  export const prefsState = { format: "aac", layout: "flat", pause: 10, square_art: true, file_art_size: "500", replaygain: false, sound_listen: true, source: "album", family: "sound" };
   // In the app, settings are read from and saved to settings.json through Python (appsettings.py)
   function viewPrefsApp() {
     return later(apiReady.then(() => window.pywebview.api.get_settings()), prefsPage, "Loading your preferences…");
@@ -266,8 +266,7 @@
         tagged(prefGroup("pf-dl", "Downloading", "How phoenixmp3 gets music from YouTube.",
           pref("Pause between songs", "A wait after each song avoids blocking. With no wait, YouTube can start refusing downloads after 50 or so songs.",
             h("div", { class: "range" }, h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs",
-              oninput: e => { pauseOut.textContent = pauseText(+e.target.value); }, onchange: e => save({ pause: +e.target.value }).catch(() => {}) }), pauseOut)),
-          pref("Playlist files", "Writes an .m3u8 for each synced playlist when you update them, and for YouTube playlist links you paste. Playlists saved in the Playlist Builder are always files.", sw("playlist_files", "plf"))), "downloads"),
+              oninput: e => { pauseOut.textContent = pauseText(+e.target.value); }, onchange: e => save({ pause: +e.target.value }).catch(() => {}) }), pauseOut))), "downloads"),
         prefGroup("pf-fix", "Fixing matches", "Songs MusicBrainz couldn't match, and the fields you've set yourself.",
           pref("Songs without a match", "Songs MusicBrainz couldn't match keep YouTube's tags. Downloads already ask again when MusicBrainz didn't answer; this checks them all now.", matchCheck()),
           pref("Set by hand", "Fields you change in Edit (the pencil on a song's row, or Edit on an album) stay as you set them, and so do the tags of music you imported. Unlock them and phoenixmp3 works them out again.", handEdits())),
@@ -332,8 +331,7 @@
           pref("Listen for vocals and instruments", "Hears singing, rapping, acoustic or electronic instruments and a dance beat, on your computer.", sw("sound_listen", "sndListen"))),
         prefGroup("pf-dl", "Downloading", "How phoenixmp3 gets music from YouTube.",
           pref("Pause between songs", "A wait after each song avoids blocking.", h("div", { class: "range" },
-            h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs", oninput: e => { s.pause = +e.target.value; pauseOut.textContent = s.pause + " s"; }, onchange: saved }), pauseOut)),
-          pref("Playlist files", "Writes an .m3u8 for each synced playlist.", sw("playlist_files", "plf"))),
+            h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs", oninput: e => { s.pause = +e.target.value; pauseOut.textContent = s.pause + " s"; }, onchange: saved }), pauseOut))),
         prefGroup("pf-fix", "Fixing matches", "Songs MusicBrainz couldn't match, and the fields you've set yourself.",
           pref("Songs without a match", "Looks every unmatched song up again.", h("button", { class: "btn", type: "button", onclick: () => toast("Would check unmatched songs") }, icon("refresh"), "Check Songs"))),
         prefGroup("pf-genres", "Genres", null,

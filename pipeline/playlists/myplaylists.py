@@ -7,11 +7,15 @@
 # YouTube playlist; a Spotify / Apple Music one is read like a pasted link (servicelinks.py) and
 # compared with what its last update found (missedsongs.known_places). update_jobs() turns an
 # Update into downloads: one "playlists" job for the YouTube ones, a "service" job per other link.
+# Each one is either kept as a playlist (Update writes its .m3u8, it's in the sidebar) or only for
+# downloading its songs: the second kind's links are in settings.json's playlists_songs_only
+# (songs_only(), set_keep()); playlistdelete.py deletes one, with or without its songs.
 import json
 import threading
 
 import core
 import installdir
+from app_backend import appsettings
 from music_finding import missedsongs, servicelinks
 
 TITLES = installdir.PIPELINE / "cache" / "playlist-titles.json"   # YouTube's names, for unnamed playlists
@@ -59,9 +63,43 @@ def _remember_title(url: str, title: str) -> None:
             pass   # only a nicer name; the next check tries again
 
 
+def songs_only(s: dict | None = None, urls=None) -> set[str]:
+    """The synced playlists that are only for downloading. Never chosen yet (older settings): the one
+    switch Preferences had before, Playlist files, for every saved playlist (urls, else playlists.txt's)."""
+    s = s if s is not None else core.load_settings()
+    chosen = s.get("playlists_songs_only")
+    if chosen is None:
+        return set() if s.get("playlist_files") else set(urls if urls is not None else (p["url"] for p in _read()))
+    return {u for u in chosen if isinstance(u, str)}
+
+
+def keeps(url: str, s: dict | None = None) -> bool:
+    """Whether Update writes this synced playlist's file (it's kept as a playlist in the app)."""
+    return url not in songs_only(s)
+
+
 def read() -> list[dict]:
-    """[{"name", "url", "named"}] in file order. A playlist without its own "# Name" line shows
-    YouTube's title (once it has been checked), else "Playlist N"."""
+    """[{"name", "url", "named", "keep"}] in file order. A playlist without its own "# Name" line shows
+    YouTube's title (once it has been checked), else "Playlist N"; keep = kept as a playlist."""
+    out = _read()
+    only = songs_only(urls=[p["url"] for p in out])
+    return [{**p, "keep": p["url"] not in only} for p in out]
+
+
+def set_keep(url, keep) -> list[dict]:
+    """Keep a synced playlist as a playlist, or use it only for downloading its songs."""
+    if not isinstance(keep, bool):
+        raise ValueError("say whether to keep it as a playlist")
+    with _lock:
+        urls = [p["url"] for p in _read()]
+        if url not in urls:
+            raise ValueError("that playlist isn't in Synced Playlists")
+        only = songs_only(urls=urls)
+        appsettings.set_songs_only((only - {url}) if keep else (only | {url}))
+    return read()
+
+
+def _read() -> list[dict]:
     out, label, titles = [], None, _titles()
     for line in _lines():
         s = line.strip()
@@ -108,8 +146,10 @@ def update_jobs(urls: list[str]) -> list[dict]:
             + [{"kind": "service", "url": u, "synced": True} for u in urls if is_service(u)])
 
 
-def add(url, name) -> list[dict]:
+def add(url, name, keep: bool = True) -> list[dict]:
     url = _check_url(url)
+    if not isinstance(keep, bool):
+        raise ValueError("say whether to keep it as a playlist")
     name = name.strip() if isinstance(name, str) else ""
     if name and (len(name) >= MAX_NAME or not name.isprintable() or "http" in name or "playlist" in name.lower()):
         # the same rules as reading names back, so the name isn't lost on the next read
@@ -120,7 +160,9 @@ def add(url, name) -> list[dict]:
             raise ValueError("that playlist is already in Synced Playlists")
         while lines and not lines[-1].strip():
             lines.pop()
+        only = songs_only(urls=[p["url"] for p in _read()])   # chosen now, so an older default doesn't decide it
         _write(lines + [""] + ([f"# {name}"] if name else []) + [url])
+        appsettings.set_songs_only((only - {url}) if keep else (only | {url}))
     return read()
 
 
@@ -134,7 +176,9 @@ def remove(url) -> list[dict]:
         if at is None:
             raise ValueError("that playlist isn't in Synced Playlists")
         start = at - 1 if at and _label(lines[at - 1]) else at   # its name line goes too
+        only = songs_only(urls=[p["url"] for p in _read()])
         _write(lines[:start] + lines[at + 1:])
+        appsettings.set_songs_only(only - {url.strip()})
     return read()
 
 

@@ -36,7 +36,7 @@ def check(run, job: dict) -> dict:
         entries = [e for e in (data.get("entries") or [data]) if e and e.get("id")]
         songs.update({e["id"]: {"title": e.get("title"), "artist": e.get("channel") or e.get("uploader"),
                                 "duration": e.get("duration")} for e in entries})
-        plists.append({"title": data.get("title") or "Playlist", "ids": [e["id"] for e in entries]})
+        plists.append({"title": data.get("title") or "Playlist", "ids": [e["id"] for e in entries], "url": url})
         fresh = [e for e in entries if e["id"] not in have | dead and e["id"] not in new_ids]
         run._log(f"  {name}: {len(fresh)} new of {len(entries)}{core.dead_note(entries, dead)}")
         for e in fresh:

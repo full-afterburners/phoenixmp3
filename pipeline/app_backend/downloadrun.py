@@ -1251,8 +1251,8 @@ class DownloadRun:
                 if not targets and not core.raw_songs():   # nothing to download or tag: skip those steps
                     for k in ("download", "clean", "tag", "albums", "genres", "sound"):
                         self._step(k, "skipped")
-                    if s["playlist_files"] and plists:
-                        playlistrun.write_files(self, s, plists)
+                    if _with_files(job, plists, s):
+                        playlistrun.write_files(self, s, _with_files(job, plists, s))
                     result = "done"
                     self._set(summary="Up to date: no new songs")
                     return
@@ -1313,7 +1313,7 @@ class DownloadRun:
             if job["kind"] == "service":   # each place's video (re-uploads included, earlier picks kept)
                 ids = missedsongs.remember_list(job["urls"][0], job["list"], dict(get))
                 if job["list"]["kind"] == "playlist" and any(ids):
-                    plists = [{"title": job["list"]["title"], "ids": [v for v in ids if v]}]
+                    plists = [{"title": job["list"]["title"], "ids": [v for v in ids if v], "url": job["urls"][0]}]
             if job["kind"] == "album":
                 t = job["tracks"]
                 # no recording id (rare): it still downloads, beets tags it the usual way
@@ -1327,8 +1327,8 @@ class DownloadRun:
             tagged = self._tag(s, run_cfg, preset, keep=s["keep_tags"] and job["kind"] == "import")
             if imported:
                 importfolder.relink(imported["links"])   # playlist files follow songs replaced by better copies
-            if plists and s["playlist_files"]:
-                playlistrun.write_files(self, s, plists)
+            if _with_files(job, plists, s):
+                playlistrun.write_files(self, s, _with_files(job, plists, s))
             core.clean_raw()
             with self._lock:
                 for x in self._state["songs"]:
@@ -1372,14 +1372,27 @@ class DownloadRun:
             core.runlog(f"  couldn't back up the library into the music folder ({type(e).__name__}: {e})")
 
 
+def _with_files(job: dict, plists: list[dict] | None, s: dict) -> list[dict]:
+    """The playlists a job writes files for: a synced playlist's only when it's kept as a playlist
+    (myplaylists.keeps; one only for downloading gets none), a pasted playlist link's always."""
+    if not plists:
+        return []
+    if job["kind"] == "playlists" or job.get("synced"):
+        only = myplaylists.songs_only(s)
+        return [p for p in plists if p.get("url") not in only]
+    return plists
+
+
 def _first_step(key: str, name: str, job: dict, s: dict) -> dict:
     """A step as a job starts: "Find" is "Check" for playlists, links don't search, and only
-    playlist updates and pasted playlist links write playlist files (when Preferences say so)."""
+    pasted playlist links and synced playlists kept as playlists write playlist files."""
     playlists = job["kind"] == "playlists"
     has_lists = (playlists or (job["kind"] == "links" and any("list=" in u for u in job.get("urls") or []))
                  or (job["kind"] == "service" and job["what"] == "playlist"))
+    if has_lists and (playlists or job.get("synced")):   # synced: only if one of them is kept as a playlist
+        has_lists = bool(_with_files(job, [{"url": u} for u in job.get("urls") or []], s))
     skipped = ((key == "find" and job["kind"] == "links")
-               or (key == "lists" and not (has_lists and s.get("playlist_files")))
+               or (key == "lists" and not has_lists)
                or (key == "download" and job["kind"] in ("import", "scan"))
                or (key in ("clean", "lists") and job["kind"] == "scan")
                or (job["kind"] in ("rematch", "auto", "fix") and key in ("find", "download", "clean", "lists"))

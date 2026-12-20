@@ -3,6 +3,8 @@
   import { $, IN_APP, L, apiReady, artistOf, errText, h, head, icon, mins, norm, placeholder, plural, sheet, toast } from "./core.js";
   import { go, refresh, route } from "./router.js";
   import { playBtn, playOnDouble, playSongs } from "./albums.js";
+  import { reloadLibrary } from "./genres.js";
+  import { ctxMenu } from "./playlist-menu.js";
   import { later, sep } from "./get-music.js";
   import { startDownload } from "./downloads.js";
   import { startRun } from "./activity.js";
@@ -21,7 +23,15 @@
       frag.append(h("h2", { class: "section-title" }, "Playlist Files"), playlistFilesSection());
       return frag;
     }
-    frag.append(h("div", { class: "plist", id: "plist" }, L.playlists.map(plCard)));
+    // each one is kept as a playlist (Update writes its file, it's in the sidebar) or only for downloading its songs
+    const kept = L.playlists.filter(p => p.keep !== false), only = L.playlists.filter(p => p.keep === false);
+    frag.append(h("div", { id: "plist" },
+      kept.length ? [h("h2", { class: "section-title" }, "Kept as Playlists"),
+        h("p", { class: "note", style: "margin:-6px 0 12px" }, "Update downloads their new songs and keeps each one as a playlist in the app."),
+        h("div", { class: "plist" }, kept.map(plCard))] : null,
+      only.length ? [h("h2", { class: "section-title" }, "Just for Downloading"),
+        h("p", { class: "note", style: "margin:-6px 0 12px" }, "Update downloads their new songs into your library. They aren't playlists in the app."),
+        h("div", { class: "plist" }, only.map(plCard))] : null));
     frag.append(h("p", { class: "note", style: "margin-top:16px" }, "Songs YouTube no longer plays are swapped for another upload of the same song when one exists (same artist, same version, within 10 seconds)."));
     frag.append(h("h2", { class: "section-title" }, "Playlist Files"), h("p", { class: "note", style: "margin:-6px 0 12px" }, "Every playlist in your music folder's Playlists, yours and the synced ones. Click one to see its songs."), playlistFilesSection());
     if (!plChecking && L.playlists.some(p => !plChecks.has(p.url))) checkPlaylists();
@@ -40,11 +50,37 @@
     const mos = thumbs.length >= 4 ? h("div", { class: "pmos" }, thumbs.slice(0, 4).map(t => h("img", { src: t, alt: "", loading: "lazy" })))
       : thumbs.length ? h("div", { class: "pmos one" }, h("img", { src: thumbs[0], alt: "" })) : h("div", { class: "pmos" }, placeholder(p.name, "art-ph"));
     const file = fileFor(p.name, ready ? c.title : "");
-    return h("div", { class: "pcard", "data-url": p.url }, mos,
+    // Delete sits in a menu ("⋯", or right-click the card): the cards are narrow. What it's for is the card's switch.
+    const more = e => ctxMenu(e, p.name, [
+      ["Delete…", () => deletePlaylistSheet({ url: p.url }, p.name), "Just the playlist, or the playlist and its songs"]]);
+    return h("div", { class: "pcard", "data-url": p.url, oncontextmenu: more }, mos,
       h("div", {}, file ? h("a", { class: "pcard-name", href: plFileHref(file.name), title: "See its songs" }, h("b", {}, p.name)) : h("b", {}, p.name), h("p", { class: "note", title: ready ? c.title : "" }, desc),
-        h("div", { class: "row" }, status,
+        h("div", { class: "row" }, status),
+        keepSwitch(p),
+        h("div", { class: "row pc-acts" },
           h("button", { class: "btn ghost small", type: "button", onclick: () => startDownload({ kind: "playlists", urls: [p.url] }) }, "Update"),
-          h("button", { class: "btn ghost small", type: "button", onclick: () => removePlaylistSheet(p) }, "Remove"))));
+          h("button", { class: "btn ghost small pc-more", type: "button", title: "Delete…", "aria-label": `More for ${p.name}`, "aria-haspopup": "menu", onclick: more }, "⋯"))));
+  }
+  // on = Update keeps it as a playlist in the app (its file, the sidebar); off = Update only downloads its songs.
+  // Off sends its file to the Recycle Bin but no song goes, so it has no confirm sheet: on again rebuilds the file.
+  function keepSwitch(p) {
+    const on = p.keep !== false;
+    const box = h("input", { type: "checkbox", role: "switch", class: "pc-keep", checked: on, "aria-label": `Keep ${p.name} as a playlist in the app`,
+      onchange: e => { e.target.disabled = true; (e.target.checked ? keepAsPlaylist(p) : downloadOnly(p)); } });
+    return h("label", { class: "pc-switch", title: on ? "Update downloads its songs and keeps it as a playlist in the app. Switch off to only download its songs."
+      : "Update only downloads its songs. Switch on to make it a playlist in the app again." },
+      h("span", { class: "switch" }, box, h("span", {})), h("span", {}, "Playlist in the app"));
+  }
+  function downloadOnly(p) {
+    apiReady.then(() => window.pywebview.api.set_playlist_keep(p.url, false)).then(list => {
+      plFiles = null; playlistsChanged(list); toast(`${p.name} is just for downloading now: its songs stay in your library`);
+    }, e => { toast(`Couldn't change it (${errText(e)})`); route(); });
+  }
+  function keepAsPlaylist(p) {   // its file comes with the next Update, so one starts now
+    apiReady.then(() => window.pywebview.api.set_playlist_keep(p.url, true)).then(list => {
+      playlistsChanged(list); toast(`${p.name} is kept as a playlist: updating it to make its playlist`);
+      startDownload({ kind: "playlists", urls: [p.url] });
+    }, e => { toast(`Couldn't change it (${errText(e)})`); route(); });
   }
   function checkPlaylists() {   // one at a time (each asks YouTube), each card redrawn as its answer comes
     plChecking = true;
@@ -63,12 +99,12 @@
   }
   export function drawNavPlaylists() {
     // a synced playlist opens its file when Update has written one (its YouTube title or your label)
-    $("navPlaylists").replaceChildren(...L.playlists.map(p => { const f = fileFor(p.name, plChecks.get(p.url)?.title);
+    $("navPlaylists").replaceChildren(...L.playlists.filter(p => p.keep !== false).map(p => { const f = fileFor(p.name, plChecks.get(p.url)?.title);
       return h("a", { href: f ? plFileHref(f.name) : "#playlists", "data-addon": "synced" }, icon("list"), p.name); }));
     if (plFiles === null && IN_APP) { plFiles = []; loadPlFiles(); }
   }
   function redrawCard(p) {
-    const old = [...document.querySelectorAll("#plist .pcard")].find(x => x.dataset.url === p.url);
+    const old = [...document.querySelectorAll("#plist .pcard")].find(x => x.dataset.url === p.url);   // in either group
     if (old) old.replaceWith(plCard(p));
   }
   function playlistsChanged(list) { L.playlists = list; refresh(); }
@@ -76,27 +112,56 @@
     const url = h("input", { type: "url", id: "plUrl", placeholder: "https://music.youtube.com/playlist?list=… or open.spotify.com/playlist/…", autocomplete: "off" });
     const name = h("input", { type: "text", id: "plName", placeholder: "Gym", maxlength: 39, autocomplete: "off" });
     const err = h("p", { class: "err", role: "alert" });
+    const mode = (value, title, note, on) => h("label", { class: "pl-mode" }, h("input", { type: "radio", name: "plMode", value, checked: on }),
+      h("span", {}, h("b", {}, title), h("small", {}, note)));
+    const modes = h("fieldset", { class: "pl-modes" }, h("legend", {}, "What's it for?"),
+      mode("keep", "Keep it as a playlist", "Its songs download and it's a playlist in the app, in the sidebar and as a file other players can use", true),
+      mode("songs", "Just download its songs", "Its new songs come into your library; no playlist in the app", false));
     const save = h("button", { class: "btn primary", type: "button", id: "plSave", onclick: () => {
       save.disabled = true; err.textContent = "";
-      apiReady.then(() => window.pywebview.api.add_playlist(url.value.trim(), name.value.trim()))
+      const keep = modes.querySelector("input:checked").value === "keep";
+      apiReady.then(() => window.pywebview.api.add_playlist(url.value.trim(), name.value.trim(), keep))
         .then(list => { close(); playlistsChanged(list); toast(`Added ${name.value.trim() || "the playlist"}`); },
           e => { err.textContent = `Couldn't add it: ${errText(e)}`; save.disabled = false; });
     } }, "Add");
     const close = sheet("Add a playlist", h("h3", {}, "Add a Playlist"),
-      h("p", { class: "note" }, "Update downloads the songs in it you don't have yet. It stays saved in playlists.txt."),
+      h("p", { class: "note" }, "Update downloads the songs in it you don't have yet. It stays saved in playlists.txt; you can change what it's for later."),
       h("p", { class: "note" }, "Spotify and Apple Music songs are looked for on YouTube Music. The playlist has to be public (on Apple Music, shared), and only its first 100 songs can be read."),
       h("label", { class: "field" }, "YouTube, Spotify or Apple Music playlist link", url),
-      h("label", { class: "field" }, "Name (optional)", name), err,
+      h("label", { class: "field" }, "Name (optional)", name), modes, err,
       h("div", { class: "row" }, save, h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
     [url, name].forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") save.click(); }));
   }
-  function removePlaylistSheet(p) {
-    const close = sheet("Remove a playlist", h("h3", {}, `Remove ${p.name}?`),
-      h("p", { class: "note", style: "margin-top:6px" }, "It comes out of Synced Playlists. Songs you downloaded from it stay in your library."),
-      h("div", { class: "row" },
-        h("button", { class: "btn primary", type: "button", onclick: () => window.pywebview.api.remove_playlist(p.url)
-          .then(list => { close(); plChecks.delete(p.url); playlistsChanged(list); toast(`Removed ${p.name}`); }, e => toast(`Couldn't remove it (${errText(e)})`)) }, "Remove"),
-        h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
+  // Delete a playlist (a synced card: {url}; a playlist file, synced or yours: {file}): just the playlist, or the
+  // playlist and its songs, except songs also in another playlist (playlists/playlistdelete.py)
+  function deletePlaylistSheet(target, name) {
+    if (!IN_APP) { toast(`Would offer to delete ${name}, with or without its songs (mockup)`); return; }
+    const body = h("div", {}, h("p", { class: "note" }, "Reading the playlist…"));
+    const close = sheet("Delete a playlist", h("h3", {}, `Delete ${name}?`), body,
+      h("div", { class: "row" }, h("button", { class: "btn ghost", type: "button", onclick: () => close() }, "Cancel")));
+    const run = (withSongs, btn) => {
+      body.querySelectorAll("button").forEach(b => { b.disabled = true; }); btn.textContent = "Deleting…";
+      apiReady.then(() => window.pywebview.api.delete_playlist(target, withSongs)).then(r => {
+        close(); plFiles = null; if (target.url) plChecks.delete(target.url);
+        toast(!withSongs ? `Deleted ${r.name}. Its songs are still in your library`
+          : `Deleted ${r.name} and ${plural(r.deleted, "song")}${r.kept ? ` (${r.kept} kept: in another playlist)` : ""}${r.failed.length ? `; ${r.failed.length} couldn't be moved (open in a player?)` : ""}. They're in the Recycle Bin`);
+        if (location.hash.startsWith("#playlist-")) go("playlists");
+        reloadLibrary();
+      }, e => { close(); toast(`Couldn't delete it (${errText(e)})`); });
+    };
+    apiReady.then(() => window.pywebview.api.playlist_delete_plan(target)).then(p => {
+      if (!body.isConnected) return;
+      const what = p.synced ? (p.file ? "It stops syncing and its playlist file goes to the Recycle Bin." : "It stops syncing.") : "Its playlist file goes to the Recycle Bin.";
+      const just = h("button", { class: "btn", type: "button", id: "delPlaylistOnly", onclick: e => run(false, e.currentTarget) }, "Just the Playlist");
+      const all = p.deletes ? h("button", { class: "btn primary danger", type: "button", id: "delPlaylistSongs", onclick: e => run(true, e.currentTarget) },
+        `The Playlist and ${plural(p.deletes, "Song")}`) : null;
+      body.replaceChildren(
+        h("div", { class: "pl-choice" }, just, h("p", { class: "note" }, `${what} Its ${plural(p.songs, "song")} stay in your library.`)),
+        h("div", { class: "pl-choice" }, all || h("b", {}, "Its songs stay"),
+          h("p", { class: "note" }, p.deletes
+            ? `${what} ${plural(p.deletes, "song")} go to the Recycle Bin and leave your library.${p.kept ? ` ${p.kept} ${p.kept === 1 ? "stays" : "stay"}: also in another playlist.` : ""}`
+            : p.songs ? `Every one of its songs is also in another playlist, so none would be deleted.` : "None of its songs are in your library.")));
+    }, e => body.replaceChildren(h("p", { class: "err" }, `Couldn't read it: ${errText(e)}`)));
   }
 
 
@@ -130,6 +195,7 @@
         h("button", { class: "btn primary", type: "button", id: "plPlay", disabled: !songs.length, onclick: () => playSongs(songs.map(s => s.id)) }, icon("play"), "Play"),
         h("button", { class: "btn", type: "button", id: "plEdit", title: r.synced ? "Update rewrites this file, so the builder works on your own copy" : "Open it in the Playlist Builder to change it",
           onclick: () => editInBuilder(r.name) }, icon("list"), r.synced ? "Open a Copy in the Builder" : "Edit in Playlist Builder"),
+        h("button", { class: "btn ghost", type: "button", id: "plDelete", onclick: () => deletePlaylistSheet({ file: r.name }, r.name) }, "Delete…"),
         h("a", { class: "btn ghost", href: "#playlists", "data-addon": "synced" }, "All Playlists")),
       songs.length ? h("table", { class: "tbl", id: "plSongs" },
         h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "Artist"), h("th", {}, "Album"), h("th", { class: "time" }, "Time"))),
@@ -144,7 +210,7 @@
     const box = h("div", { class: "plist", id: "plFiles" }, h("p", { class: "note" }, "Reading your playlist files…"));
     loadPlFiles().then(list => {
       if (!box.isConnected) return;
-      if (!list.length) { box.replaceChildren(h("p", { class: "note" }, "No playlist files yet. Save one from the Playlist Builder, or turn on Playlist files in Preferences so Update writes them.")); return; }
+      if (!list.length) { box.replaceChildren(h("p", { class: "note" }, "No playlist files yet. Save one from the Playlist Builder, or keep a synced playlist as a playlist and Update writes its file.")); return; }
       box.replaceChildren(...list.map(f => h("a", { class: "pcard plf", href: plFileHref(f.name) }, h("div", { class: "pmos" }, placeholder(f.name, "art-ph")),
         h("div", {}, h("b", {}, f.name), h("p", { class: "note" }, sep(plural(f.songs, "song"), f.synced ? "synced" : "yours"))))));
     });

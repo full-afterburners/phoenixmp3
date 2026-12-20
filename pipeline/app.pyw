@@ -72,7 +72,7 @@ try:
     from library_management import librarymove  # noqa: E402
     from playlists import localplaylists  # noqa: E402
     from music_finding import missedsongs  # noqa: E402
-    from playlists import myplaylists  # noqa: E402
+    from playlists import myplaylists, playlistdelete  # noqa: E402
     from playlists import playlistmap  # noqa: E402
     from sound_measuring import playlist as sound_playlist  # noqa: E402
     from sound_measuring import shape as sound_shape  # noqa: E402
@@ -562,11 +562,36 @@ class Api:
 
     # ---------- Synced Playlists ----------
 
-    def add_playlist(self, url: str, name: str) -> list:
-        return _logged("adding a playlist", myplaylists.add, url, name)
+    def add_playlist(self, url: str, name: str, keep: bool = True) -> list:
+        return _logged("adding a playlist", myplaylists.add, url, name, keep)
 
-    def remove_playlist(self, url: str) -> list:
-        return _logged("removing a playlist", myplaylists.remove, url)
+    def set_playlist_keep(self, url: str, keep: bool) -> list:
+        """A synced playlist kept as a playlist, or only for downloading its songs (its playlist file goes to
+        the Recycle Bin; the page's Update writes one again for a playlist kept)."""
+        def change():
+            out = myplaylists.set_keep(url, keep)
+            if keep is False:
+                playlistdelete.drop_file(url)
+            return out
+        with self._busy:
+            if self._downloads.running():
+                raise ValueError("a download is running; change it when it's finished")
+            return _logged("changing what a playlist is for", change)
+
+    def playlist_delete_plan(self, target: dict) -> dict:
+        """What deleting a playlist would do: its songs, and how many stay for being in another playlist."""
+        p = _logged("reading a playlist to delete", playlistdelete.plan, target)
+        return {k: v for k, v in p.items() if k != "deletes"} | {"deletes": len(p["deletes"])}
+
+    def delete_playlist(self, target: dict, with_songs: bool) -> dict:
+        """Deletes a playlist (a synced one stops syncing), with its songs if asked. Not while a download or
+        a genre re-file changes the library."""
+        with self._busy:
+            if self._downloads.running():
+                raise ValueError("a download is running; delete when it's finished")
+            if self._refile.running():
+                raise ValueError("genres are being re-filed; delete when that's finished")
+            return _logged("deleting a playlist", playlistdelete.delete, target, with_songs)
 
     def check_playlist(self, url: str) -> dict:
         """New songs in one saved playlist (yt-dlp lists it; nothing downloads)."""

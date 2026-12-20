@@ -109,6 +109,12 @@ save it. Playlists are saved as .m3u8 files in the Playlists folder inside your 
 players can use them too. Synced Playlists lists every playlist file under Playlist Files, and you can
 play or edit any of them.
 
+Each synced playlist is either **kept as a playlist** (Update downloads its new songs and keeps it as a
+playlist in the app and the sidebar) or **just for downloading** (its songs come into your library, and that's
+all). Add Playlist asks which; the "Playlist in the app" switch on its card changes it any time (off sends its playlist file to the Recycle Bin, your songs stay; on again rebuilds it with the next Update). **Delete…** (on a card, or
+on any playlist's page, yours too) asks whether to delete just the playlist or the playlist and its songs.
+Songs that are also in another playlist always stay, and deleted songs go to the Recycle Bin.
+
 ## Fixing tags
 
 To fix a song's tags yourself, click the pencil on its row (or Edit on an album page, or tick

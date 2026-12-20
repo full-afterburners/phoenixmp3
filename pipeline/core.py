@@ -71,7 +71,9 @@ DEFAULTS = {
     "square_art": True,
     "file_art_size": 500,     # px of the cover copied into music files (FILE_ART_SIZES; cover_art/coverart.py)
     "art_keep": 1200,         # px of the full-size covers the app keeps (ART_KEEP_SIZES; 0 = the original)
-    "playlist_files": False,
+    "playlist_files": False,  # before 2026-12-19: one switch for every synced playlist; now only read once, when
+                              # playlists_songs_only was never set (myplaylists.songs_only)
+    "playlists_songs_only": None,  # synced playlists only for downloading (no playlist file): their links
     "replaygain": False,
     "keep_tags": True,        # Import a Folder / Scan Music Folder: the files' own tags stay, gaps get filled
     "sound_listen": True,     # sound_measuring.step also hears each whole song (sound_measuring.listen, ~0.5-0.8 s a song)

@@ -33,7 +33,7 @@ WALL_SPEEDS = (12, 24, 48)   # Wall Show drift in px a second: Slow / Medium / F
 DEFAULT_WALL_SPEED = 24
 CHOICES = {"format": ("aac", "mp3"), "layout": ("flat", "folders")}
 SIZES = {"file_art_size": core.FILE_ART_SIZES, "art_keep": core.ART_KEEP_SIZES}   # cover sizes in px (cover_art/coverart.py)
-SWITCHES = ("square_art", "playlist_files", "replaygain", "keep_tags", "sound_listen",
+SWITCHES = ("square_art", "replaygain", "keep_tags", "sound_listen",
             "addon_downloads", "addon_search", "addon_synced", "addon_sound")   # addons.KEYS
 MAX_PAUSE = 30
 NEW_DOWNLOADS = "Downloads"   # a new library's downloads folder, inside the music folder
@@ -113,6 +113,14 @@ def save(changes) -> dict:
             raise ValueError(f"can't set {key} to {value!r}")
     core.save_settings(s)
     return get()
+
+
+@_locked
+def set_songs_only(urls) -> None:
+    """Which synced playlists are only for downloading (myplaylists.set_keep / add / remove)."""
+    s = core.load_settings()
+    s["playlists_songs_only"] = sorted({u for u in urls if isinstance(u, str)})
+    core.save_settings(s)
 
 
 def _new_id() -> str:
