@@ -110,12 +110,16 @@ for (const v of ["wall", "grid", "boxes"]) {
     const got = await js(`(() => { const bins = document.querySelectorAll('.rb-bin'), full = [...bins].filter(b => b.querySelector('.rb-rec'));
       return { bins: bins.length, full: full.length, recs: document.querySelectorAll('.rb-rec').length }; })()`);
     check("Record Boxes draws its compartments, records only near the middle", got.bins > 0 && got.full > 0 && got.full <= 5 && got.recs <= 5 * 18, JSON.stringify(got));
+    // keys are ignored while a sheet is open on purpose, and Look Again opens one at start when songs wait there
+    await js(`[...document.querySelectorAll('.sheet-back')].forEach(b => b.closeSheet())`);
+    await sleep(100);
+    const openSheet = await js(`document.querySelector('.sheet-back h3')?.textContent || (document.querySelector('.sheet-back') ? 'a sheet' : '')`);
     const at = await js(`+document.querySelector('.rb-scrub input').value`);
     await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`);
     await sleep(100);
     const now = await js(`+document.querySelector('.rb-scrub input').value`);
     const max = await js(`+document.querySelector('.rb-scrub input').max`);
-    check("the down arrow flips to the next record", now === at + 1 || (at === max && now === at), `${at} -> ${now} of ${max}`);
+    check("the down arrow flips to the next record", now === at + 1 || (at === max && now === at), `${at} -> ${now} of ${max}${openSheet ? `, open: ${openSheet}` : ""}`);
     await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))`);
   }
 }
