@@ -105,3 +105,8 @@ def test_download_retry_rows():
 def test_full_size_covers():
     # a sandbox library of 7 live songs (only read); Cover Art Archive + YouTube thumbnails
     _run("cover-art/art_test.py")
+
+
+def test_playlist_switch_and_delete():
+    # a real Update and real deletes, in its own window sandbox (dev/playlist-modes/run.py builds and removes it)
+    _run("playlist-modes/run.py", cwd="script")

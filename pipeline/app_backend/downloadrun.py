@@ -46,6 +46,7 @@ import collections
 import datetime
 import json
 import re
+import sqlite3
 import subprocess
 import threading
 import time
@@ -264,6 +265,21 @@ def _job_key(job: dict) -> str:
                        "folder": job.get("folder"), "every": job.get("every"), "root": job.get("root"), "files_only": job.get("files_only"),
                        "all": job.get("all"),
                        "release": (job.get("release") or {}).get("id"), "request": job.get("request")}, sort_keys=True)
+
+
+def songs_to_write(since: float, db: Path = core.LIBRARY_DB) -> bool:
+    """Whether the job added songs `beet write` would write: added since it started, not music you put in the
+    folder. Without any, beets answers "No matching items to write." and exits 1 (an Update with no new songs,
+    every Scan). The library is opened read-only, so a missing one is never created."""
+    if not Path(db).is_file():
+        return False
+    con = sqlite3.connect(f"file:{Path(db).as_posix()}?mode=ro", uri=True)
+    try:
+        return con.execute("select exists (select 1 from items i where i.added >= ? and not exists (select 1 from "
+                           "item_attributes a where a.entity_id = i.id and a.key = 'phx_origin' and a.value = ?))",
+                           (since, core.ORIGIN_YOURS)).fetchone()[0] == 1
+    finally:
+        con.close()
 
 
 def step_name(cmd: list[str]) -> str:
@@ -1047,7 +1063,7 @@ class DownloadRun:
         self._step("genres", "active", 0, n_new)
         self._set(now="Genres from Last.fm")
         self._stream([core.PY, "-m", "genre_filing.fillgenres", run_cfg], self._counted("genres", ("genre:",)))
-        if s["replaygain"] and since:
+        if s["replaygain"] and since and songs_to_write(since):
             # beets doesn't always write the loudness values into files it couldn't match. This run's songs
             # only: a library-wide write rewrote every MP3 each time, since ID3v2.3 (for older players) has no
             # artist-sort frame and the sort name never "matched" the file

@@ -1,5 +1,6 @@
 # Searches MusicBrainz so albums and songs can be downloaded without a YouTube
-# link. MusicBrainz says what to get (the real track list, order and lengths);
+# link. MusicBrainz says what to get (the real track list, order and lengths; a
+# length an edition lacks comes from the same song on another edition);
 # findtracks.py then finds each track on YouTube Music. Goes through beets'
 # MusicBrainz client, which keeps to MusicBrainz's rate limit.
 #
@@ -19,6 +20,7 @@
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter
 
 from beets import config
@@ -183,6 +185,47 @@ def default_edition(rows: list[dict]) -> str | None:
     return pick["id"]
 
 
+def same_song_key(title: str | None) -> str:
+    """A title as the same song on another edition would have it: lower case, letters and digits only, notes in
+    brackets without a version word dropped ("Jamaica Farewell (Based On Traditional Aire)" = "Jamaica Farewell"),
+    version words kept ("... (Live)" stays its own song)."""
+    kept = re.sub(r"[(\[][^()\[\]]*[)\]]", lambda m: m.group(0) if VERSION.search(m.group(0)) else " ", title or "")
+    return re.sub(r"[^\w]+", "", unicodedata.normalize("NFKD", kept).lower())
+
+
+def borrow_lengths(api, group_id: str | None, release_id: str, out: list[dict]) -> None:
+    """Fills the lengths MusicBrainz lacks on this release and its recordings from the same song on another edition
+    of the album: the same position on an edition with as many tracks first, else the middle of the matches. A
+    track without a length can't be matched to the album's YouTube playlist, and a live take could pass for it.
+    One browse (the first PAGE editions, with their tracks); if MusicBrainz doesn't answer, they stay missing."""
+    if not group_id or all(t["length"] for t in out):
+        return
+    try:
+        others = browse_all(api, "release", max_pages=1, inc="recordings", **{"release-group": group_id})
+    except Exception as e:   # not fatal: the download goes on as before, asking the user to confirm those songs
+        print(f"note: couldn't read the album's other editions for lengths ({' '.join(str(e).split())[:150]})", file=sys.stderr)
+        return
+    same_count, by_key = {}, {}
+    for r in others:
+        if r.get("id") == release_id:
+            continue
+        flat = [t for m in r.get("media") or [] if not VIDEO_MEDIA.search(m.get("format") or "") for t in m.get("tracks") or []]
+        for i, t in enumerate(flat):
+            ms = t.get("length") or (t.get("recording") or {}).get("length")
+            if not ms:
+                continue
+            key = same_song_key(t.get("title") or (t.get("recording") or {}).get("title"))
+            by_key.setdefault(key, []).append(ms)
+            if len(flat) == len(out):
+                same_count.setdefault((i, key), ms)
+    for i, t in enumerate(out):
+        if t["length"]:
+            continue
+        key = same_song_key(t["title"])
+        ms = same_count.get((i, key)) or (sorted(by_key[key])[len(by_key[key]) // 2] if by_key.get(key) else None)
+        t["length"] = seconds(ms)
+
+
 def tracks(api, release_id: str) -> dict:
     rel = api.get_release(release_id, includes=["recordings", "artist-credits", "release-groups"])
     group = rel.get("release_group") or {}
@@ -198,6 +241,7 @@ def tracks(api, release_id: str) -> dict:
                 "artist": credit(track_credit) or album_artist, "artist_names": names(track_credit),
                 "length": seconds(t.get("length") or rec.get("length")), "recording_id": rec.get("id"),
             })
+    borrow_lengths(api, group.get("id"), rel["id"], out)
     return {"release": {
         "id": rel["id"], "group_id": group.get("id"),
         # The release group title is the plain album name, without "(Deluxe Edition)" etc.,
