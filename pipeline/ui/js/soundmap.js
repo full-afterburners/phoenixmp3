@@ -4,7 +4,7 @@
   import { IN_APP, L, apiReady, cover } from "./core.js";
   import { FAMILY_HUE } from "./genres.js";
   import { PL } from "./builder.js";
-  import { MAP, mapTarget } from "./explore-map.js";
+  import { MAP, mapTargets } from "./explore-map.js";
   // ---------- Playlist Builder: circle a vibe on a map of your library, or describe it in Recipe ----------
   // The map comes from playlistmap.py (Python builds it once per library change): areas named after their tags,
   // positions for three layouts, each song's similar songs, and how it sounds (energy, brightness, beat, mood,
@@ -69,7 +69,7 @@
     const rankBy = f => { const have = S.filter(s => f(s)), m = new Map(); have.slice().sort((a, b) => f(a) - f(b)).forEach((s, i) => m.set(s.id, i / Math.max(1, have.length - 1))); return m; };
     BX.rank = { bpm: BX.bpmRank, len: rankBy(s => s.len), y: rankBy(s => s.yr) };   // (yr: s.y is the map position)
     PL.ids = PL.ids.filter(id => BX.byId.has(id));
-    MAP.cur = MAP.from = MAP.to = S.map(s => mapTarget(s, MAP.axes)); MAP.sel = []; MAP.poly = null; MAP.lit = null;
+    MAP.cur = MAP.from = MAP.to = mapTargets(MAP.axes); MAP.sel = []; MAP.poly = null; MAP.lit = null;
   }
 
   // similarity: kept Last.fm tags (75%) + measured sound (25%); double-time tempo counts as close

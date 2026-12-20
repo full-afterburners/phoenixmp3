@@ -76,6 +76,45 @@
     }
     return [s.x, s.y];
   }
+  // Songs that sound and are tagged nearly alike (often one album) land on one spot and drew a solid blob. Dots
+  // closer than SPREAD_PX on screen are pushed apart (a grid hash, a few passes), so a blob opens into a small disc;
+  // dots that didn't touch stay put, so the layout keeps its shape. Fewer passes for very big libraries.
+  const MAP_MOVE_MS = 700;      // a layout change's animation
+  const SPREAD_PX = 7;          // the dots' 3.2 px radius, side by side with a hair between
+  const SPREAD_SIZE = [1200, 700];   // the map's size in px before its canvas is measured
+  function spreadOut(pts) {
+    const n = pts.length, passes = n <= 20000 ? 16 : n <= 200000 ? 5 : 0;
+    if (!passes) return pts;
+    const [W, H] = MAP.W ? [MAP.W, MAP.H] : SPREAD_SIZE;
+    const sx = Math.max(1, W - 2 * BL_PAD), sy = Math.max(1, H - 2 * BL_PAD - 30);
+    const x = Float64Array.from(pts, p => p[0] * sx), y = Float64Array.from(pts, p => p[1] * sy);
+    const cell = SPREAD_PX, cols = Math.ceil(sx / cell) + 1, next = new Int32Array(n);
+    const head = new Map();
+    for (let pass = 0; pass < passes; pass++) {
+      head.clear();
+      for (let i = 0; i < n; i++) { const k = Math.floor(y[i] / cell) * cols + Math.floor(x[i] / cell); next[i] = head.has(k) ? head.get(k) : -1; head.set(k, i); }
+      let moved = 0;
+      for (let i = 0; i < n; i++) {
+        const cx = Math.floor(x[i] / cell), cy = Math.floor(y[i] / cell);
+        for (let gy = cy - 1; gy <= cy + 1; gy++) for (let gx = cx - 1; gx <= cx + 1; gx++) {
+          for (let j = head.has(gy * cols + gx) ? head.get(gy * cols + gx) : -1; j >= 0; j = next[j]) {
+            if (j <= i) continue;
+            const dx = x[j] - x[i], dy = y[j] - y[i], d = Math.hypot(dx, dy);
+            if (d >= SPREAD_PX) continue;
+            const a = (i * 2.39996 + j) % (2 * Math.PI);   // the same spot: a fixed direction per pair
+            const [ux, uy] = d > 1e-6 ? [dx / d, dy / d] : [Math.cos(a), Math.sin(a)], half = (SPREAD_PX - d) / 2;
+            x[i] -= ux * half; y[i] -= uy * half; x[j] += ux * half; y[j] += uy * half; moved++;
+          }
+        }
+      }
+      // into half the map's padding, so a cluster on the edge doesn't flatten into a straight line
+      const m = BL_PAD / 2;
+      for (let i = 0; i < n; i++) { x[i] = Math.min(sx + m, Math.max(-m, x[i])); y[i] = Math.min(sy + m, Math.max(-m, y[i])); }
+      if (!moved) break;
+    }
+    return pts.map((_, i) => [x[i] / sx, y[i] / sy]);
+  }
+  export const mapTargets = axes => spreadOut(BX.S.map(s => mapTarget(s, axes)));
   function setCustomAxis(which, key) {
     CUSTOM[which] = key;
     if (key === "tags" && !CUSTOM[which + "t"].every(Boolean)) CUSTOM[which + "t"] = defaultTagPair(which === "y" ? CUSTOM.xt : CUSTOM.yt);
@@ -84,7 +123,7 @@
     if (tb) { tb.hidden = key !== "tags"; tb.querySelectorAll("input").forEach((inp, k) => { inp.value = CUSTOM[which + "t"][k]; }); }
     if (MAP.axes !== "custom") { setMapAxes("custom"); return; }
     if (MAP.poly) { MAP.poly = null; showSel([]); }
-    MAP.from = MAP.cur; MAP.to = BX.S.map(s => mapTarget(s, "custom")); MAP.t0 = performance.now();
+    MAP.from = MAP.cur; MAP.to = mapTargets("custom"); MAP.t0 = performance.now();
     requestAnimationFrame(animateMap);
   }
   // the mockup only (never the app): where each song sits on the map now, for dev/gui-mockup/tests/builder_test.mjs
@@ -99,13 +138,13 @@
     if (a === MAP.axes || !MAP.cur) return;
     $("blTip")?.classList.remove("on"); MAP.hover = -1;
     if (MAP.poly) { MAP.poly = null; showSel([]); }   // a drawn loop belonged to the old layout
-    MAP.from = MAP.cur; MAP.to = BX.S.map(s => mapTarget(s, a)); MAP.axes = a; MAP.t0 = performance.now();
+    MAP.from = MAP.cur; MAP.to = mapTargets(a); MAP.axes = a; MAP.t0 = performance.now();
     document.querySelectorAll("#blAxes button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.axes === a)));
     if ($("blCustom")) $("blCustom").hidden = a !== "custom";
     requestAnimationFrame(animateMap);
   }
   function animateMap(now) {
-    const k = Math.min(1, (now - MAP.t0) / 700), e = k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+    const k = Math.min(1, (now - MAP.t0) / MAP_MOVE_MS), e = k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
     MAP.cur = MAP.to.map((p, i) => [MAP.from[i][0] + (p[0] - MAP.from[i][0]) * e, MAP.from[i][1] + (p[1] - MAP.from[i][1]) * e]);
     drawMap();
     if (k < 1 && $("blCv")) requestAnimationFrame(animateMap);
@@ -113,8 +152,11 @@
   function sizeMap() {
     const cv = $("blCv"); if (!cv) return;
     const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const resized = Math.abs(r.width - MAP.W) > 1 || Math.abs(r.height - MAP.H) > 1;
     MAP.W = r.width; MAP.H = r.height; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     cv.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+    // the dots are spread for the map's size in px: again at the new size, unless a layout change is still moving them
+    if (resized && MAP.cur && BX.S.length && !(performance.now() - MAP.t0 < MAP_MOVE_MS)) MAP.cur = MAP.from = MAP.to = mapTargets(MAP.axes);
     drawMap();
   }
   function drawMap() {
