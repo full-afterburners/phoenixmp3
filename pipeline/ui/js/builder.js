@@ -8,7 +8,7 @@
   import { go, route } from "./router.js";
   import { BX, builderData } from "./soundmap.js";
   import { CTX, ctxFill, ctxMenu, inPlaylists, inPlaylistsChanged, playlistMenuItems } from "./playlist-menu.js";
-  import { playSongs } from "./albums.js";
+  import { playSongs } from "./play.js";
   import { NPM, npDraw, npLayoutSwitch, npMapBox, npMapKey } from "./builder-map.js";
   import { NP, NP_BATCH, NP_HIDE, NP_HOW, npBatches, npCover, npHasInput, npHidden, npHideToggle, npManualView, npModel,
     npNextBatch, npRenderAll, npRenderFind, npRenderLib, npRenderManual, npRenderMoods, npRenderWords, npStartFrom, npStartView,
@@ -151,7 +151,7 @@
         h("div", { class: "row" },
           h("a", { class: "btn ghost small", href: "#builder-new", title: "Start another playlist (this one stays here until you start the next)" }, "+ New Playlist"),
           openButton(),
-          h("button", { class: "btn small", type: "button", title: "Play it in your music player", onclick: () => PL.ids.length && playSongs(PL.ids.slice()) }, icon("play"), "Play"),
+          h("button", { class: "btn small", type: "button", title: "Play it", onclick: () => PL.ids.length && playSongs(PL.ids.slice()) }, icon("play"), "Play"),
           h("button", { class: "btn small", type: "button", id: "blUndo", onclick: plUndo }, "Undo"),
           h("button", { class: "btn small", type: "button", id: "blClear", title: "Drop this playlist and start a new one (a saved file isn't touched; Undo brings it back)", onclick: buClear }, "Clear"),
           h("button", { class: "btn primary", type: "button", id: "blSave", onclick: savePlaylist, title: "Saves to your music folder's Playlists, for any player" }, "Save")),
@@ -253,7 +253,7 @@
     const list = buMisfits();
     if (!list.length) { box.replaceChildren(h("p", {}, "Everything fits.")); return; }
     box.replaceChildren(...list.map(([id]) => { const s = BX.byId.get(id); if (!s) return null;
-      return h("div", { class: "np-sug", oncontextmenu: e => buSongMenu(e, s) }, npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)),
+      return h("div", { class: "np-sug", "data-hear": s.id, oncontextmenu: e => buSongMenu(e, s) }, npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)),
         h("div", { class: "row" },
           h("button", { class: "btn small", type: "button", onclick: () => { BU.keepAnyway.add(id); buRenderMis(); buRenderList(); } }, "Keep It"),
           h("button", { class: "btn small", type: "button", onclick: () => { plRemember(`Removing ${s.t}`); PL.ids = PL.ids.filter(x => x !== id); PL.skips.add(id); plChanged(); } }, "Remove"))); }).filter(Boolean));
@@ -268,7 +268,7 @@
     const how = NP_HOW[BU.model?.mode] || "";
     box.replaceChildren(h("p", { class: "np-note" }, how ? `Picked by ${how}${PL.skips.size ? `, learning from ${plural(PL.skips.size, "song")} you turned down` : ""}. A couple per artist.` : "Nothing to go on yet."),
       ...BU.sugs.map(id => { const c = BX.byId.get(id); if (!c) return null;
-        return h("div", { class: "np-sug", oncontextmenu: e => buSongMenu(e, c) }, npCover(c), h("div", {}, h("b", {}, c.t), h("span", {}, c.a)),
+        return h("div", { class: "np-sug", "data-hear": c.id, oncontextmenu: e => buSongMenu(e, c) }, npCover(c), h("div", {}, h("b", {}, c.t), h("span", {}, c.a)),
           h("div", { class: "yn" },
             h("button", { class: "no", type: "button", "aria-label": `Not ${c.t}`, title: "Not this: suggestions learn from it", onclick: () => { PL.skips.add(id); plChanged(); } }, icon("x")),
             h("button", { class: "yes", type: "button", "aria-label": `Add ${c.t}`, title: "Add it to the playlist", onclick: () => plAdd([id], true) }, icon("plus")))); }).filter(Boolean));

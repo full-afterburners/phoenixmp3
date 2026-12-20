@@ -2,7 +2,8 @@
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
   import { $, IN_APP, L, apiReady, artistOf, errText, h, head, icon, mins, norm, placeholder, plural, sheet, toast } from "./core.js";
   import { go, refresh, route } from "./router.js";
-  import { playBtn, playOnDouble, playSongs } from "./albums.js";
+  import { playBtn, playOnDouble } from "./albums.js";
+  import { playSongs } from "./play.js";
   import { reloadLibrary } from "./genres.js";
   import { ctxMenu } from "./playlist-menu.js";
   import { later, sep } from "./get-music.js";
@@ -200,8 +201,8 @@
       songs.length ? h("table", { class: "tbl", id: "plSongs" },
         h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "Artist"), h("th", {}, "Album"), h("th", { class: "time" }, "Time"))),
         h("tbody", {}, songs.map((s, i) => { const a = artistOf(s.a);
-          return h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s) },
-            h("td", { class: "num" }, h("span", { class: "n" }, i + 1), playBtn(s)), h("td", {}, s.t),
+          return h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s, songs) },
+            h("td", { class: "num" }, h("span", { class: "n" }, i + 1), playBtn(s, songs)), h("td", {}, s.t),
             h("td", {}, a ? h("a", { class: "dim", href: "#artist-" + a.id }, s.a) : s.a),
             h("td", {}, L.albums[s.alb] ? h("a", { class: "dim", href: "#album-" + s.alb }, s.al) : s.al), h("td", { class: "time" }, mins(s.len))); })))
         : h("div", { class: "empty" }, r.missing ? "None of this playlist's songs are in your library any more." : "This playlist is empty."));

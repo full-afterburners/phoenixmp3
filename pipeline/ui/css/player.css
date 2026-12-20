@@ -1,0 +1,75 @@
+/* The built-in player's now-playing bar and queue (js/player.js). Added by player.js when it first shows the bar, so
+   it isn't linked in index.html: the app starts without it. The bar is the last child of .main, a flex column, so it
+   takes its own room under the page instead of covering it. */
+.pb { flex: none; display: grid; grid-template-columns: minmax(180px, 1fr) minmax(300px, 2.2fr) minmax(180px, 1fr); align-items: center; gap: 18px;
+  height: 76px; padding: 0 18px; position: relative; z-index: 40; background: var(--raised); border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 18px rgba(0,0,0,.12); }
+.pb-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer;
+  transition: background .12s, color .12s, transform .08s; }
+.pb-btn:hover { background: var(--hover); color: var(--ink); }
+.pb-btn:active { transform: scale(.92); }
+.pb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pb-btn[aria-pressed="true"] { color: var(--accent); }
+.pb-repeat.one { position: relative; }
+.pb-repeat.one::after { content: "1"; position: absolute; right: 4px; bottom: 3px; font: 700 9px/1 var(--font); color: var(--accent); }
+.pb-now { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pb-art { flex: none; width: 50px; height: 50px; border-radius: 6px; overflow: hidden; background: var(--sunk); box-shadow: var(--shadow-art); }
+.pb-art .art { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0; font-size: 18px; }
+.pb-txt { display: grid; min-width: 0; line-height: 1.3; }
+.pb-t, .pb-a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pb-t { font-weight: 650; font-size: 14px; }
+.pb-a { font-size: 12.5px; color: var(--ink-2); }
+.pb-txt a { color: inherit; text-decoration: none; }
+.pb-txt a:hover { text-decoration: underline; }
+.pb-mid { display: grid; gap: 4px; justify-items: center; min-width: 0; }
+.pb-btns { display: flex; align-items: center; gap: 6px; }
+.pb-play { width: 40px; height: 40px; background: var(--ink); color: var(--bg); }
+.pb-play:hover { background: var(--ink); color: var(--bg); transform: scale(1.05); }
+.pb-play svg.i { fill: currentColor; }
+.pb-time { display: grid; grid-template-columns: 42px 1fr 42px; align-items: center; gap: 8px; width: 100%; font-size: 11.5px; color: var(--ink-3);
+  font-variant-numeric: tabular-nums; }
+.pb-pos { text-align: right; }
+/* the scrubber is the song's barcode (js/shapes.js) when it has one; the part played stays bright, the rest dims */
+.pb-seek { --at: 0; position: relative; height: 12px; border-radius: 4px; overflow: hidden; cursor: pointer; background: var(--sunk); touch-action: none; }
+.pb-seek canvas.shape { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; }
+.pb-seek canvas.shape.on { opacity: 1; }
+.pb-fill { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--at)); background: var(--accent); opacity: .55; }
+.pb-seek:has(canvas.on) .pb-fill { background: transparent; opacity: 1; box-shadow: inset 0 -2px 0 var(--accent); }
+.pb-seek:has(canvas.on)::after { content: ""; position: absolute; inset: 0; left: calc(var(--at) * 100%); background: rgba(0,0,0,.5); pointer-events: none; }
+.pb-head { position: absolute; top: 0; bottom: 0; left: calc(var(--at) * 100%); width: 2px; margin-left: -1px; background: var(--ink); }
+.pb-seek:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pb-side { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.pb-volbox { display: flex; align-items: center; gap: 6px; color: var(--ink-3); margin: 0 4px; }
+.pb-vol { width: 90px; accent-color: var(--accent); }
+.pb-small svg.i { transform: rotate(90deg); }
+/* smaller: one slim row (title, play, the scrubber), for when it's in the way */
+.pb.small { height: 40px; grid-template-columns: minmax(140px, 1fr) minmax(260px, 2.2fr) auto; }
+.pb.small .pb-art { width: 28px; height: 28px; }
+.pb.small .pb-a, .pb.small .pb-shuffle, .pb.small .pb-repeat, .pb.small .pb-volbox { display: none; }
+.pb.small .pb-mid { grid-template-columns: auto 1fr; gap: 10px; }
+.pb.small .pb-btn { width: 28px; height: 28px; }
+.pb.small .pb-play { width: 30px; height: 30px; }
+.pb.small .pb-small svg.i { transform: rotate(-90deg); }
+/* the queue, opened from the bar */
+.pb-queue-box { position: absolute; right: 14px; bottom: calc(100% + 8px); width: min(380px, calc(100vw - 40px)); max-height: min(60vh, 480px); overflow: auto;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-pop); padding: 8px; }
+.pb-qhead { display: flex; align-items: center; gap: 10px; padding: 4px 6px 8px; }
+.pb-qhead .note { flex: 1; }
+.pb-queue-box ol { list-style: none; margin: 0; padding: 0; }
+.pb-queue-box li { display: flex; align-items: center; border-radius: 8px; }
+.pb-queue-box li:hover { background: var(--hover); }
+.pb-queue-box li.cur { background: var(--accent-soft); }
+.pb-qsong { flex: 1; min-width: 0; display: grid; text-align: left; padding: 6px 8px; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; }
+.pb-qsong b, .pb-qsong span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pb-qsong b { font-weight: 600; font-size: 13px; }
+.pb-qsong span { font-size: 12px; color: var(--ink-2); }
+/* toasts sit above the bar */
+body.has-player .toast { bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + 80px); }
+@media (max-width: 860px) {
+  .pb { grid-template-columns: minmax(0, 1fr) auto; height: auto; padding: 8px 12px; row-gap: 6px; }
+  .pb-mid { grid-column: 1 / -1; grid-row: 2; }
+  .pb-volbox { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-btn, .pb-seek canvas.shape { transition: none; }
+}

@@ -31,6 +31,8 @@ WALL_ACROSS = (0, 5, 7, 9, 12)
 DEFAULT_WALL_ACROSS = 0
 WALL_SPEEDS = (12, 24, 48)   # Wall Show drift in px a second: Slow / Medium / Fast (index.html WALL_SPEED_CHOICES)
 DEFAULT_WALL_SPEED = 24
+PLAY_IN = ("app", "usual")   # Play in the built-in player, or in whatever Windows opens songs with (js/play.js)
+DEFAULT_PLAY_IN = "app"
 CHOICES = {"format": ("aac", "mp3"), "layout": ("flat", "folders")}
 SIZES = {"file_art_size": core.FILE_ART_SIZES, "art_keep": core.ART_KEEP_SIZES}   # cover sizes in px (cover_art/coverart.py)
 SWITCHES = ("square_art", "replaygain", "keep_tags", "sound_listen",
@@ -67,7 +69,8 @@ def get() -> dict:
             "start": _app_prefs().get("start") if _app_prefs().get("start") in START_PAGES else DEFAULT_START,
             "wall_show": _wall_show(_app_prefs().get("wall_show")),
             "wall_across": _wall_across(_app_prefs().get("wall_across")),
-            "wall_speed": _wall_speed(_app_prefs().get("wall_speed"))}
+            "wall_speed": _wall_speed(_app_prefs().get("wall_speed")),
+            "play_in": _app_prefs().get("play_in") if _app_prefs().get("play_in") in PLAY_IN else DEFAULT_PLAY_IN}
 
 
 def _choice(value, choices: tuple, default: int | None) -> int | None:
@@ -533,3 +536,11 @@ def set_wall_speed(speed) -> dict:
     if _choice(speed, WALL_SPEEDS, None) is None:
         raise ValueError("unknown Wall Show speed")
     return _save_pref("wall_speed", speed)
+
+
+@_locked
+def set_play_in(where) -> dict:
+    """Where Play plays songs (Preferences > Playing): the built-in player or the usual one."""
+    if where not in PLAY_IN:
+        raise ValueError("unknown player")
+    return _save_pref("play_in", where)

@@ -2,7 +2,8 @@
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
   import { $, IN_APP, L, apiReady, cover, errText, h, icon, mins, norm, plural, sheet, toast } from "./core.js";
   import { songsMenu } from "./playlist-menu.js";
-  import { delBtn, deleteSongs, playSongs } from "./albums.js";
+  import { delBtn, deleteSongs } from "./albums.js";
+  import { playSongs } from "./play.js";
   import { dlLcd, setDl, watchDownload } from "./downloads.js";
   import { prefsState } from "./preferences.js";
   // ---------- Edit Metadata: one sheet for a song, a selection or a whole album (tageditor.py) ----------

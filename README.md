@@ -101,6 +101,13 @@ and only songs it hasn't looked for before are searched for on YouTube Music.
   listens to each whole song once (tempo, energy, mood, vocals, rap, acoustic, electronic, dance, and its
   shape: steady or swinging, building up, quiet start, fading out) to place it. When an update listens more
   closely, Preferences > Listen Again has the songs you already have heard again.
+- **Playing:** every Play button plays right in phoenixmp3, with a bar at the bottom of the window:
+  previous, play/pause, next, shuffle, repeat, volume, and a scrubber that shows the song's shape. Songs
+  play at an even loudness when they have ReplayGain. A song row plays its album or playlist on from that
+  song; right-click anything for Play Next or Add to Queue, and the bar's list button shows the queue.
+  Space plays and pauses. In Explore and the Playlist Builder, rest the pointer on a song to hear its
+  liveliest part (the speaker button on each map turns that off). Prefer VLC or Media Player? Preferences
+  > Playing > Play songs in: Your usual player.
 
 ## Playlists
 

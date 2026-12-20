@@ -2,7 +2,7 @@
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
   import { albumSongs, cover, h, icon, plural } from "./core.js";
   import { genreHue } from "./soundmap.js";
-  import { playSongs } from "./albums.js";
+  import { playSongs } from "./play.js";
   import { G, chainOf } from "./genres.js";
   // The user's design (2026-12-05, prototype dev/record-boxes/index.html): the box you're on sits in the
   // middle under a lamp, its neighbours either side, genres in family order (rock next to folk next to

@@ -2,7 +2,8 @@
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
   import { $, IN_APP, L, artistOf, cover, errText, h, head, icon, plural, prefGet, prefSet } from "./core.js";
   import { BX, HEARD_KEYS, builderData, genreHue } from "./soundmap.js";
-  import { playSongs, sideTop } from "./albums.js";
+  import { sideTop } from "./albums.js";
+  import { playSongs } from "./play.js";
   import { PL, newPlaylistFrom, plAdd, plRemove } from "./builder.js";
   import { AXIS_ATTRS, TB, cssVar, genreList, genreOf, isDark, showPane, shownSong } from "./explore-map.js";
   import { paintShapes, shapeFlag } from "./shapes.js";

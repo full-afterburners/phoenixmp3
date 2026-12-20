@@ -3,7 +3,7 @@
   import { IN_APP, L, albumTile, artistOf, artists, filterBox, h, head, icon, matchesAll, placeholder, plural, prefGet, prefSet } from "./core.js";
   import { go } from "./router.js";
   import { BX, builderData, genreHue } from "./soundmap.js";
-  import { playSongs } from "./albums.js";
+  import { playSongs } from "./play.js";
   import { songTable } from "./songs.js";
   import { getState, sep } from "./get-music.js";
   import { FP_AXES, fingerprint, fingerprintBlock, svgEl } from "./explore.js";

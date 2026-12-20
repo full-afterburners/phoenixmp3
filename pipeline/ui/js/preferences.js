@@ -1,7 +1,7 @@
 // Preferences.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
   import { $, ADDONS, IN_APP, L, START_PAGES, addonOn, apiReady, applyAddons, errText, h, head, icon, plural, setStartPage, setTheme,
-    sheet, startPage, theme, toast } from "./core.js";
+    prefGet, prefSet, sheet, startPage, theme, toast } from "./core.js";
   import { go } from "./router.js";
   import { BX, builderData } from "./soundmap.js";
   import { wallAcrossSelect, wallShowSelect, wallSpeedSelect } from "./albums.js";
@@ -11,6 +11,7 @@
   import { later } from "./get-music.js";
   import { startDownload } from "./downloads.js";
   import { MATCHING } from "./folders.js";
+  import { HEAR_PREF, hearStop, playIn, setPlayIn } from "./play.js";
   // ---------- preferences ----------
   export const prefsState = { format: "aac", layout: "flat", pause: 10, square_art: true, file_art_size: "500", replaygain: false, sound_listen: true, source: "album", family: "sound" };
   // In the app, settings are read from and saved to settings.json through Python (appsettings.py)
@@ -92,6 +93,20 @@
     sync();
     return prefGroup("pf-addons", "Add-ons", "Parts of phoenixmp3 you can switch off if you don't use them. Your library, folders, matching, covers, editing and your own playlists are always on.", ...rows);
   }
+  // Preferences > Playing (js/play.js): the built-in player or the usual one, and hover to hear. save(where) -> Promise
+  function playingGroup(pref, save) {
+    const where = h("div", { class: "seg", role: "group", "aria-label": "Play songs in", id: "playIn" }, [["app", "phoenixmp3"], ["usual", "Your usual player"]].map(([v, t]) =>
+      h("button", { type: "button", "aria-pressed": String(playIn === v), onclick: e => { const btn = e.currentTarget;
+        save(v).then(() => { setPlayIn(v); [...btn.parentNode.children].forEach(b => b.setAttribute("aria-pressed", String(b === btn))); hearRow.hidden = v !== "app"; }, () => {}); } }, t)));
+    const hear = h("input", { type: "checkbox", id: "hoverHear", role: "switch", checked: prefGet(HEAR_PREF, "1") !== "0",
+      onchange: e => { prefSet(HEAR_PREF, e.target.checked ? "1" : "0"); if (!e.target.checked) hearStop(); toast("Saved"); } });
+    const hearRow = pref("Hover to hear", "Rest the pointer on a song in Explore or the Playlist Builder to hear its liveliest part. The speaker button on each map switches it too.",
+      h("label", { class: "switch" }, hear, h("span", {})));
+    hearRow.hidden = playIn !== "app";
+    return prefGroup("pf-play", "Playing", null,
+      pref("Play songs in", "phoenixmp3 plays them here, with a bar at the bottom of the window. Your usual player is whatever Windows opens music files with (VLC, Media Player…).", where),
+      hearRow);
+  }
   function prefGroup(id, title, desc, ...rows) {
     const card = rows.length === 1 && rows[0] && rows[0].classList && rows[0].classList.contains("card") ? rows[0] : h("div", { class: "card" }, rows);
     return h("section", { class: "group", id, "aria-labelledby": id + "-h" }, h("h3", { id: id + "-h" }, title), desc ? h("p", { class: "gdesc" }, desc) : null, card);
@@ -115,7 +130,7 @@
     return bar;
   }
   const JUMP_SETTLE_MS = 900;
-  const PREF_SECTIONS = [["pf-addons", "Add-ons"], ["pf-files", "Music Files"], ["pf-app", "App"], ["pf-dl", "Downloads"], ["pf-fix", "Matches"],
+  const PREF_SECTIONS = [["pf-addons", "Add-ons"], ["pf-files", "Music Files"], ["pf-app", "App"], ["pf-play", "Playing"], ["pf-dl", "Downloads"], ["pf-fix", "Matches"],
     ["pf-genres", "Genres"], ["pf-folders", "Folders"], ["pf-look", "Appearance"], ["pf-updates", "Updates"], ["pf-about", "About"]];
   function soundStatus() {   // "640 of 670 measured", once the map is read
     const out = h("span", { class: "note", id: "soundStatus" }, "…");
@@ -263,6 +278,7 @@
             + "Off: new songs skip it; what was already heard stays.", sw("sound_listen", "sndListen")), "sound"),
           tagged(pref("Listen again", "After an update that listens more closely, songs you already have are heard again only when you ask, "
             + "so your next download isn't held up. Each song is heard from start to end.", listenAgain()), "sound")),
+        playingGroup(pref, where => window.pywebview.api.set_play_in(where).then(() => toast("Saved"), e => { toast(`Couldn't save it (${errText(e)})`); throw e; })),
         tagged(prefGroup("pf-dl", "Downloading", "How phoenixmp3 gets music from YouTube.",
           pref("Pause between songs", "A wait after each song avoids blocking. With no wait, YouTube can start refusing downloads after 50 or so songs.",
             h("div", { class: "range" }, h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs",
@@ -329,6 +345,7 @@
           pref("Better covers", "A bigger cover for every album, shown sharp here.", h("button", { class: "btn", type: "button",
             onclick: () => toast("Would look for better covers") }, icon("refresh"), "Find Better Covers")),
           pref("Listen for vocals and instruments", "Hears singing, rapping, acoustic or electronic instruments and a dance beat, on your computer.", sw("sound_listen", "sndListen"))),
+        playingGroup(pref, () => { saved(); return Promise.resolve(); }),
         prefGroup("pf-dl", "Downloading", "How phoenixmp3 gets music from YouTube.",
           pref("Pause between songs", "A wait after each song avoids blocking.", h("div", { class: "range" },
             h("input", { type: "range", id: "pause", min: 0, max: 30, value: s.pause, "aria-label": "Seconds between songs", oninput: e => { s.pause = +e.target.value; pauseOut.textContent = s.pause + " s"; }, onchange: saved }), pauseOut))),

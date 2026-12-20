@@ -1,6 +1,7 @@
 // Last: the page table (VIEWS, which names every page) and the start-up wiring.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
   import "./core.js";
+  import "./play.js";
   import "./router.js";
   import "./soundmap.js";
   import "./playlist-menu.js";
@@ -39,6 +40,7 @@
   import { viewPlaylistFile, viewPlaylists } from "./playlists.js";
   import { prefsState, viewPrefs } from "./preferences.js";
   import { checkFolder, folderState, viewFolder } from "./folders.js";
+  import { setPlayIn } from "./play.js";
   // ---------- views ----------
   export const VIEWS = {
     recent: viewRecent, albums: viewAlbums, album: viewAlbum, artists: viewArtists, artist: viewArtist,
@@ -74,6 +76,7 @@
       if (r.wall_show in WALL_SHOW_CHOICES && r.wall_show !== wallShowMin) setWallShow(r.wall_show);
       if (r.wall_across in WALL_ACROSS_CHOICES) setWallAcross(r.wall_across);
       if (r.wall_speed in WALL_SPEED_CHOICES) setWallSpeed(r.wall_speed);
+      setPlayIn(r.play_in, r.player_key);   // the built-in player or the usual one (Preferences > Playing)
       if (!r.theme) return window.pywebview.api.set_theme(theme);   // first start: keep the one the page remembered
       if (r.theme !== theme) setTheme(r.theme);
     }).catch(() => {});

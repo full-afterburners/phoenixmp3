@@ -55,10 +55,13 @@ const files = await js(`(() => {
   return { links: links.length, sheets: sheets.length, empty, loaded, handle: typeof window.__phx === 'object' && 'route' in window.__phx };
 })()`);
 check("every css/ stylesheet loads with its rules", files.links === files.sheets && !files.empty.length, JSON.stringify({ ...files, loaded: files.loaded.length }));
-// js/main.js imports every other module: each file in js/ must have been fetched (one that fails stops the whole page)
-const jsFiles = fs.readdirSync(path.join(PIPELINE, "ui", "js")).filter(f => f.endsWith(".js"));
-const missing = jsFiles.filter(f => !files.loaded.includes(f));
-check("every js/ module loads", !missing.length, missing.length ? `not loaded: ${missing.join(", ")}` : `${jsFiles.length} files`);
+// js/main.js imports every other module: each file in js/ must have been fetched (one that fails stops the whole page),
+// except files a module loads on demand with import("./x.js") (js/player.js), which must NOT have been: the app starts without them
+const jsDir = path.join(PIPELINE, "ui", "js"), jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith(".js"));
+const lazy = new Set(jsFiles.flatMap(f => [...fs.readFileSync(path.join(jsDir, f), "utf8").matchAll(/\bimport\(\s*"\.\/([\w.-]+\.js)"\s*\)/g)].map(m => m[1])));
+const missing = jsFiles.filter(f => !lazy.has(f) && !files.loaded.includes(f)), early = [...lazy].filter(f => files.loaded.includes(f));
+check("every js/ module loads", !missing.length, missing.length ? `not loaded: ${missing.join(", ")}` : `${jsFiles.length - lazy.size} files`);
+check("files loaded on demand aren't loaded at start", !early.length, early.length ? `loaded at start: ${early.join(", ")}` : [...lazy].join(", "));
 check("the tests' handle (window.__phx) reaches the modules", files.handle);
 
 // One page: go there, let it draw, and report any script error it threw.

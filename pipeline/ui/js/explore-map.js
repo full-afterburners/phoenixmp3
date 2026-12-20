@@ -4,7 +4,7 @@
   import { $, IN_APP, h, icon, mins, norm, plural, toast } from "./core.js";
   import { BX, MOODS, genreHue, inMood, songCover, vibeTags } from "./soundmap.js";
   import { songsMenu } from "./playlist-menu.js";
-  import { playSongs } from "./albums.js";
+  import { hearButton, hearSong, hearStop, playSongs } from "./play.js";
   import { PL, newPlaylistFrom, plAdd, plRemove } from "./builder.js";
   import { renderPane, showAlbumSide, vizCard, watchPane } from "./explore.js";
   export const MAP = { axes: "alike", cur: null, from: null, to: null, t0: 0, stroke: null, sel: [], pool: 0, want: 30, seed: 7, preview: null, poly: null, hover: -1, lit: null, W: 0, H: 0 };
@@ -279,7 +279,7 @@
     let press = null;
     cv.addEventListener("pointerdown", e => {
       const r = cv.getBoundingClientRect(); press = { x: e.clientX - r.left, y: e.clientY - r.top, moved: false };
-      MAP.stroke = [[press.x, press.y]]; cv.setPointerCapture(e.pointerId); $("blTip").classList.remove("on");
+      MAP.stroke = [[press.x, press.y]]; cv.setPointerCapture(e.pointerId); $("blTip").classList.remove("on"); hearStop();
     });
     cv.addEventListener("pointermove", e => {
       const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
@@ -292,14 +292,15 @@
       const i = nearestDot(x, y);
       if (i !== MAP.hover) { MAP.hover = i; drawMap(); }
       const tip = $("blTip");
-      if (i < 0) { tip.classList.remove("on"); return; }
+      if (i < 0) { tip.classList.remove("on"); hearStop(); return; }
+      hearSong(BX.S[i].id);   // hover to hear (js/play.js): plays after the pointer rests
       const s = BX.S[i], area = BX.areas[s.c]?.label;
       tip.replaceChildren(songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a), h("span", {}, [s.g || area || "", s.bpm ? `${s.bpm} BPM` : ""].filter(Boolean).join(" · ")),
         s.hd?.length ? h("span", {}, `Heard: ${s.hd.join(", ")}`) : null));
       tip.classList.add("on");
       tip.style.left = Math.min(MAP.W - tip.offsetWidth - 8, x + 14) + "px"; tip.style.top = Math.max(8, y - 54) + "px";
     });
-    cv.addEventListener("pointerleave", () => { if (!press) { MAP.hover = -1; $("blTip")?.classList.remove("on"); drawMap(); } });
+    cv.addEventListener("pointerleave", () => { hearStop(); if (!press) { MAP.hover = -1; $("blTip")?.classList.remove("on"); drawMap(); } });
     cv.addEventListener("pointerup", () => {
       if (!press) return;
       const p = press, stroke = MAP.stroke; press = null; MAP.stroke = null; MAP.preview = null;
@@ -388,7 +389,7 @@
     const bar = v => h("span", { class: "bl-bar-v" }, h("span", { style: `--v:${Math.round(v * 100)}%` }), h("small", {}, Math.round(v * 100)));
     const heardBar = (s, v) => s.ls ? bar(v) : h("span", { class: "dim", title: "Not heard yet" }, "–");
     body.replaceChildren(...shown.map(s => { const mine = inPl.has(s.id), area = BX.areas[s.c];
-      return h("tr", { class: "r" + (mine ? " in" : ""), onclick: e => { if (!e.target.closest("button")) showAlbumSide(s); } },
+      return h("tr", { class: "r" + (mine ? " in" : ""), "data-hear": s.id, onclick: e => { if (!e.target.closest("button")) showAlbumSide(s); } },
         h("td", {}, h("button", { type: "button", class: "bl-add", "aria-pressed": String(mine), "aria-label": `${mine ? "Remove" : "Add"} ${s.t}`, title: mine ? "In the playlist: click to take it out" : "Add to the playlist",
           onclick: () => mine ? plRemove(s.id) : plAdd([s.id], true) }, icon(mine ? "check" : "plus"))),
         h("td", { class: "bl-t" }, h("div", {}, songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)))),
@@ -452,6 +453,7 @@
     const selIds = () => MAP.sel.map(i => BX.S[i].id);
     return h("section", { class: "bl-map", "aria-label": "Map of your library" },
       h("div", { class: "bl-bar" },
+        hearButton(),
         h("div", { class: "seg", id: "blAxes", role: "group", "aria-label": "Layout" }, axes.map(([k, t, tt]) =>
           h("button", { type: "button", "data-axes": k, "aria-pressed": String(MAP.axes === k), title: tt, onclick: () => setMapAxes(k) }, t))),
         h("span", { class: "row", id: "blCustom", hidden: MAP.axes !== "custom", style: "gap:6px" },
@@ -470,7 +472,7 @@
           h("div", { class: "row" },
             h("button", { class: "btn primary small", type: "button", id: "blNewPl", title: "Start a new playlist with these songs in the Playlist Builder", onclick: () => newPlaylistFrom(selIds()) }, "New Playlist"),
             h("button", { class: "btn small", type: "button", id: "blAddAll", title: "Add them to the playlist you're building", onclick: () => plAdd(selIds()) }, icon("plus"), "Add"),
-            h("button", { class: "btn small", type: "button", title: "Play them in your music player", onclick: () => playSongs(selIds()) }, icon("play")),
+            h("button", { class: "btn small", type: "button", title: "Play them", onclick: () => playSongs(selIds()) }, icon("play")),
             h("button", { class: "btn small", type: "button", id: "blReroll", title: "A different spread of songs from the same area", onclick: () => redrawLoop(false) }, icon("refresh")),
             h("button", { class: "btn small", type: "button", id: "blMore", title: "Take 10 more from the area", onclick: () => redrawLoop(true) }, "+10"))))),
       h("p", { class: "note" }, "Click a dot to see its album. Draw a loop around dots to circle a vibe."

@@ -1,5 +1,5 @@
 // Right-click menus: one small menu for the whole page (ctxMenu), and what every song, album and artist offers
-// (libraryMenu): Start a playlist from it, Add to playlist (a short drop list of the playlist being built and
+// (libraryMenu): Play, Play Next, Add to Queue, Start a playlist from it, Add to playlist (a short drop list of the playlist being built and
 // your own playlist files; synced ones aren't listed: Update rewrites them), Edit Metadata and Delete. Keyboard: the menu key or Shift+F10
 // opens it on the focused row, arrows move, Enter picks, Escape closes.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
@@ -7,6 +7,7 @@
   import { go } from "./router.js";
   import { SEL, openEditor } from "./editor.js";
   import { deleteSongs } from "./albums.js";
+  import { canQueue, playSongs, queueSongs } from "./play.js";
   import { NP_PER_ARTIST, npStartFrom } from "./new-playlist.js";
   import { PL, newPlaylistFrom, plAdd } from "./builder.js";
   export const CTX = { el: null, from: null };
@@ -92,10 +93,15 @@
   function libraryMenu(e, title, ids, label, { startWith = ids, startLabel = label || title, what, editOpts } = {}) {
     if (!ids.length) return;
     ctxMenu(e, title, [
+      ...playMenuItems(ids),
       [label ? `Start a playlist from ${label}` : "Start a playlist from this", () => npStartFrom(startWith, startLabel)],
       ...playlistMenuItems(ids),
       ...editMenuItems(ids, what || title, editOpts)]);
   }
+  // Play, Play Next and Add to Queue (js/play.js); with the usual player (no queue) only Play
+  const playMenuItems = ids => [["Play", () => playSongs(ids)],
+    canQueue() ? ["Play Next", () => queueSongs(ids, true), "Right after the song playing now"] : null,
+    canQueue() ? ["Add to Queue", () => queueSongs(ids, false), "After everything already queued"] : null];
   // Edit Metadata… and Delete…: the same sheets as the pencil, the selection bar and the album page's buttons
   function editMenuItems(ids, what, editOpts = {}) {
     const songs = () => { const want = new Set(ids); return L.songs.filter(s => want.has(s.id)); };

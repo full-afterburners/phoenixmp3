@@ -67,6 +67,7 @@ try:
     from genre_filing import genrerules  # noqa: E402
     import installdir  # noqa: E402
     from app_backend import musicinfo  # noqa: E402
+    from app_backend import songaudio  # noqa: E402
     from library_management import importfolder  # noqa: E402
     from library_management import librarydelete  # noqa: E402
     from library_management import librarymove  # noqa: E402
@@ -333,7 +334,8 @@ class Api:
         return _logged("reading song shapes", lambda: sound_shape.strips(song_ids))
 
     def get_settings(self) -> dict:
-        return _logged("reading settings", appsettings.get)
+        # the player's key comes with the settings the page reads at start, so the first Play doesn't wait for it
+        return {**_logged("reading settings", appsettings.get), "player_key": songaudio.KEY}
 
     def _not_downloading(self) -> None:
         # Settings are locked while a download runs: the page would show settings the running
@@ -670,6 +672,14 @@ class Api:
         os.startfile(NOW_PLAYING)
         return len(paths)
 
+    def player_key(self) -> str:
+        """The secret in the built-in player's song addresses (/song/<key>/<id>), new at every start."""
+        return songaudio.KEY
+
+    def set_play_in(self, where: str) -> dict:
+        """Preferences > Playing: "app" (the built-in player) or "usual" (whatever Windows opens songs with)."""
+        return _logged("saving where songs play", appsettings.set_play_in, where)
+
     def open_doc(self, name: str) -> None:
         """The read me or the third-party notices (both in the pipeline folder of a release)."""
         docs = {"readme": [PIPELINE / "READ ME.txt", PIPELINE.parent / "README.md"],
@@ -749,8 +759,75 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/art/"):
             self._art()
+        elif self.path.startswith("/song/"):
+            try:
+                self._song()
+            except (ConnectionError, OSError) as e:   # the player moved on (a seek, the next song) mid-send
+                if not isinstance(e, ConnectionError):
+                    log.warning("couldn't send a song (%s): %s", self.path, e)
+                self.close_connection = True
         else:
             super().do_GET()
+
+    def _song(self):
+        """The built-in player's audio (app_backend/songaudio.py): a library song by id, with the run's key."""
+        req = songaudio.parse(self.path)
+        song = songaudio.lookup(req.song_id) if req else None
+        if not song or not song.path.is_file():
+            self.send_error(404)
+            return
+        if req.info:
+            return self._send_bytes(songaudio.info(song), "application/json")
+        if song.converted:
+            return self._send_converted(song, req.start)
+        size = song.path.stat().st_size
+        try:
+            part = songaudio.byte_range(self.headers.get("Range"), size)
+        except ValueError:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        first, last = part or (0, size - 1)
+        self.send_response(206 if part else 200)
+        self.send_header("Content-Type", songaudio.TYPES[song.path.suffix.lower()])
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(last - first + 1))
+        if part:
+            self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+        self.end_headers()
+        with open(song.path, "rb") as f:
+            f.seek(first)
+            left = last - first + 1
+            while left > 0:
+                data = f.read(min(songaudio.CHUNK, left))
+                if not data:
+                    break
+                self.wfile.write(data)
+                left -= len(data)
+
+    def _send_converted(self, song, start: float):
+        """A format the window can't play, as FLAC made while it plays; no length, so the connection closes."""
+        proc = songaudio.convert(song, start)
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "audio/flac")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            while data := proc.stdout.read(songaudio.CHUNK):
+                self.wfile.write(data)
+        finally:
+            proc.kill()
+            proc.wait()
+
+    def _send_bytes(self, data: bytes, kind: str):
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def _art(self):
         """A cover (appdata.parse_art_path). Its address changes whenever the picture does (a full-size
@@ -787,9 +864,12 @@ def serve_ui() -> int:
 
 def main() -> None:
     args = sys.argv[1:]
+    # Hover to hear starts a song without a click, which a browser only allows after one; this is a local app.
+    browser_args = ["--autoplay-policy=no-user-gesture-required"]
     if "--debug-port" in args:
         port = int(args[args.index("--debug-port") + 1])
-        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={port}"
+        browser_args.append(f"--remote-debugging-port={port}")
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = " ".join(browser_args)
     for problem in installdir.tidy():   # music_library + playlists.txt in place, pipeline hidden
         log.warning(problem)
     api = Api()

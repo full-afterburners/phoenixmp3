@@ -7,7 +7,8 @@
 #     their imports first, depth first from main.js (an import cycle can make a file run after one that imports it);
 #     in the one-file copy (tests/bundle.mjs) the files run in main.js's import order
 #   - a top-level name declared in two files (the one-file copy puts every file in one scope)
-#   - a js/ file main.js doesn't import (it would never run, and the one-file copy would leave it out)
+#   - a js/ file main.js doesn't import (it would never run, and the one-file copy would leave it out), unless a module
+#     loads it on demand with import("./x.js") (js/player.js: the app starts without it)
 # It reads code, not a parse tree: a local variable that shares a name with another file's top-level name counts as
 # local everywhere in that file, and code inside arrow functions counts as running later. Run after changing which
 # names files share; tests/test_page_modules.py runs it with the unit tests.
@@ -235,6 +236,12 @@ def run_order(mods: dict, entry: str = "main.js") -> list[str]:
     return order
 
 
+def lazy_files(mods: dict) -> set:
+    """Files a module loads on demand with import("./x.js") (js/player.js): main.js leaves them out on purpose, so
+    the app starts without them. They run after every module main.js imports, so their load-time uses are fine."""
+    return {f for m in mods.values() for f in re.findall(r'\bimport\(\s*"\./([\w.-]+\.js)"\s*\)', m.src)} & set(mods)
+
+
 def problems(js: Path = JS) -> list[str]:
     names = sorted(p.name for p in js.glob("*.js"))
     mods = {n: Module(n, js) for n in names}
@@ -262,7 +269,7 @@ def problems(js: Path = JS) -> list[str]:
                          rf"|(?<![\w$.]){re.escape(n)}\s*(?:\+\+|--)|(?:\+\+|--)\s*{re.escape(n)}(?![\w$])", m.code):
                 out.append(f"{m.name} assigns {n}, imported from {m.imported[n]}: use a setter in that file")
     main = mods["main.js"]
-    out += [f"main.js doesn't import {n}" for n in names if n != "main.js" and n not in main.deps]
+    out += [f"main.js doesn't import {n}" for n in names if n != "main.js" and n not in main.deps and n not in lazy_files(mods)]
     for label, order in (("in the app", run_order(mods)),
                          ("in the one-file copy", [d for d in dict.fromkeys(main.deps) if d != "handle.js"] + ["main.js"])):
         at = {n: i for i, n in enumerate(order)}

@@ -3,6 +3,7 @@
   import { $, IN_APP, L, albumSongs, albumTile, apiReady, artistOf, cover, errText, filterBox, h, head, icon, matchesAll, mins,
     norm, plural, prefGet, prefSet, sheet, toast, view } from "./core.js";
   import { go } from "./router.js";
+  import { playSongs } from "./play.js";
   import { BX, builderData } from "./soundmap.js";
   import { recordBoxes } from "./record-boxes.js";
   import { lockBadge, openEditor, refileSheet, rowBtns, selAllBox, selBox } from "./editor.js";
@@ -394,12 +395,6 @@
     return box;
   }
 
-  // Play hands library songs to Windows (VLC, Media Player, whatever opens .m4a/.mp3); an album
-  // goes as a playlist so the player queues it. Only song ids go to Python, never paths.
-  export function playSongs(ids) {
-    if (!IN_APP) { toast(`Would play ${plural(ids.length, "song")} in your music player`); return; }
-    apiReady.then(() => window.pywebview.api.play(ids)).catch(e => toast(`Couldn't play it (${errText(e)})`));
-  }
   // Delete songs: files to the Recycle Bin, out of the library and your playlist files (librarydelete.py)
   export function deleteSongs(songs, what) {
     if (!songs.length) return;
@@ -421,12 +416,14 @@
   }
   export const delBtn = s => h("button", { class: "delbtn", type: "button", title: "Delete from your library", "aria-label": `Delete ${s.t}`,
     onclick: e => { e.stopPropagation(); deleteSongs([s], `“${s.t}”`); } }, icon("x"));
-  export const playBtn = s => h("button", { class: "playbtn", type: "button", title: "Play in your music player", "aria-label": `Play ${s.t}`,
-    onclick: e => { e.stopPropagation(); playSongs([s.id]); } }, icon("play"));
-  export const playOnDouble = s => e => {   // double-click a row: play, unless it was on a link
+  // a song row's play button and double-click: with its list (an album, a playlist file) it plays on from there
+  const playFrom = (s, list) => list ? playSongs(list.map(x => x.id), list.indexOf(s), true) : playSongs([s.id]);
+  export const playBtn = (s, list) => h("button", { class: "playbtn", type: "button", title: "Play", "aria-label": `Play ${s.t}`,
+    onclick: e => { e.stopPropagation(); playFrom(s, list); } }, icon("play"));
+  export const playOnDouble = (s, list) => e => {   // double-click a row: play, unless it was on a link
     if (e.target.closest("a, button, input")) return;
     getSelection()?.removeAllRanges();
-    playSongs([s.id]);
+    playFrom(s, list);
   };
 
   export function viewAlbum(id) {
@@ -463,9 +460,9 @@
       h("thead", {}, h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "num" }, "#"), h("th", {}, "Title"), h("th", {}, "File"),
         mixedQ ? h("th", { class: "qual" }, "Quality") : null,
         h("th", { class: "time" }, "Time"), h("th", { class: "delcol" }))),
-      h("tbody", {}, songs.map((s, i) => h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s) },
+      h("tbody", {}, songs.map((s, i) => h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s, songs) },
         h("td", { class: "selcol" }, selBox(s, order)),
-        h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s)), h("td", {}, s.t, lockBadge(s)), h("td", { class: "dim" }, s.f), mixedQ ? h("td", { class: "dim qual" }, qualityCell(s)) : null, h("td", { class: "time" }, mins(s.len)), h("td", { class: "delcol" }, rowBtns(s)))))));
+        h("td", { class: "num" }, h("span", { class: "n" }, s.n || i + 1), playBtn(s, songs)), h("td", {}, s.t, lockBadge(s)), h("td", { class: "dim" }, s.f), mixedQ ? h("td", { class: "dim qual" }, qualityCell(s)) : null, h("td", { class: "time" }, mins(s.len)), h("td", { class: "delcol" }, rowBtns(s)))))));
     return frag;
   }
 

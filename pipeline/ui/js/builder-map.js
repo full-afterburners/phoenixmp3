@@ -5,6 +5,7 @@
   import { $, h, prefGet, prefSet } from "./core.js";
   import { BX, HEARD_KEYS } from "./soundmap.js";
   import { cssVar, insidePoly, isDark } from "./explore-map.js";
+  import { hearButton, hearSong, hearStop } from "./play.js";
   const NP_LAYOUTS = { alike: ["Sounds alike", "Songs that sound alike sit close together; the directions don't mean anything"],
     style: ["Style", "Acoustic to electronic across, calmer to louder up: what playlists keep steady most"],
     mood: ["Mood", "Darker to brighter across, calmer to louder up"], tempo: ["Tempo", "Slower to faster across, calmer to louder up"] };
@@ -96,27 +97,28 @@
   // the map's canvas, its tooltip and hint; wired once it's on the page
   export function npMapBox(hint) {
     const cv = h("canvas", { id: "npMap", tabindex: "0", "aria-label": `Your library's sound map. ${hint}` });
-    const box = h("div", { class: "np-map grow" }, cv, h("div", { class: "np-tip", id: "npTip" }), h("div", { class: "np-hint", id: "npHint", hidden: NPM.layout !== "alike" }, hint));
+    const box = h("div", { class: "np-map grow" }, cv, h("div", { class: "np-tip", id: "npTip" }), h("div", { class: "np-hear" }, hearButton()), h("div", { class: "np-hint", id: "npHint", hidden: NPM.layout !== "alike" }, hint));
     requestAnimationFrame(() => npWireMap(cv));
     return box;
   }
   function npWireMap(cv) {
     const tip = $("npTip");
     const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - NPM_PAD) / (NPM.W - 2 * NPM_PAD), (e.clientY - r.top - NPM_PAD) / (NPM.H - 2 * NPM_PAD), e.clientX - r.left, e.clientY - r.top]; };
-    cv.addEventListener("pointerdown", e => { if (e.button !== 0 || !NPM.cur) return; cv.setPointerCapture(e.pointerId); const p = at(e); NPM.down = p; NPM.drawing = [p.slice(0, 2)]; tip.classList.remove("on"); });
+    cv.addEventListener("pointerdown", e => { if (e.button !== 0 || !NPM.cur) return; cv.setPointerCapture(e.pointerId); const p = at(e); NPM.down = p; NPM.drawing = [p.slice(0, 2)]; tip.classList.remove("on"); hearStop(); });
     cv.addEventListener("pointermove", e => {
       if (!NPM.cur) return;
       const [x, y, px, py] = at(e);
       if (NPM.drawing) { if (NPM.src?.onLoop && Math.hypot(px - NPM.down[2], py - NPM.down[3]) > 6) { NPM.drawing.push([x, y]); npDraw(); } return; }
       const i = npNearest(px, py);
       if (i !== NPM.hover) { NPM.hover = i; npDraw(); }
-      if (i < 0) { tip.classList.remove("on"); cv.style.cursor = NPM.src?.onLoop ? "crosshair" : "default"; return; }
+      if (i < 0) { tip.classList.remove("on"); hearStop(); cv.style.cursor = NPM.src?.onLoop ? "crosshair" : "default"; return; }
       cv.style.cursor = "pointer";
+      hearSong(BX.S[i].id);   // hover to hear (js/play.js): plays after the pointer rests
       const s = BX.S[i], state = NPM.src?.state?.(s.id) || "";
       tip.replaceChildren(h("b", {}, s.t), " ", h("span", {}, `· ${s.a}${state ? ` · ${state}` : ""}`)); tip.classList.add("on");
       tip.style.left = Math.min(px + 12, NPM.W - tip.offsetWidth - 6) + "px"; tip.style.top = Math.max(py - 34, 6) + "px";
     });
-    cv.addEventListener("pointerleave", () => { tip.classList.remove("on"); if (NPM.hover >= 0) { NPM.hover = -1; npDraw(); } });
+    cv.addEventListener("pointerleave", () => { hearStop(); tip.classList.remove("on"); if (NPM.hover >= 0) { NPM.hover = -1; npDraw(); } });
     cv.addEventListener("pointerup", e => {
       const p = NPM.drawing; NPM.drawing = null;
       if (!p || !NPM.src) return;
