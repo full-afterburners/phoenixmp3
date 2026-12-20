@@ -265,7 +265,7 @@
           NP.lean ? ": leans " : "", NP.lean ? h("b", {}, NP.lean) : "", NP.how ? h("span", { class: "np-note" }, ` · picked by ${NP.how}`) : "")
         : "Keep what fits, skip what doesn't. Every answer picks the next 8."),
       h("div", { class: "np-batch" }, NP.batch.map((b, k) => { const s = BX.byId.get(b.id); if (!s) return null;
-        return h("div", { class: "np-dec" + (b.v === "yes" ? " kept" : b.v === "no" ? " skipped" : ""), oncontextmenu: e => npSongMenu(e, s) }, npCover(s),
+        return h("div", { class: "np-dec" + (b.v === "yes" ? " kept" : b.v === "no" ? " skipped" : ""), "data-hear": s.id, oncontextmenu: e => npSongMenu(e, s) }, npCover(s),
           h("div", {}, h("b", {}, s.t), h("span", {}, s.a)),
           h("div", { class: "yn" },
             h("button", { class: "no", type: "button", "aria-label": `Skip ${s.t}`, "aria-pressed": String(b.v === "no"), title: "Skip: not this kind of song", onclick: () => npDecide(k, "no") }, icon("x")),

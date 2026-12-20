@@ -7,9 +7,11 @@
 // about half a second on the first Play). Closing the window stops the music. Plan: dev/player/PLAN.md.
 // Loaded on demand by js/play.js (not by main.js); names from other files come in through the imports.
   import { $, L, apiReady, artistOf, cover, errText, h, icon, plural, prefGet, prefSet, toast } from "./core.js";
+  import { go } from "./router.js";
   import { paintShapes } from "./shapes.js";
   import { playerKey } from "./play.js";
   const HEAR_REST_MS = 250;     // a song starts after the pointer rests this long, so sweeping across a map stays quiet
+  const HEAR_LOAD_MS = 100;     // ...and its sound is asked for after this long (not for every dot crossed)
   const HEAR_FADE_MS = 150;     // hover previews fade in and out
   const FADE_STEP_MS = 15;
   const PREV_RESTARTS_S = 3;    // Previous after this much of a song starts it again instead
@@ -26,7 +28,7 @@
     shuffle: !!savedPrefs.shuffle, repeat: ["off", "all", "one"].includes(savedPrefs.repeat) ? savedPrefs.repeat : "off", small: !!savedPrefs.small,
     skips: 0, byId: null, byIdOf: null, playingAt: 0,   // when sound last started (the speed test reads it)
   };
-  const HEAR = { el: null, id: null, timer: 0, resume: false, playing: false, fade: 0 };
+  const HEAR = { el: null, id: null, timer: 0, load: 0, resume: false, playing: false, fade: 0 };
   const keepPrefs = () => prefSet(PREFS, JSON.stringify({ vol: PB.vol, shuffle: PB.shuffle, repeat: PB.repeat, small: PB.small }));
   const keyReady = playerKey ? Promise.resolve(PB.key = playerKey)   // normally sent with the settings at start
     : apiReady.then(() => window.pywebview.api.player_key()).then(k => { PB.key = k; return k; });
@@ -75,7 +77,7 @@
   function markNow(id) {
     let st = $("pbNow");
     if (!st) { st = h("style", { id: "pbNow" }); document.head.append(st); }
-    st.textContent = id == null ? "" : `tr[data-song="${id}"] td, .ex-track[data-song="${id}"], .np-sug[data-hear="${id}"] b { color: var(--accent); }`;
+    st.textContent = id == null ? "" : `tr[data-song="${id}"] td, .ex-track[data-song="${id}"], .np-sug[data-hear="${id}"] b, .np-dec[data-hear="${id}"] b { color: var(--accent); }`;
   }
   function seek(t) {
     const s = PB.song; if (!s) return;
@@ -149,20 +151,25 @@
   }
 
   // ---------- hover to hear ----------
-  // The song starts loading as soon as the pointer arrives; it plays once the pointer has rested HEAR_REST_MS, from
-  // its liveliest part (sound_measuring's shape: the loudest fifth), pausing the bar's song until the pointer leaves.
+  // It plays once the pointer has rested HEAR_REST_MS, from its liveliest part (sound_measuring's shape: the loudest
+  // fifth), pausing the bar's song until the pointer leaves. The sound is asked for once the pointer has stayed
+  // HEAR_LOAD_MS, from where it will play (#t=): sweeping across a map read the start of every song it crossed.
+  const startAt = (i, s) => ((i && i.len) || (s && s.len) || 0) * (i && typeof i.lively === "number" ? i.lively : UNHEARD_AT);
   export function peek(id) {
     if (!PB.key) { keyReady.then(() => { if (HEAR.id === null) peek(id); }, () => {}); return; }
     audio();
-    clearTimeout(HEAR.timer);
+    clearTimeout(HEAR.timer); clearTimeout(HEAR.load);
     HEAR.id = id;
-    const s = songOf(id), info = songInfo(id);
+    const s = songOf(id), arrived = performance.now(), info = songInfo(id);
     const rest = new Promise(r => { HEAR.timer = setTimeout(r, HEAR_REST_MS); });
-    info.then(i => { if (HEAR.id === id && !(i && i.conv)) { HEAR.el.src = songUrl(id); } });   // fetch while the pointer rests
-    Promise.all([info, rest]).then(([i]) => {
+    const loaded = info.then(i => new Promise(r => {
+      HEAR.load = setTimeout(() => {
+        if (HEAR.id === id) { const at = startAt(i, s); HEAR.el.src = i && i.conv ? songUrl(id, at) : `${songUrl(id)}#t=${at.toFixed(2)}`; }
+        r(i);
+      }, Math.max(0, HEAR_LOAD_MS - (performance.now() - arrived)));
+    }));
+    Promise.all([loaded, rest]).then(([i]) => {
       if (HEAR.id !== id) return;
-      const len = (i && i.len) || (s && s.len) || 0, at = len * (i && typeof i.lively === "number" ? i.lively : UNHEARD_AT);
-      if (i && i.conv) HEAR.el.src = songUrl(id, at); else HEAR.el.currentTime = at;
       if (PB.el && !PB.el.paused) { HEAR.resume = true; PB.el.pause(); }
       HEAR.playing = true;
       fadeHear(0, loudness(i));
@@ -181,14 +188,16 @@
     HEAR.el.volume = Math.max(0, Math.min(1, from));
     HEAR.fade = setTimeout(() => step(performance.now()), FADE_STEP_MS);   // a timer, not frames: they stop while minimised
   }
+  // let go of the preview's file, so it doesn't hold one of the window's connections (or keep reading) while unheard
+  const dropHear = () => { if (HEAR.id === null) { HEAR.el.pause(); HEAR.el.removeAttribute("src"); HEAR.el.load(); } };
   export function unpeek() {
-    clearTimeout(HEAR.timer);
+    clearTimeout(HEAR.timer); clearTimeout(HEAR.load);
     HEAR.id = null;
     if (!HEAR.el) return;
     if (HEAR.playing) {
       HEAR.playing = false;
-      fadeHear(HEAR.el.volume, 0, () => { if (HEAR.id === null) HEAR.el.pause(); });
-    }
+      fadeHear(HEAR.el.volume, 0, dropHear);
+    } else dropHear();
     if (HEAR.resume) { HEAR.resume = false; if (PB.song) PB.el.play().catch(() => {}); }
   }
 
@@ -246,8 +255,10 @@
     const s = songOf(PB.song.id), al = s && L.albums[s.alb], a = s && artistOf(s.a);
     PB.bar.querySelector(".pb-art").replaceChildren(al ? cover(al, "art") : "");
     const t = PB.bar.querySelector(".pb-t"), by = PB.bar.querySelector(".pb-a");
-    t.replaceChildren(s ? (al ? h("a", { href: "#album-" + al.id, title: s.t }, s.t) : s.t) : "");
-    by.replaceChildren(s ? (a ? h("a", { href: "#artist-" + a.id }, s.a) : s.a || "") : "");
+    // the links look the song up again when clicked: a download reloads the library and renumbers albums and artists
+    const id = PB.song.id, open = where => e => { e.preventDefault(); const x = songOf(id), y = x && where(x); if (y) go(y); };
+    t.replaceChildren(s ? (al ? h("a", { href: "#album-" + al.id, title: s.t, onclick: open(x => L.albums[x.alb] && "album-" + L.albums[x.alb].id) }, s.t) : s.t) : "");
+    by.replaceChildren(s ? (a ? h("a", { href: "#artist-" + a.id, onclick: open(x => artistOf(x.a) && "artist-" + artistOf(x.a).id) }, s.a) : s.a || "") : "");
     const strip = PB.bar.querySelector(".pb-seek canvas");
     strip.classList.remove("on"); strip.dataset.shape = PB.song.id; strip.width = 1;
     paintShapes(PB.bar.querySelector(".pb-seek"));
@@ -299,6 +310,8 @@
     if (!PB.bar || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key !== " ") return;   // media keys come through the Media Session below
     const t = e.target;
+    // a bar button keeps the focus after a click: Space then means play/pause, not "press Next again"
+    if (t.closest && t.closest(".pb button") && !t.closest(".pb-play, .pb-queue-box")) { e.preventDefault(); toggle(); return; }
     if (t.closest && t.closest("input, textarea, select, button, a, [contenteditable], [role=slider], .sheet-back")) return;
     if (document.querySelector(".sheet-back")) return;
     e.preventDefault(); toggle();
