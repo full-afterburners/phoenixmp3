@@ -279,10 +279,11 @@
   function drawSong() {
     if (!PB.bar || !PB.song) return;
     const s = songOf(PB.song.id), al = s && L.albums[s.alb], a = s && artistOf(s.a);
-    PB.bar.querySelector(".pb-art").replaceChildren(al ? cover(al, "art") : "");
     const t = PB.bar.querySelector(".pb-t"), by = PB.bar.querySelector(".pb-a");
     // the links look the song up again when clicked: a download reloads the library and renumbers albums and artists
     const id = PB.song.id, open = where => e => { e.preventDefault(); const x = songOf(id), y = x && where(x); if (y) go(y); };
+    PB.bar.querySelector(".pb-art").replaceChildren(al ? h("a", { href: "#album-" + al.id, title: `Open ${al.name}`, "aria-label": `Open ${al.name}`,
+      onclick: open(x => L.albums[x.alb] && "album-" + L.albums[x.alb].id) }, cover(al, "art")) : "");
     t.replaceChildren(s ? (al ? h("a", { href: "#album-" + al.id, title: s.t, onclick: open(x => L.albums[x.alb] && "album-" + L.albums[x.alb].id) }, s.t) : s.t) : "");
     by.replaceChildren(s ? (a ? h("a", { href: "#artist-" + a.id, onclick: open(x => artistOf(x.a) && "artist-" + artistOf(x.a).id) }, s.a) : s.a || "") : "");
     const strip = PB.bar.querySelector(".pb-seek canvas");

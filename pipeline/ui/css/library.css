@@ -7,6 +7,8 @@
 .tile .art { transition: transform .18s ease, box-shadow .18s ease; }
 .tile .t1 { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
 .tile .t2 { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; margin-top: -4px; }
+.tile .t2-link { align-self: flex-start; max-width: 100%; cursor: pointer; }
+.tile .t2-link:hover, .tile .t2-link:focus-visible { color: var(--accent); text-decoration: underline; }
 .art-ph { display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 28px; letter-spacing: -0.03em; }
 
 /* banner (last download) */
@@ -40,14 +42,17 @@ img.sharp { transition: filter .25s ease; }
 .tbl .num { color: var(--ink-3); width: 44px; text-align: right; }
 .tbl .dim { color: var(--ink-2); }
 .tbl .time { width: 64px; text-align: right; color: var(--ink-2); }
-.tbl .qual { width: 175px; }   /* fits "FLAC 24-bit/96 kHz" beside the meter */
+.tbl .qual { width: 162px; }   /* "FLAC 24-bit/96 kHz" ellipsizes; the full label is the tooltip */
+.tbl .gen { width: 104px; }   /* short columns get fixed widths, so Title, Artist and Album share the rest */
+.tbl .yr { width: 64px; }
+.tbl th.tcol { width: 26%; }   /* the title also holds the cover and lock badge */
 /* song shapes (js/shapes.js): an album's songs stacked into its flag (the album side panels) */
 canvas.shape { display: block; width: 100%; height: 100%; }
 .shape-flag { display: grid; gap: 1px; margin: 12px 0 4px; border-radius: 6px; overflow: hidden;
   box-shadow: 0 1px 2px rgba(0,0,0,.15), 0 6px 16px rgba(0,0,0,.12); }
 .shape-flag canvas.shape { height: 9px; }
 .shape-flag canvas.shape:not(.on) { display: none; }
-.tbl .plcount { width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
+.tbl .plcount { width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
 .tbl .ttl { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tbl .ttl img { width: 30px; height: 30px; border-radius: 4px; flex: none; object-fit: cover; }
 .tbl .ttl span { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }

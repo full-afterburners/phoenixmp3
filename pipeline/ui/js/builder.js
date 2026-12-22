@@ -4,7 +4,7 @@
 // (npModel: sound_measuring/playlist.py), learning from the songs you turned down too. Routes: #builder (this
 // playlist, or New Playlist when it's empty), #builder-new and #builder-manual (new-playlist.js).
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { $, IN_APP, L, apiReady, errText, h, icon, mins, norm, plural, toast, view } from "./core.js";
+  import { $, IN_APP, L, apiReady, errText, h, icon, libArtistLink, mins, norm, plural, toast, view } from "./core.js";
   import { go, route } from "./router.js";
   import { BX, builderData } from "./soundmap.js";
   import { CTX, ctxFill, ctxMenu, inPlaylists, inPlaylistsChanged, playlistMenuItems } from "./playlist-menu.js";
@@ -211,7 +211,7 @@
     const words = q.split(" "), inPl = new Set(PL.ids);
     const hits = BX.S.filter(s => { const t = norm(`${s.t} ${s.a}`); return words.every(w => t.includes(w)); }).slice(0, 6);
     box.replaceChildren(...(hits.length ? hits.map(s => h("button", { type: "button", onclick: () => { if (!inPl.has(s.id)) plAdd([s.id], true); BU.q = ""; $("npPlFind").value = ""; buRenderFind(); } },
-      npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)), h("small", {}, inPl.has(s.id) ? "In it" : "Add"))) : [h("p", { class: "np-note" }, "Nothing in your library matches that.")]));
+      npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, libArtistLink(s.a))), h("small", {}, inPl.has(s.id) ? "In it" : "Add"))) : [h("p", { class: "np-note" }, "Nothing in your library matches that.")]));
   }
   let buDragFrom = -1;
   function buRenderList() {
@@ -224,7 +224,7 @@
         ondragover: e => { e.preventDefault(); e.currentTarget.classList.add("over"); }, ondragleave: e => e.currentTarget.classList.remove("over"),
         ondrop: e => { e.preventDefault(); if (buDragFrom < 0 || buDragFrom === k) return; plRemember("Moving a song");
           const [moved] = PL.ids.splice(buDragFrom, 1); PL.ids.splice(k, 0, moved); buDragFrom = -1; savePL(); buRenderList(); } },
-        h("span", { class: "grip", "aria-hidden": "true" }, "⋮⋮"), h("span", { class: "n" }, k + 1), h("span", { class: "t" }, h("b", {}, s.t), h("span", {}, ` · ${s.a}`)),
+        h("span", { class: "grip", "aria-hidden": "true" }, "⋮⋮"), h("span", { class: "n" }, k + 1), h("span", { class: "t" }, h("b", {}, s.t), h("span", {}, " · ", libArtistLink(s.a))),
         mis.has(s.id) ? h("span", { class: "np-flag", title: "The playlist model places it low even when it learns without it" }, "doesn't quite fit") : h("span", {}),
         h("span", { class: "len" }, s.len ? mins(s.len) : ""),
         h("button", { class: "np-x", type: "button", "aria-label": `Take ${s.t} out`, onclick: () => plRemove(s.id) }, icon("x"))))
@@ -253,7 +253,7 @@
     const list = buMisfits();
     if (!list.length) { box.replaceChildren(h("p", {}, "Everything fits.")); return; }
     box.replaceChildren(...list.map(([id]) => { const s = BX.byId.get(id); if (!s) return null;
-      return h("div", { class: "np-sug", "data-hear": s.id, oncontextmenu: e => buSongMenu(e, s) }, npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)),
+      return h("div", { class: "np-sug", "data-hear": s.id, oncontextmenu: e => buSongMenu(e, s) }, npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, libArtistLink(s.a))),
         h("div", { class: "row" },
           h("button", { class: "btn small", type: "button", onclick: () => { BU.keepAnyway.add(id); buRenderMis(); buRenderList(); } }, "Keep It"),
           h("button", { class: "btn small", type: "button", onclick: () => { plRemember(`Removing ${s.t}`); PL.ids = PL.ids.filter(x => x !== id); PL.skips.add(id); plChanged(); } }, "Remove"))); }).filter(Boolean));
@@ -268,7 +268,7 @@
     const how = NP_HOW[BU.model?.mode] || "";
     box.replaceChildren(h("p", { class: "np-note" }, how ? `Picked by ${how}${PL.skips.size ? `, learning from ${plural(PL.skips.size, "song")} you turned down` : ""}. A couple per artist.` : "Nothing to go on yet."),
       ...BU.sugs.map(id => { const c = BX.byId.get(id); if (!c) return null;
-        return h("div", { class: "np-sug", "data-hear": c.id, oncontextmenu: e => buSongMenu(e, c) }, npCover(c), h("div", {}, h("b", {}, c.t), h("span", {}, c.a)),
+        return h("div", { class: "np-sug", "data-hear": c.id, oncontextmenu: e => buSongMenu(e, c) }, npCover(c), h("div", {}, h("b", {}, c.t), h("span", {}, libArtistLink(c.a))),
           h("div", { class: "yn" },
             h("button", { class: "no", type: "button", "aria-label": `Not ${c.t}`, title: "Not this: suggestions learn from it", onclick: () => { PL.skips.add(id); plChanged(); } }, icon("x")),
             h("button", { class: "yes", type: "button", "aria-label": `Add ${c.t}`, title: "Add it to the playlist", onclick: () => plAdd([id], true) }, icon("plus")))); }).filter(Boolean));

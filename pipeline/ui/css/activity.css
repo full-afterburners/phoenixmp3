@@ -13,6 +13,7 @@
 .runrow img, .runrow .art-ph { width: 40px; height: 40px; border-radius: 5px; font-size: 13px; }
 .runrow b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runrow small { color: var(--ink-2); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runrow > a { display: block; line-height: 0; }
 .summary { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 16px 18px; border-radius: 14px; background: var(--ok-soft); margin-bottom: 20px; }
 .summary b { color: var(--ok); font-size: 15px; }
 .summary.warn { background: var(--warn-soft); }

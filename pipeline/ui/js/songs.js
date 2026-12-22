@@ -30,11 +30,11 @@
   const ROWS_FIRST = 120, ROWS_STEP = 160, ROWS_MAX = 600;
   export function songTable(idxs, opts = {}) {
     const cols = [
-      { key: "t", label: "Title" },
+      { key: "t", label: "Title", cls: "tcol" },
       opts.artist !== false ? { key: "a", label: "Artist" } : null,
       { key: "al", label: "Album" },
-      { key: "g", label: "Genre" },
-      { key: "y", label: "Year" },
+      { key: "g", label: "Genre", cls: "gen" },
+      { key: "y", label: "Year", cls: "yr" },
       L.songs.some(s => s.q) ? { key: "qr", label: "Quality", cls: "qual" } : null,
       opts.playlists && songsPlOf ? { key: "pl", label: "Playlists", cls: "plcount" } : null,
       { key: "len", label: "Time", cls: "time" },
@@ -79,15 +79,15 @@
     function row(s) {
       const al = L.albums[s.alb], ar = artistOf(s.a);
       return h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s) }, h("td", { class: "selcol" }, selBox(s, () => order())), h("td", { class: "delcol" }, rowBtns(s)), cols.map(c => {
-        if (c.key === "t") return h("td", {}, h("div", { class: "ttl" }, h("span", { class: "thumb" }, cover(al, ""), playBtn(s)), h("span", {}, s.t), lockBadge(s)));
+        if (c.key === "t") return h("td", {}, h("div", { class: "ttl" }, h("span", { class: "thumb" }, cover(al, ""), playBtn(s)), h("span", { title: s.t }, s.t), lockBadge(s)));
         if (c.key === "a") return h("td", { class: "dim" }, ar ? h("a", { href: "#artist-" + ar.id }, s.a) : s.a);
         if (c.key === "al") return h("td", { class: "dim" }, h("a", { href: "#album-" + s.alb }, s.al || al.name));
-        if (c.key === "g") return h("td", { class: "dim" }, s.g ? h("a", { href: "#genre-" + slug(s.g) }, s.g) : h("span", { class: "chip warn" }, "None"));
+        if (c.key === "g") return h("td", { class: "dim gen" }, s.g ? h("a", { href: "#genre-" + slug(s.g) }, s.g) : h("span", { class: "chip warn" }, "None"));
         if (c.key === "len") return h("td", { class: "time" }, mins(s.len));
         if (c.key === "qr") return h("td", { class: "dim qual" }, qualityCell(s));
         if (c.key === "pl") { const names = songsPlOf?.[s.id] || [];
           return h("td", { class: "dim plcount", title: names.length ? `In ${names.join(", ")}` : "Not in any playlist" }, names.length || "–"); }
-        return h("td", { class: "dim" }, s[c.key] ?? "");
+        return h("td", { class: "dim " + (c.cls || "") }, s[c.key] ?? "");
       }));
     }
     draw();

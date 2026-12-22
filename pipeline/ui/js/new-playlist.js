@@ -3,7 +3,7 @@
 // answer teaching the playlist model) or by hand (an empty list next to your library). Opens blank.
 // The design: dev/gui-mockup/new-playlist (approved v8); why 8, 2 per artist and skips: its sim/RESULTS.md.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { $, IN_APP, L, apiReady, artistOf, artists, cover, errText, h, icon, mins, norm, plural, prefGet, prefSet, toast } from "./core.js";
+  import { $, IN_APP, L, apiReady, artistOf, artists, cover, errText, h, icon, libArtistLink, mins, norm, plural, prefGet, prefSet, toast } from "./core.js";
   import { go } from "./router.js";
   import { BX, HEARD_KEYS, MOODS, inMood, vibeSim } from "./soundmap.js";
   import { ctxMenu, inPlaylists, playlistMenuItems } from "./playlist-menu.js";
@@ -266,7 +266,7 @@
         : "Keep what fits, skip what doesn't. Every answer picks the next 8."),
       h("div", { class: "np-batch" }, NP.batch.map((b, k) => { const s = BX.byId.get(b.id); if (!s) return null;
         return h("div", { class: "np-dec" + (b.v === "yes" ? " kept" : b.v === "no" ? " skipped" : ""), "data-hear": s.id, oncontextmenu: e => npSongMenu(e, s) }, npCover(s),
-          h("div", {}, h("b", {}, s.t), h("span", {}, s.a)),
+          h("div", {}, h("b", {}, s.t), h("span", {}, libArtistLink(s.a))),
           h("div", { class: "yn" },
             h("button", { class: "no", type: "button", "aria-label": `Skip ${s.t}`, "aria-pressed": String(b.v === "no"), title: "Skip: not this kind of song", onclick: () => npDecide(k, "no") }, icon("x")),
             h("button", { class: "yes", type: "button", "aria-label": `Keep ${s.t}`, "aria-pressed": String(b.v === "yes"), title: "Keep: add it to the playlist", onclick: () => npDecide(k, "yes") }, icon("check")))); })),

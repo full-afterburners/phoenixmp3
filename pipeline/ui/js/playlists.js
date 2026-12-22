@@ -101,7 +101,8 @@
   export function drawNavPlaylists() {
     // a synced playlist opens its file when Update has written one (its YouTube title or your label)
     $("navPlaylists").replaceChildren(...L.playlists.filter(p => p.keep !== false).map(p => { const f = fileFor(p.name, plChecks.get(p.url)?.title);
-      return h("a", { href: f ? plFileHref(f.name) : "#playlists", "data-addon": "synced" }, icon("list"), p.name); }));
+      // a letter tile in the playlist's own colour (as on its card), so the closed rail tells them apart
+      return h("a", { href: f ? plFileHref(f.name) : "#playlists", "data-addon": "synced", title: p.name }, placeholder(p.name, "nav-pl"), p.name); }));
     if (plFiles === null && IN_APP) { plFiles = []; loadPlFiles(); }
   }
   function redrawCard(p) {

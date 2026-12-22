@@ -33,4 +33,5 @@ body.wall-show .app { opacity: 0; transition-duration: 1.5s; }
 .al-complete[aria-pressed="true"] .al-tick { background: #fff; border-color: #fff; color: var(--accent); opacity: 1; }
 .al-complete[aria-pressed="true"] .al-tick svg { visibility: visible; }
 .al-side .al-have { margin: -4px 0 0; }
-.al-side .ex-atitle a { color: inherit; }
+.ex-album .ex-atitle a { color: inherit; }
+.ex-album .ex-atitle a:hover { text-decoration: underline; }

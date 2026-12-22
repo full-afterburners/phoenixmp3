@@ -1,8 +1,8 @@
 // Activity.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { $, IN_APP, L, cover, fmtDate, h, head, icon, placeholder, plural, toast } from "./core.js";
+  import { $, IN_APP, L, cover, fmtDate, h, head, icon, libAlbumLink, libArtistLink, placeholder, plural, toast } from "./core.js";
   import { go, route } from "./router.js";
-  import { lastRun, summarizeGenres } from "./albums.js";
+  import { lastRun, playOnDouble, summarizeGenres } from "./albums.js";
   import { dl, drawRun, lookCard, lookProgress } from "./downloads.js";
   // ---------- activity (simulated run) ----------
   const STEPS = [
@@ -81,7 +81,7 @@
         h("p", { class: "note" }, `${last.length ? fmtDate(L.songs[last[0]].add) : ""} · ${summarizeGenres(last)}`)),
         h("button", { class: "btn primary", type: "button", "data-addon": "downloads", onclick: () => go("get") }, icon("get"), "Get Music")));
       frag.append(h("div", { class: "runlist" }, last.slice(0, 20).map(i => { const s = L.songs[i], al = L.albums[s.alb];
-        return h("div", { class: "runrow" }, cover(al, ""), h("div", {}, h("b", {}, s.t), h("small", {}, `${s.a} · ${s.al || al.name}`)),
+        return h("div", { class: "runrow", "data-song": s.id, title: "Double-click to play · right-click for more", ondblclick: playOnDouble(s) }, h("a", { href: "#album-" + al.id, "aria-label": al.name }, cover(al, "")), h("div", {}, h("b", {}, s.t), h("small", {}, libArtistLink(s.a), " · ", libAlbumLink(al, s.al))),
           s.g ? h("span", { class: "chip ok" }, icon("check"), s.g) : h("span", { class: "chip warn" }, "No genre found")); })));
       return frag;
     }

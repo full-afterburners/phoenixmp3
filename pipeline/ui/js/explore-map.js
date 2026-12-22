@@ -1,7 +1,7 @@
 // Explore's map and song table: layouts (Sounds alike, Mood x Energy, Custom), lasso, genre side list,
 // the sortable table, and the pane switch. (Was part of the old Playlist Builder.)
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { $, IN_APP, h, icon, mins, norm, plural, toast } from "./core.js";
+  import { $, IN_APP, h, icon, libArtistLink, mins, norm, plural, toast } from "./core.js";
   import { BX, MOODS, genreHue, inMood, songCover, vibeTags } from "./soundmap.js";
   import { songsMenu } from "./playlist-menu.js";
   import { hearButton, hearSong, hearStop, playSongs } from "./play.js";
@@ -389,10 +389,10 @@
     const bar = v => h("span", { class: "bl-bar-v" }, h("span", { style: `--v:${Math.round(v * 100)}%` }), h("small", {}, Math.round(v * 100)));
     const heardBar = (s, v) => s.ls ? bar(v) : h("span", { class: "dim", title: "Not heard yet" }, "–");
     body.replaceChildren(...shown.map(s => { const mine = inPl.has(s.id), area = BX.areas[s.c];
-      return h("tr", { class: "r" + (mine ? " in" : ""), "data-hear": s.id, onclick: e => { if (!e.target.closest("button")) showAlbumSide(s); } },
+      return h("tr", { class: "r" + (mine ? " in" : ""), "data-hear": s.id, onclick: e => { if (!e.target.closest("button, a")) showAlbumSide(s); } },
         h("td", {}, h("button", { type: "button", class: "bl-add", "aria-pressed": String(mine), "aria-label": `${mine ? "Remove" : "Add"} ${s.t}`, title: mine ? "In the playlist: click to take it out" : "Add to the playlist",
           onclick: () => mine ? plRemove(s.id) : plAdd([s.id], true) }, icon(mine ? "check" : "plus"))),
-        h("td", { class: "bl-t" }, h("div", {}, songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)))),
+        h("td", { class: "bl-t" }, h("div", {}, songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, libArtistLink(s.a))))),
         h("td", { class: "dim" }, s.g || "–"),
         h("td", { class: "dim" }, area ? [h("i", { class: "bl-dot", style: `background:hsl(${area.hue},70%,55%)` }), area.label] : "–"),
         h("td", { class: "time" }, s.bpm || "–"), h("td", {}, bar(s.e)), h("td", {}, bar(s.m)), h("td", {}, bar(s.d)), h("td", {}, bar(s.b)),

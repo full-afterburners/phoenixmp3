@@ -1,6 +1,6 @@
 // Record Boxes (Albums' third view): a record store's bin counter, one compartment per genre, to flip through.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { albumSongs, cover, h, icon, plural } from "./core.js";
+  import { albumSongs, artistOf, cover, h, icon, plural } from "./core.js";
   import { genreHue } from "./soundmap.js";
   import { playSongs } from "./play.js";
   import { G, chainOf } from "./genres.js";
@@ -146,8 +146,10 @@
     }
     function showInfo() {
       const b = bins[sel], peek = b.hover >= 0, al = b.list[peek ? b.hover : b.cur];
-      title.textContent = al.name;
-      sub.textContent = (peek ? "Click to pull it to the front · " : "") + [al.artist, al.year, plural(al.songs.length, "song")].filter(Boolean).join(" · ");
+      title.replaceChildren(h("a", { href: "#album-" + al.id }, al.name));   // the album and its artist open their pages
+      const ar = artistOf(al.artist);
+      sub.replaceChildren(peek ? "Click to pull it to the front · " : "", ar ? h("a", { href: "#artist-" + ar.id }, al.artist) : al.artist || "",
+        [al.year, plural(al.songs.length, "song")].filter(Boolean).map(x => ` · ${x}`).join(""));
       what.classList.toggle("peek", peek);
       scrub.max = b.list.length - 1; scrub.value = b.cur;
       pos.textContent = `${b.genre} · ${b.cur + 1} of ${b.list.length}`;

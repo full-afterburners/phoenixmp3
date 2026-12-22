@@ -1,7 +1,6 @@
 // Recently Added, the Albums page (colour wall, grid, Record Boxes (js/record-boxes.js), Wall Show, side panel, cover colours), an album page, playing and deleting songs.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { $, IN_APP, L, albumSongs, albumTile, apiReady, artistOf, cover, errText, filterBox, h, head, icon, matchesAll, mins,
-    norm, plural, prefGet, prefSet, sheet, toast, view } from "./core.js";
+  import { $, albumSongs, albumTile, apiReady, artistOf, cover, errText, filterBox, h, head, icon, IN_APP, L, matchesAll, mins, norm, plural, prefGet, prefSet, sheet, tileArtist, toast, view } from "./core.js";
   import { go } from "./router.js";
   import { playSongs } from "./play.js";
   import { BX, builderData } from "./soundmap.js";
@@ -74,7 +73,7 @@
       if (albumView === "grid") {
         main.replaceChildren(h("div", { class: "grid" }, shown.sort(sorts[albumSort]).map(al => mark(h("a", { class: "tile", href: "#album-" + al.id,
           onclick: e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(al); } },
-          cover(al), h("span", { class: "t1" }, al.name), h("span", { class: "t2" }, al.artist)), al))));
+          cover(al), h("span", { class: "t1", title: al.name }, al.name), tileArtist(al.artist)), al))));
         return;
       }
       if (albumView === "boxes") { main.replaceChildren(recordBoxes(shown, open, mark)); return; }
@@ -326,13 +325,13 @@
   }
   // the top of an album side panel (Albums, Explore): a plain Close button above the cover, not an x on it;
   // Escape closes the open panel too (unless a sheet is open: Escape is the sheet's then)
-  export function sideTop(close) {
-    return h("div", { class: "side-top" }, h("span", {}, "Album"),
+  export function sideTop(close, label = "Album") {
+    return h("div", { class: "side-top" }, h("span", {}, label),
       h("button", { type: "button", class: "btn small side-close", title: "Close this panel (Esc)", onclick: close }, icon("x"), "Close"));
   }
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || e.defaultPrevented || document.querySelector(".sheet-back")) return;
-    const btn = document.querySelector(".ex-album:not([hidden]) :is(.side-close, .ex-x2)");
+    const btn = document.querySelector(".ex-album:not([hidden]) .side-close");
     if (btn) { e.preventDefault(); btn.click(); }
   });
   // the album at the side of the Albums page: cover, songs, Play, Open Album; with the map loaded also
@@ -345,11 +344,10 @@
     box.replaceChildren(
       sideTop(() => { box.hidden = true; albumSideId = null; document.querySelectorAll("[data-al].cur").forEach(el => el.classList.remove("cur")); }),
       cover(al, "art", true),
-      h("div", { class: "ex-atitle" }, h("b", {}, al.name),
+      h("div", { class: "ex-atitle" }, h("b", {}, h("a", { href: "#album-" + al.id }, al.name)),
         h("span", {}, a ? h("a", { href: "#artist-" + a.id }, al.artist) : al.artist, [al.year, al.genre].filter(Boolean).map(x => ` · ${x}`).join(""))),
       h("p", { class: "note al-have" }, st === "unknown" ? plural(songs.length, "song") : st === "complete" ? `All ${plural(al.total, "song")}` : `You have ${songs.length} of ${al.total} songs`),
-      mapped.length ? fingerprintBlock(mapped, "this album") : "",   // not null: replaceChildren would print "null"
-      shapeFlag(songs),
+      // Play and the songs come before the fingerprint and barcodes, so a long album never hides them
       h("div", { class: "row" },
         h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(x => x.id)) }, icon("play"), "Play"),
         h("a", { class: "btn small", href: "#album-" + al.id, id: "alOpen" }, "Open Album")),
@@ -359,7 +357,10 @@
         mapped.length && BX.byId.has(x.id) ? h("button", { type: "button", class: "bl-add", "aria-pressed": String(inPl.has(x.id)),
           title: inPl.has(x.id) ? "In the playlist you're building: click to take it out" : "Add to the playlist you're building",
           "aria-label": `${inPl.has(x.id) ? "Remove" : "Add"} ${x.t}`, onclick: () => { inPl.has(x.id) ? plRemove(x.id) : plAdd([x.id]); albumSide(al, box); } }, icon(inPl.has(x.id) ? "check" : "plus"))
-          : h("span", { class: "time dim" }, mins(x.len))))));
+          : h("span", { class: "time dim" }, mins(x.len))))),
+      mapped.length ? fingerprintBlock(mapped, "this album") : "",   // not null: replaceChildren would print "null"
+      shapeFlag(songs));
+    box.scrollTop = 0;
     paintShapes(box);
     if (!mapped.length && L.songs.length >= 8 && !box.dataset.waiting) {   // the map (fingerprint, +) isn't loaded yet: load it, then redraw
       box.dataset.waiting = "1";

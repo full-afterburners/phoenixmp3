@@ -138,13 +138,25 @@
     return artistIndex.get(norm(name));
   };
   export const albumSongs = al => al.songs.map(i => L.songs[i]);
+  // an artist or album name that opens its library page (plain text for an artist the library doesn't list)
+  export const libArtistLink = name => { const a = name && artistOf(name); return a ? h("a", { class: "namelink", href: "#artist-" + a.id }, name) : name || ""; };
+  export const libAlbumLink = (al, text) => al ? h("a", { class: "namelink", href: "#album-" + al.id }, text || al.name) : text || "";
 
 
   export function head(title, sub, ...actions) {
     return h("div", { class: "head" }, h("div", {}, h("h1", {}, title), sub ? h("p", { class: "sub" }, sub) : null), actions.length ? h("div", { class: "row" }, actions) : null);
   }
+  // the artist line under an album tile: the tile is a link to the album and links can't nest, so this
+  // one opens the artist's page itself (and stops the album link) when the library lists the artist
+  export function tileArtist(name) {
+    const a = artistOf(name);
+    if (!a) return h("span", { class: "t2" }, name);
+    const open = e => { e.preventDefault(); e.stopPropagation(); location.hash = "#artist-" + a.id; };
+    return h("span", { class: "t2 t2-link", role: "link", tabindex: "0", title: `Open ${name}`, onclick: open,
+      onkeydown: e => { if (e.key === "Enter") open(e); } }, name);
+  }
   export function albumTile(al) {
-    return h("a", { class: "tile", href: "#album-" + al.id }, cover(al), h("span", { class: "t1" }, al.name), h("span", { class: "t2" }, al.artist));
+    return h("a", { class: "tile", href: "#album-" + al.id }, cover(al), h("span", { class: "t1", title: al.name }, al.name), tileArtist(al.artist));
   }
 
   // a filter box: every typed word has to appear somewhere in the item's text

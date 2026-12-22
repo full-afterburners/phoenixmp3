@@ -33,9 +33,8 @@
     box.replaceChildren(
       sideTop(closeSide),
       cover(al, "art", true),
-      h("div", { class: "ex-atitle" }, h("b", {}, al.name), h("span", {}, [al.artist, al.year].filter(Boolean).join(" · "))),
-      fingerprintBlock(songs.map(x => BX.byId.get(x.id)).filter(Boolean), "this album"),
-      shapeFlag(songs),
+      h("div", { class: "ex-atitle" }, h("b", {}, h("a", { href: "#album-" + al.id }, al.name)),
+        h("span", {}, artistOf(al.artist) ? h("a", { href: "#artist-" + artistOf(al.artist).id }, al.artist) : al.artist, al.year ? ` · ${al.year}` : "")),
       h("div", { class: "row" },
         h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(x => x.id)) }, icon("play"), "Play"),
         h("a", { class: "btn small", href: "#album-" + al.id }, "Open Album")),
@@ -43,7 +42,9 @@
         h("button", { type: "button", class: "ex-play", title: "Play", "aria-label": `Play ${x.t}`, onclick: () => playSongs([x.id]) }, icon("play")),
         h("span", { title: x.t }, x.t),
         h("button", { type: "button", class: "bl-add", "aria-pressed": String(inPl.has(x.id)), title: inPl.has(x.id) ? "In the playlist you're building: click to take it out" : "Add to the playlist you're building",
-          "aria-label": `${inPl.has(x.id) ? "Remove" : "Add"} ${x.t}`, onclick: () => { inPl.has(x.id) ? plRemove(x.id) : plAdd([x.id]); showAlbumSide(s); } }, icon(inPl.has(x.id) ? "check" : "plus"))))));
+          "aria-label": `${inPl.has(x.id) ? "Remove" : "Add"} ${x.t}`, onclick: () => { inPl.has(x.id) ? plRemove(x.id) : plAdd([x.id]); showAlbumSide(s); } }, icon(inPl.has(x.id) ? "check" : "plus"))))),
+      fingerprintBlock(songs.map(x => BX.byId.get(x.id)).filter(Boolean), "this album"),
+      shapeFlag(songs));
     paintShapes(box);
   }
 
@@ -124,27 +125,27 @@
     if (compare) sets.push({ v: fingerprint(BX.S.filter(s => s.a === compare)), color: `hsl(${genreHue(genreOf(BX.S.find(s => s.a === compare)))},70%,55%)`, label: compare });
     sets.push({ v: libFingerprint(), color: cssVar("--ink-3"), label: "your whole library", dash: true });
     box.replaceChildren(
-      h("button", { type: "button", class: "bl-close ex-x2", title: "Close", "aria-label": "Close", onclick: closeSide }, icon("x")),
-      h("div", { class: "ex-atitle" }, h("b", {}, name), h("span", {}, `${plural(songs.length, "song")} · mostly ${top}`)),
-      h("div", { class: "ex-fp" }, radar(sets), fpLegend(sets)),
-      h("select", { class: "btn small", "aria-label": "Compare with another artist", onchange: e => showArtistSide(name, e.target.value || null) },
-        h("option", { value: "" }, "Compare with…"), others.map(a => h("option", { value: a, selected: a === compare }, a))),
+      sideTop(closeSide, "Artist"),
+      h("div", { class: "ex-atitle" }, h("b", {}, lib ? h("a", { href: "#artist-" + lib.id }, name) : name), h("span", {}, `${plural(songs.length, "song")} · mostly ${top}`)),
       h("div", { class: "row" },
         h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(s => s.id)) }, icon("play"), "Play"),
         h("button", { class: "btn small", type: "button", onclick: () => newPlaylistFrom(songs.map(s => s.id)) }, "New Playlist"),
-        lib ? h("a", { class: "btn small", href: "#artist-" + lib.id }, "Artist") : null),
+        lib ? h("a", { class: "btn small", href: "#artist-" + lib.id }, "Artist Page") : null),
+      h("div", { class: "ex-fp" }, radar(sets), fpLegend(sets)),
+      h("select", { class: "btn small", "aria-label": "Compare with another artist", onchange: e => showArtistSide(name, e.target.value || null) },
+        h("option", { value: "" }, "Compare with…"), others.map(a => h("option", { value: a, selected: a === compare }, a))),
       sideSongs(songs));
   }
   function showSongsSide(day, songs, title, what = "that day") {
     const box = sideBox(); if (!box) return;
     box.replaceChildren(
-      h("button", { type: "button", class: "bl-close ex-x2", title: "Close", "aria-label": "Close", onclick: closeSide }, icon("x")),
+      sideTop(closeSide, "Songs"),
       h("div", { class: "ex-atitle" }, h("b", {}, title || new Date(day).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })),
         h("span", {}, `${plural(songs.length, "song")}${title ? "" : " added"}`)),
-      fingerprintBlock(songs, what),
       h("div", { class: "row" }, h("button", { class: "btn primary small", type: "button", onclick: () => playSongs(songs.map(s => s.id)) }, icon("play"), "Play"),
         h("button", { class: "btn small", type: "button", onclick: () => newPlaylistFrom(songs.map(s => s.id)) }, "New Playlist")),
-      sideSongs(songs));
+      sideSongs(songs),
+      fingerprintBlock(songs, what));
   }
 
   // ---- Eras: genres through the years, as a stream ----

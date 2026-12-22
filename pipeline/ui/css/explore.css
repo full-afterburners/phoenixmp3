@@ -1,9 +1,9 @@
 /* Explore: page layouts, the album side panel, the song table's scroller. index.html loads the css/ files in a fixed order: later rules win ties. */
 /* ---------- Explore ---------- */
 .ex-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
-.ex-album { width: 260px; position: sticky; top: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - var(--pb-h) - 110px); overflow: hidden; }
+.ex-album { width: 260px; position: sticky; top: 0; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - var(--pb-h) - 110px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .ex-album > * { flex: none; }
-.ex-album > .ex-tracks { flex: 1 1 auto; min-height: 60px; }
+.ex-album > .ex-tracks { overflow: visible; }   /* the whole panel scrolls: a long album's tracks never push Play out of reach */
 .ex-album[hidden] { display: none; }
 .ex-album .art { width: 100%; }
 .side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px -2px -2px 2px; }
@@ -23,7 +23,6 @@
 .ex-play svg { width: 12px; height: 12px; }
 .ex-track .bl-add { width: 24px; height: 24px; }
 .bl-tscroll tr.r { cursor: pointer; }
-.ex-x2 { justify-self: end; margin-bottom: -6px; }
 .ex-fp { display: grid; justify-items: center; gap: 4px; }
 .ex-radar .grid { fill: none; stroke: var(--line); }
 .ex-radar text { font-size: 10px; fill: var(--ink-2); font-family: var(--font); }
