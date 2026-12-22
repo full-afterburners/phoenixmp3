@@ -12,6 +12,8 @@
   export const fetchJSON = url => fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
   export const load = name => IN_APP ? apiReady.then(() => window.pywebview.api.load(name)) : fetchJSON(name + ".json");
   export const errText = e => (e && (e.message || e.toString())) || "unknown error";
+  // the window height left for the page: without the player bar while it shows (js/player.js sets --pb-h)
+  export const roomHeight = () => innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pb-h")) || 0);
   export let DEMO = null;
   if (IN_APP) document.querySelector(".mock-tag")?.remove();   // "Mockup" is only for the claude.ai copy
   export let theme = "dark";

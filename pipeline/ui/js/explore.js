@@ -1,6 +1,6 @@
 // Explore: the map and table, fingerprints, Eras, Artists constellation, Treemap and Sound.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { $, IN_APP, L, artistOf, cover, errText, h, head, icon, plural, prefGet, prefSet } from "./core.js";
+  import { $, IN_APP, L, artistOf, cover, errText, h, head, icon, plural, prefGet, prefSet, roomHeight } from "./core.js";
   import { BX, HEARD_KEYS, builderData, genreHue } from "./soundmap.js";
   import { sideTop } from "./albums.js";
   import { playSongs } from "./play.js";
@@ -150,7 +150,7 @@
   // ---- Eras: genres through the years, as a stream ----
   function renderEras() {
     const box = $("exEras"); if (!box) return;
-    const W = box.clientWidth, H = Math.max(360, Math.min(620, window.innerHeight - 300)), padL = 10, padB = 28;
+    const W = box.clientWidth, H = Math.max(360, Math.min(620, roomHeight() - 300)), padL = 10, padB = 28;
     const songs = shownSongs().filter(s => s.yr > 1900);
     if (songs.length < 5) { box.replaceChildren(h("p", { class: "note" }, "Not enough songs with a release year to show.")); return; }
     const byG = new Map(); songs.forEach(s => byG.set(genreOf(s), (byG.get(genreOf(s)) || 0) + 1));
@@ -253,7 +253,7 @@
     Object.assign(STARS, { nodes, links, hover: -1, pick, path: path && path.some(([i]) => i == null) ? null : path });
     const note = box.closest(".bl-map")?.querySelector(":scope > p.note"); if (note) note.textContent = STAR_NOTES[starLinks];
     starChain(box);
-    const r = box.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, H = Math.max(420, Math.min(720, window.innerHeight - 280));
+    const r = box.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, H = Math.max(420, Math.min(720, roomHeight() - 280));
     cv.style.height = H + "px"; cv.width = Math.round(r.width * dpr); cv.height = Math.round(H * dpr);
     STARS.W = r.width; STARS.H = H; STARS.dpr = dpr; drawStars(cv);
   }
@@ -346,7 +346,7 @@
   }
   function renderTree() {
     const box = $("exTree"); if (!box) return;
-    const W = box.clientWidth, H = Math.max(420, Math.min(720, window.innerHeight - 280)), songs = shownSongs();
+    const W = box.clientWidth, H = Math.max(420, Math.min(720, roomHeight() - 280)), songs = shownSongs();
     const tree = new Map();
     songs.forEach(s => { const g = genreOf(s), a = BX.areas[s.c]?.label || "mixed";
       const G = tree.get(g) || tree.set(g, new Map()).get(g), A = G.get(a) || G.set(a, new Map()).get(a); A.set(s.a, (A.get(s.a) || 0) + 1); });

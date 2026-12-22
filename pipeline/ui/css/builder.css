@@ -28,7 +28,7 @@
 .bl-sugg button { border: 1px solid var(--line); background: var(--raised); border-radius: 99px; height: 22px; padding: 0 9px; font-size: 11.5px; color: var(--ink); }
 .bl-sugg button:hover { border-color: var(--accent); }
 .bl-sugg b { color: var(--ink-3); font-weight: 500; }
-.bl-stage { position: relative; height: clamp(420px, calc(100vh - 250px), 820px); border-radius: 10px; background: var(--sunk); overflow: hidden; }
+.bl-stage { position: relative; height: clamp(420px, calc(100vh - var(--pb-h) - 250px), 820px); border-radius: 10px; background: var(--sunk); overflow: hidden; }
 .bl-stage canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 .bl-tip { position: absolute; display: none; gap: 8px; align-items: center; padding: 6px 10px 6px 6px; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--shadow-pop); pointer-events: none; max-width: 290px; z-index: 2; }
 .bl-tip.on { display: flex; }
@@ -63,8 +63,8 @@
 .bl-close:hover, .bl-close:focus-visible { background: var(--sel); color: var(--ink); }
 .bl-close svg { width: 15px; height: 15px; }
 .bl-split { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; align-items: start; }
-.bl-genres { display: flex; flex-direction: column; gap: 4px; width: max-content; max-width: 150px; height: clamp(420px, calc(100vh - 250px), 820px); min-height: 0; }
-.bl-table .bl-genres { height: clamp(420px, calc(100vh - 290px), 820px); }
+.bl-genres { display: flex; flex-direction: column; gap: 4px; width: max-content; max-width: 150px; height: clamp(420px, calc(100vh - var(--pb-h) - 250px), 820px); min-height: 0; }
+.bl-table .bl-genres { height: clamp(420px, calc(100vh - var(--pb-h) - 290px), 820px); }
 .bl-ghead { display: flex; align-items: center; gap: 2px; padding: 0 0 3px; border-bottom: 1px solid var(--line); }
 .bl-ghead b { font-size: 12px; margin-right: auto; }
 .bl-ghead small { display: none; }
@@ -80,7 +80,7 @@
 .bl-gitem.off span, .bl-gitem.off .bl-dot { opacity: .45; }
 @media (max-width: 900px) { .bl-split { grid-template-columns: minmax(0, 1fr); } .bl-genres, .bl-table .bl-genres { height: auto; max-height: 180px; } }
 .bl-tnum { width: 62px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); color: var(--ink); font: inherit; padding: 0 8px; }
-.bl-tscroll { height: clamp(420px, calc(100vh - 290px), 820px); overflow: auto; border-radius: 10px; border: 1px solid var(--line); }
+.bl-tscroll { height: clamp(420px, calc(100vh - var(--pb-h) - 290px), 820px); overflow: auto; border-radius: 10px; border: 1px solid var(--line); }
 .bl-tscroll .tbl { table-layout: fixed; min-width: 1040px; }   /* the fixed columns (WIDTH in renderTable, ~806px) + room for the song */
 .bl-tscroll .tbl th { top: 0; }
 .bl-tscroll .tbl td { font-size: 13px; }

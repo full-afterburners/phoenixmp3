@@ -63,8 +63,9 @@
 .pb-qsong b, .pb-qsong span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pb-qsong b { font-weight: 600; font-size: 13px; }
 .pb-qsong span { font-size: 12px; color: var(--ink-2); }
-/* toasts sit above the bar */
-body.has-player .toast { bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + 80px); }
+/* toasts and the selection bar sit above the player bar */
+body.has-player .toast { bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--pb-h)); }
+body.has-player .selbar { bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + var(--pb-h)); }
 @media (max-width: 860px) {
   .pb { grid-template-columns: minmax(0, 1fr) auto; height: auto; padding: 8px 12px; row-gap: 6px; }
   .pb-mid { grid-column: 1 / -1; grid-row: 2; }

@@ -9,6 +9,7 @@
 /* Layout: a one-screen desktop app. Frosted sidebar (search, library, playlists) | main pane with a
    status "LCD" capsule on top (what phoenixmp3 is doing right now) and the current view below. */
 :root {
+  --pb-h: 0px;   /* the player bar's height while it shows (js/player.js measures it); pages sized to the window take it off */
   --bg: #ffffff;
   --pane: #ffffff;
   --side: rgba(244, 243, 246, 0.86);

@@ -42,7 +42,7 @@
 .np-layouts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .np-layouts .np-axis { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
 .np-layouts select { height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; padding: 0 6px; }
-.np-map { position: relative; height: clamp(260px, calc(100vh - 560px), 460px); border-radius: 10px; background: var(--sunk); overflow: hidden; }
+.np-map { position: relative; height: clamp(260px, calc(100vh - var(--pb-h) - 560px), 460px); border-radius: 10px; background: var(--sunk); overflow: hidden; }
 .np-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 .np-hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--ink-2); pointer-events: none; }
 .np-tip { position: absolute; display: none; padding: 5px 9px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); font-size: 12.5px; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
@@ -82,7 +82,7 @@
 .np-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
 .np-foot p { margin: 0; font-size: 12.5px; color: var(--ink-2); max-width: 60ch; }
 .np-manual { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 18px; align-items: start; }
-.np-lib .np-res { max-height: calc(100vh - 330px); min-height: 300px; }
+.np-lib .np-res { max-height: calc(100vh - var(--pb-h) - 330px); min-height: 300px; }
 .np-lib .seg { justify-self: start; }
 .np-albrow { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 5px 6px; border-radius: 8px; }
 .np-albrow:hover { background: var(--hover); }
@@ -146,7 +146,7 @@
 .np-simple .t b { font-weight: 500; }
 .np-simple .t span { color: var(--ink-2); }
 .np-simple .len { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.np-manual .np-simple { max-height: calc(100vh - 360px); }
+.np-manual .np-simple { max-height: calc(100vh - var(--pb-h) - 360px); }
 /* one screen: the page fills the window under the top bar, each column scrolls inside itself (fit() sets --np-h) */
 .view.np-fitview { padding-bottom: 18px; padding-top: 18px; }
 .np.fit { height: var(--np-h, auto); grid-template-rows: auto minmax(0, 1fr); gap: 14px; }

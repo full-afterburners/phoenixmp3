@@ -22,7 +22,7 @@
   const PREFS = "phx-player";   // {vol, shuffle, repeat, small}
   const savedPrefs = (() => { try { return JSON.parse(prefGet(PREFS, "{}")) || {}; } catch (e) { return {}; } })();
   const PB = {
-    key: null, el: null, bar: null,
+    key: null, el: null, bar: null, out: null,
     ids: [], order: [], pos: -1, song: null,   // song: {id, info, offset}; info from /info, offset = where a converted song's stream began
     vol: typeof savedPrefs.vol === "number" ? Math.min(1, Math.max(0, savedPrefs.vol)) : 0.8,
     shuffle: !!savedPrefs.shuffle, repeat: ["off", "all", "one"].includes(savedPrefs.repeat) ? savedPrefs.repeat : "off", small: !!savedPrefs.small,
@@ -34,6 +34,23 @@
     : apiReady.then(() => window.pywebview.api.player_key()).then(k => { PB.key = k; return k; });
   const songUrl = (id, t) => `song/${PB.key}/${id}` + (t ? `?t=${t.toFixed(2)}` : "");
   const songInfo = id => fetch(`song/${PB.key}/${id}/info`).then(r => r.ok ? r.json() : null).catch(() => null);
+  // The bar's height as --pb-h (it wraps to two lines on narrow windows), so pages sized to the window leave room for
+  // it; and a resize event whenever it changes, so pages that size themselves in script (Explore's panes, the
+  // Builder's one-screen view) lay out again.
+  let barWatch = null;
+  function barRoom(bar) {
+    if (barWatch) { barWatch.disconnect(); barWatch = null; }
+    const set = px => {
+      const v = `${Math.round(px)}px`, root = document.documentElement.style;
+      if (root.getPropertyValue("--pb-h") === v) return;
+      root.setProperty("--pb-h", v);
+      dispatchEvent(new Event("resize"));
+    };
+    if (!bar) { set(0); return; }
+    barWatch = new ResizeObserver(() => set(bar.offsetHeight));
+    barWatch.observe(bar);
+    set(bar.offsetHeight);
+  }
   function songOf(id) {
     if (PB.byIdOf !== L) { PB.byId = new Map(L.songs.map(s => [s.id, s])); PB.byIdOf = L; }
     return PB.byId.get(id);
@@ -58,7 +75,13 @@
     PB.el.addEventListener("timeupdate", drawTime);
     window.addEventListener("keydown", onKey);
   }
-  const setGain = () => { if (PB.el) PB.el.volume = loudness(PB.song && PB.song.info); };
+  // the volume: the element's own, or, once the visualizer listens (PB.out, a Web Audio gain after its analyser), that
+  // gain with the element at full, so the analyser hears the song the same at any volume
+  const setGain = () => {
+    if (!PB.el) return;
+    const v = loudness(PB.song && PB.song.info);
+    if (PB.out) { PB.el.volume = 1; PB.out.gain.value = v; } else PB.el.volume = v;
+  };
   const position = () => PB.song ? PB.song.offset + (PB.el.currentTime || 0) : 0;
   const duration = () => {
     const s = PB.song; if (!s) return 0;
@@ -146,6 +169,7 @@
     PB.song = null; PB.ids = []; PB.order = []; PB.pos = -1;
     if (PB.bar) { PB.bar.remove(); PB.bar = null; }
     document.body.classList.remove("has-player");
+    barRoom(null);
     if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
     markNow(null);
   }
@@ -234,12 +258,14 @@
           btn("pb-repeat", "Repeat", "repeat", () => { PB.repeat = { off: "all", all: "one", one: "off" }[PB.repeat]; keepPrefs(); drawState(); })),
         h("div", { class: "pb-time" }, h("span", { class: "pb-pos" }, "0:00"), seekBar, h("span", { class: "pb-len" }, "0:00"))),
       h("div", { class: "pb-side" },
+        btn("pb-vis", "Visualizer", "vis", openVis),
         btn("pb-queue", "Queue", "list", () => { const q = $("pbQueue"); if (q) q.remove(); else openQueue(); }),
         h("span", { class: "pb-volbox" }, icon("sound"), vol),
         btn("pb-small", "Smaller", "chevron", () => { PB.small = !PB.small; PB.bar.classList.toggle("small", PB.small); keepPrefs(); drawState(); }),
         btn("pb-close", "Stop and close the player", "x", stop)));
     document.querySelector(".main").append(PB.bar);
     document.body.classList.add("has-player");
+    barRoom(PB.bar);
     drawState();
   }
   // shuffle switched: the songs after the current one get the new order
@@ -327,3 +353,15 @@
   }
   // for the window tests (dev/player/player_test.mjs): the player's state, read-only by convention
   export const playerParts = () => ({ PB, HEAR });
+  // ---------- the visualizer ----------
+  // its own file, loaded on the first click (js/visualizer.js): listening to the sound for it starts Web Audio, which
+  // costs about half a second once, so plain playing never pays for it
+  export const nowPlaying = () => PB.song && PB.el ? { id: PB.song.id, at: position(), len: duration(), paused: PB.el.paused, el: PB.el } : null;
+  export const playerControls = { toggle, next: () => next(false), prev };
+  export function volumeThrough(gainNode) { PB.out = gainNode; setGain(); }
+  let visLoading = null;
+  function openVis() {
+    if (!PB.song) return;
+    visLoading = visLoading || import("./visualizer.js");
+    visLoading.then(m => m.openVisualizer(), e => { visLoading = null; toast(`Couldn't open the visualizer (${errText(e)})`); });
+  }

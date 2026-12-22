@@ -2,7 +2,7 @@
    The room keeps its own warm dark colours in either theme (like the Wall Show). Sizes come from the script:
    --bw a compartment's width, --rs a record's, --fw a wall frame's, --rb-top where the counter's stage starts. */
 .rb-store { --rb-ink: #f3ede3; --rb-dim: #b4a999; --rb-gold: #e9c98f; --rb-wood: #7a5334; --rb-wood-hi: #9a6c45; --rb-wood-lo: #4a3020; --rb-post: #3a2516;
-  position: relative; height: max(460px, calc(100vh - 196px)); overflow: hidden; border-radius: 14px; background: #14110e; color: var(--rb-ink);
+  position: relative; height: max(460px, calc(100vh - var(--pb-h) - 196px)); overflow: hidden; border-radius: 14px; background: #14110e; color: var(--rb-ink);
   user-select: none; outline: none;
   isolation: isolate; }   /* its z-indexes (records up to 500) stay inside: they rose over sheets and menus */
 .rb-wall { position: absolute; inset: 0 0 140px 0;

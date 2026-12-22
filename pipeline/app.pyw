@@ -68,6 +68,7 @@ try:
     import installdir  # noqa: E402
     from app_backend import musicinfo  # noqa: E402
     from app_backend import songaudio  # noqa: E402
+    from app_backend import songmeasures  # noqa: E402
     from library_management import importfolder  # noqa: E402
     from library_management import librarydelete  # noqa: E402
     from library_management import librarymove  # noqa: E402
@@ -675,6 +676,12 @@ class Api:
     def player_key(self) -> str:
         """The secret in the built-in player's song addresses (/song/<key>/<id>), new at every start."""
         return songaudio.KEY
+
+    def song_measures(self, song_id: int) -> dict | None:
+        """The playing song's sound measurements as ranks in the library, for the visualizer. Read-only."""
+        if not isinstance(song_id, int) or isinstance(song_id, bool):
+            raise ValueError("bad song id")
+        return _logged("reading a song's measurements", songmeasures.measures, song_id)
 
     def set_play_in(self, where: str) -> dict:
         """Preferences > Playing: "app" (the built-in player) or "usual" (whatever Windows opens songs with)."""

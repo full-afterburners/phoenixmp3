@@ -57,8 +57,8 @@
 /* chart + music panel side by side */
 .gsplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 16px; align-items: start; }
 .gleft { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.gsplit .ochart { height: calc(100vh - 56px - 190px); max-height: none; min-height: 360px; }
-.gpanel { position: sticky; top: 0; max-height: calc(100vh - 56px - 60px); overflow-y: auto; overscroll-behavior: contain;
+.gsplit .ochart { height: calc(100vh - var(--pb-h) - 56px - 190px); max-height: none; min-height: 360px; }
+.gpanel { position: sticky; top: 0; max-height: calc(100vh - var(--pb-h) - 56px - 60px); overflow-y: auto; overscroll-behavior: contain;
   border: 1px solid var(--line); border-radius: 12px; background: var(--raised); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .gpanel h3 { font-size: 22px; font-weight: 800; }
 .gpanel .ptitle { margin: 6px 0 0; font-size: 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
