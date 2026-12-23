@@ -4,7 +4,7 @@
   import { $, IN_APP, h, icon, libArtistLink, mins, norm, plural, toast } from "./core.js";
   import { BX, MOODS, genreHue, inMood, songCover, vibeTags } from "./soundmap.js";
   import { songsMenu } from "./playlist-menu.js";
-  import { hearButton, hearSong, hearStop, playSongs } from "./play.js";
+  import { hearButton, hearRing, hearSong, hearStop, playSongs } from "./play.js";
   import { PL, newPlaylistFrom, plAdd, plRemove } from "./builder.js";
   import { renderPane, showAlbumSide, vizCard, watchPane } from "./explore.js";
   export const MAP = { axes: "alike", cur: null, from: null, to: null, t0: 0, stroke: null, sel: [], pool: 0, want: 30, seed: 7, preview: null, poly: null, hover: -1, lit: null, W: 0, H: 0 };
@@ -430,7 +430,9 @@
       sound: ["exSound", "How each genre spreads along one measurement (the line marks its middle). Click a genre to list its songs."] }[which];
     if (viz) { old.replaceWith(vizCard(...viz)); watchPane(viz[0]); renderPane(); return; }
     old.replaceWith(mapCard());
-    const cv = $("blCv"); wireMap(cv); new ResizeObserver(() => sizeMap()).observe(cv); sizeMap(); showSel(MAP.sel);
+    const cv = $("blCv"); wireMap(cv);
+    hearRing(cv.parentElement, id => { const i = BX.S.findIndex(s => s.id === id); return i >= 0 && MAP.cur?.[i] ? mapScreen(MAP.cur[i]) : null; });
+    new ResizeObserver(() => sizeMap()).observe(cv); sizeMap(); showSel(MAP.sel);
   }
 
   function mapCard() {

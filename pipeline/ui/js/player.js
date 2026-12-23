@@ -9,7 +9,7 @@
   import { $, L, apiReady, artistOf, cover, errText, h, icon, plural, prefGet, prefSet, toast } from "./core.js";
   import { go } from "./router.js";
   import { paintShapes } from "./shapes.js";
-  import { playerKey } from "./play.js";
+  import { playerKey, setHearing } from "./play.js";
   const HEAR_REST_MS = 250;     // a song starts after the pointer rests this long, so sweeping across a map stays quiet
   const HEAR_LOAD_MS = 100;     // ...and its sound is asked for after this long (not for every dot crossed)
   const HEAR_FADE_MS = 150;     // hover previews fade in and out
@@ -197,7 +197,7 @@
       if (PB.el && !PB.el.paused) { HEAR.resume = true; PB.el.pause(); }
       HEAR.playing = true;
       fadeHear(0, loudness(i));
-      HEAR.el.play().catch(() => {});
+      HEAR.el.play().then(() => { if (HEAR.id === id) setHearing(id); }, () => {});
     });
   }
   // the preview's volume from one level to another over HEAR_FADE_MS (a new fade replaces one under way)
@@ -217,6 +217,7 @@
   export function unpeek() {
     clearTimeout(HEAR.timer); clearTimeout(HEAR.load);
     HEAR.id = null;
+    setHearing(null);
     if (!HEAR.el) return;
     if (HEAR.playing) {
       HEAR.playing = false;

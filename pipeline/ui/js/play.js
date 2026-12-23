@@ -80,6 +80,29 @@
     const from = e.target.closest?.("[data-hear]");
     if (from && e.relatedTarget?.closest?.("[data-hear]") !== from) hearStop();
   }, { passive: true });
+  // the preview being heard now (player.js says when one starts and stops): rows marked data-hear="<id>" pulse
+  // through one swapped style rule (css/new-playlist.css .hearing), and a map puts a pulsing ring on its dot
+  export let hearing = null;
+  export function setHearing(id) {
+    hearing = id;
+    let st = document.getElementById("hearNow");
+    if (!st) { st = h("style", { id: "hearNow" }); document.head.append(st); }
+    st.textContent = id == null ? "" : `[data-hear="${id}"] { background-color: color-mix(in srgb, var(--accent) 16%, transparent); animation: hear-pulse 1.1s ease-in-out infinite; }`;
+    document.dispatchEvent(new CustomEvent("phx-hearing", { detail: id }));
+  }
+  // a pulsing ring over a map's dot while its song is heard; posOf(id) = the dot's [x, y] in box, or null.
+  // The listener goes away the first time it fires after its map left the page
+  export function hearRing(box, posOf) {
+    const ring = h("div", { class: "hear-ring", hidden: true, "aria-hidden": "true" });
+    box.append(ring);
+    const on = e => {
+      if (!box.isConnected) { document.removeEventListener("phx-hearing", on); return; }
+      const p = e.detail == null ? null : posOf(e.detail);
+      ring.hidden = !p;
+      if (p) { ring.style.left = p[0] + "px"; ring.style.top = p[1] + "px"; }
+    };
+    document.addEventListener("phx-hearing", on);
+  }
   // the speaker button on a map: hover to hear on or off (kept for every map)
   export function hearButton() {
     const btn = h("button", { type: "button", class: "btn small hear-btn", "data-hear-btn": "", onclick: () => {

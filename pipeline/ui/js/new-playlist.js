@@ -275,7 +275,7 @@
   }
   function npSimpleList(ids, onRemove, note = () => "") {   // the playlist as you build it: a plain numbered list
     return h("ol", { class: "np-simple" }, ids.map((id, k) => { const s = BX.byId.get(id); if (!s) return null;
-      return h("li", { oncontextmenu: e => npSongMenu(e, s) }, h("span", { class: "n" }, k + 1),
+      return h("li", { "data-hear": s.id, oncontextmenu: e => npSongMenu(e, s) }, h("span", { class: "n" }, k + 1),
         h("span", { class: "t" }, h("b", {}, s.t), h("span", {}, ` · ${s.a}${note(id)}`)), h("span", { class: "len" }, s.len ? mins(s.len) : ""),
         h("button", { class: "np-x", type: "button", "aria-label": `Take ${s.t} out`, title: "Take it out", onclick: () => onRemove(id) }, icon("x"))); }));
   }
@@ -324,13 +324,13 @@
             cover(al, "np-cov"), h("div", {}, h("b", {}, al.name), h("span", {}, `${al.artist} · ${plural(al.songs.length, "song")}`))),
           h("small", {}, open ? "▾" : "▸"), addBtn(idsOf(al), "Add Album")),
           open ? h("div", { class: "np-tracks" }, al.songs.map(i => { const s = L.songs[i];
-            return h("div", { class: "np-albrow", oncontextmenu: e => { const m = BX.byId.get(s.id); if (m) npSongMenu(e, m); } }, h("div", {}, h("b", {}, s.t)), addBtn([s.id], "Add")); })) : null];
+            return h("div", { class: "np-albrow", "data-hear": s.id, oncontextmenu: e => { const m = BX.byId.get(s.id); if (m) npSongMenu(e, m); } }, h("div", {}, h("b", {}, s.t)), addBtn([s.id], "Add")); })) : null];
       });
     } else if (NP.lib.tab === "artists") {
       rows = artists.filter(a => has(a.name)).sort((a, b) => b.songs - a.songs).slice(0, NP_LIB_ROWS).map(a => h("div", { class: "np-albrow" },
         cover(a.albums[0], "np-cov round"), h("div", {}, h("b", {}, a.name), h("span", {}, plural(a.songs, "song"))), h("span", {}), addBtn(a.albums.flatMap(idsOf), "Add All")));
     } else {
-      rows = L.songs.filter(s => has(`${s.t} ${s.a} ${s.al || ""}`)).slice(0, NP_LIB_ROWS).map(s => h("div", { class: "np-albrow", oncontextmenu: e => { const m = BX.byId.get(s.id); if (m) npSongMenu(e, m); } },
+      rows = L.songs.filter(s => has(`${s.t} ${s.a} ${s.al || ""}`)).slice(0, NP_LIB_ROWS).map(s => h("div", { class: "np-albrow", "data-hear": s.id, oncontextmenu: e => { const m = BX.byId.get(s.id); if (m) npSongMenu(e, m); } },
         cover(L.albums[s.alb], "np-cov"), h("div", {}, h("b", {}, s.t), h("span", {}, s.a)), h("span", {}), addBtn([s.id], "Add")));
     }
     rows = rows.filter(Boolean);

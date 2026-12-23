@@ -50,6 +50,12 @@
 /* hover to hear's speaker button (js/play.js hearButton), on this map and Explore's; lit while it's on */
 .np-hear { position: absolute; top: 8px; right: 8px; }
 .hear-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+/* the song being heard: its rows pulse (the rule naming it is js/play.js setHearing's) and its map dot gets a ring */
+@keyframes hear-pulse { 0%, 100% { background-color: color-mix(in srgb, var(--accent) 8%, transparent); } 50% { background-color: color-mix(in srgb, var(--accent) 24%, transparent); } }
+.hear-ring { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid var(--accent); pointer-events: none; z-index: 1; animation: hear-ring 1.1s ease-out infinite; }
+.hear-ring[hidden] { display: none; }
+@keyframes hear-ring { from { transform: scale(.7); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hear-ring { animation: none; } [data-hear] { animation: none !important; } }
 .np-tip span { color: var(--ink-2); }
 .np-batchhead { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
 .np-batchhead h3 { margin: 0; font-size: 15px; }

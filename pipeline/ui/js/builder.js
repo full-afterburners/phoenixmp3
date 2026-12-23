@@ -210,7 +210,7 @@
     if (q.length < 2) { box.replaceChildren(); return; }
     const words = q.split(" "), inPl = new Set(PL.ids);
     const hits = BX.S.filter(s => { const t = norm(`${s.t} ${s.a}`); return words.every(w => t.includes(w)); }).slice(0, 6);
-    box.replaceChildren(...(hits.length ? hits.map(s => h("button", { type: "button", onclick: () => { if (!inPl.has(s.id)) plAdd([s.id], true); BU.q = ""; $("npPlFind").value = ""; buRenderFind(); } },
+    box.replaceChildren(...(hits.length ? hits.map(s => h("button", { type: "button", "data-hear": s.id, onclick: () => { if (!inPl.has(s.id)) plAdd([s.id], true); BU.q = ""; $("npPlFind").value = ""; buRenderFind(); } },
       npCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, libArtistLink(s.a))), h("small", {}, inPl.has(s.id) ? "In it" : "Add"))) : [h("p", { class: "np-note" }, "Nothing in your library matches that.")]));
   }
   let buDragFrom = -1;
@@ -218,7 +218,7 @@
     const box = $("npBList"); if (!box) return;
     const mis = new Set(buMisfits().map(([id]) => id)), songs = PL.ids.map(id => BX.byId.get(id)).filter(Boolean);
     box.replaceChildren(...(songs.length ? songs.map((s, k) =>
-      h("div", { class: "np-brow", draggable: "true", oncontextmenu: e => buSongMenu(e, s),
+      h("div", { class: "np-brow", draggable: "true", "data-hear": s.id, oncontextmenu: e => buSongMenu(e, s),
         ondragstart: e => { buDragFrom = k; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; },
         ondragend: e => { e.currentTarget.classList.remove("drag"); box.querySelectorAll(".over").forEach(x => x.classList.remove("over")); },
         ondragover: e => { e.preventDefault(); e.currentTarget.classList.add("over"); }, ondragleave: e => e.currentTarget.classList.remove("over"),

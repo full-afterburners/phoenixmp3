@@ -5,7 +5,7 @@
   import { $, h, prefGet, prefSet } from "./core.js";
   import { BX, HEARD_KEYS } from "./soundmap.js";
   import { cssVar, insidePoly, isDark } from "./explore-map.js";
-  import { hearButton, hearSong, hearStop } from "./play.js";
+  import { hearButton, hearRing, hearSong, hearStop } from "./play.js";
   const NP_LAYOUTS = { alike: ["Sounds alike", "Songs that sound alike sit close together; the directions don't mean anything"],
     style: ["Style", "Acoustic to electronic across, calmer to louder up: what playlists keep steady most"],
     mood: ["Mood", "Darker to brighter across, calmer to louder up"], tempo: ["Tempo", "Slower to faster across, calmer to louder up"] };
@@ -98,6 +98,7 @@
   export function npMapBox(hint) {
     const cv = h("canvas", { id: "npMap", tabindex: "0", "aria-label": `Your library's sound map. ${hint}` });
     const box = h("div", { class: "np-map grow" }, cv, h("div", { class: "np-tip", id: "npTip" }), h("div", { class: "np-hear" }, hearButton()), h("div", { class: "np-hint", id: "npHint", hidden: NPM.layout !== "alike" }, hint));
+    hearRing(box, id => { const i = BX.S.findIndex(s => s.id === id), p = i >= 0 && NPM.cur?.[i]; return p ? [npX(p[0]), npY(p[1])] : null; });
     requestAnimationFrame(() => npWireMap(cv));
     return box;
   }
