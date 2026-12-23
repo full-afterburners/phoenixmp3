@@ -1,5 +1,5 @@
 // The song's form for the visualizer (2026-12-21), loaded by js/visualizer.js when it opens: where the song rises and
-// falls, read from its barcode, so a big moment can be felt coming and Auto can change scene on it. A few ms a song.
+// falls, read from its barcode, so a big moment can be felt coming. A few ms a song.
   const FORM_SMOOTH = 2;          // slices each side when smoothing the barcode's loudness
   const FORM_GAP = 10;            // slices between two turns of the song
   const FORM_JUMP = 0.12;         // loudness change (0-1) that makes a turn
@@ -26,10 +26,9 @@
   }
   // where the song is against its form: coming = 0-1 in the RISE_S before a rise, flash = 1 at a rise fading over 1.5 s
   export function formNow(form, at, aheadS = 4) {
-    const out = { coming: 0, flash: 0, part: 0 };
+    const out = { coming: 0, flash: 0 };
     if (!form) return out;
     for (const [t, kind] of form.turns) {
-      if (t <= at) out.part++;
       if (kind !== "rise") continue;
       const until = t - at;
       if (until > 0 && until < aheadS) out.coming = Math.max(out.coming, Math.pow(1 - until / aheadS, 2));

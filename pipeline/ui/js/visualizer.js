@@ -6,22 +6,18 @@
 // a one-time cost of about half a second, and from then on the player's sound goes through it), the song's barcode
 // (sound_measuring/shape.py: 160 slices of notes, clarity and loudness, so it knows what's coming), its measurements as
 // ranks in your library (app_backend/songmeasures.py: tempo, energy, minor/major, acoustic, danceable…) and its cover.
-// A "director" turns the measurements into how a scene moves (speed, punch, calm, darkness, grit) and, on Auto, picks
-// the scene. Scenes: Flight (fly over the song's barcode as a landscape; the louder parts ahead rise on the horizon),
-// Dust (the cover as particles that breathe with the bass and scatter on hits) and Warp (the cover itself bends:
-// bright parts swell, edges shimmer with the highs, beats send ripples; nothing in the picture is recognised).
+// A "director" turns the measurements into how a scene moves (speed, punch, calm, darkness, grit). Two scenes (keys
+// 1-2): Flight (fly over the song's barcode as a landscape; the louder parts ahead rise on the horizon) and Dust (the
+// cover as particles that swell with the voice and burst on hits, over a still wall of related albums' covers). The
+// song's form (js/vis-protos.js) makes both lean in before a rise and flash as it lands.
 // Loaded on demand by js/player.js (not by main.js); names from other files come in through the imports.
   import { L, apiReady, h, icon, prefGet, prefSet } from "./core.js";
   import { nowPlaying, playerControls, playerParts, volumeThrough } from "./player.js";
-  const VIS_PREF = "phx-visual";                // {scene, kal}
-  const VIS_SCENES = [["auto", "Auto"], ["flight", "Flight"], ["dust", "Dust"], ["warp", "Warp"],
-    ["kaleido", "Kaleidoscope"]];
-  const VIS_2D = new Set(["flight"]);
-  const VIS_AUTO_LOUD = ["kaleido", "dust", "warp"];   // Auto takes the next of these at each rise of the song (js/vis-protos.js)
-  const VIS_KAL = ["Mirrors", "Tunnel", "Honeycomb", "Folds"];   // the Kaleidoscope's styles (K changes it)
+  import { BX, builderData } from "./soundmap.js";
+  const VIS_PREF = "phx-visual";                // {scene}
+  const VIS_SCENES = [["flight", "Flight"], ["dust", "Dust"]];
   const VIS_BANDS = 64;                         // the live spectrum's steps (vis-listen.js's LISTEN_BANDS)
   const VIS_IDLE_MS = 2500;                     // the controls and the pointer hide after this long without a move
-  const VIS_RIPPLES = 4;
   const VIS_SURGE_FROM = 0.75;                  // level (against the loudest lately) from which the background starts to move
   const VIS_ROWS = 44;                          // Flight's ridgelines
   const VIS_AHEAD_S = [18, 45];                 // Flight looks this far ahead (a quarter of the song, within these)
@@ -29,12 +25,19 @@
   const VIS_POINTS = 96;                        // points across one ridgeline
   const VIS_DUST_GRID = 128;
   const VIS_DUST_FLOATS = 6;                    // per particle: x, y, r, g, b, seed
+  const VIS_DUST_SCALE = 0.78;                  // the particle cover's height, of the screen's
+  const VIS_WALL_ROWS = 5;                      // Dust's background: rows of covers on screen
+  const VIS_WALL_GAP = 0.04;                    // the gap between them, of a cover
+  const VIS_WALL_PX = 1024;                     // the wall is drawn at most this wide and stretched (it's dim and still)
+  const VIS_WALL_DIM = 0.26;                    // its brightness; a kick lifts it a little
+  const VIS_WALL_FADE_MS = 600;                 // a new wall fades in
+  const VIS_NEAR = 15;                          // sound-map neighbours per song counted for "sounds alike"
   const visSaved = (() => { try { return JSON.parse(prefGet(VIS_PREF, "{}")) || {}; } catch (e) { return {}; } })();
   const VZ = {
-    box: null, c2: null, gl: null, ctx: null, g: null, raf: 0, idle: 0, scene: VIS_SCENES.some(([k]) => k === visSaved.scene) ? visSaved.scene : "auto", kal: visSaved.kal >= 0 && visSaved.kal < VIS_KAL.length ? visSaved.kal : 0, travel: 0,
+    box: null, c2: null, gl: null, ctx: null, g: null, raf: 0, idle: 0, scene: VIS_SCENES.some(([k]) => k === visSaved.scene) ? visSaved.scene : "flight",
     ac: null, an: null, ear: null, bins: null, spec: new Float32Array(VIS_BANDS),
-    bass: 0, mid: 0, high: 0, level: 0, surge: 0, kick: 0, snap: 0, voice: 0, ripples: [], frames: 0,
-    id: null, song: null, last: 0, time: 0, pr: null, form: false, spin: 0, auto: "flight", part: -1, now: { coming: 0, flash: 0, part: 0 },
+    level: 0, surge: 0, kick: 0, snap: 0, voice: 0, frames: 0,
+    id: null, song: null, last: 0, time: 0, pr: null, form: false, now: { coming: 0, flash: 0 },
   };
 
   // ---------- opening and closing ----------
@@ -83,14 +86,13 @@
   }
   function visKey(e) {
     if (!VZ.box) return;
-    const act = { k: nextKal, K: nextKal, t: toggleForm, T: toggleForm, Escape: closeVisualizer, " ": playerControls.toggle, ArrowRight: playerControls.next, ArrowLeft: playerControls.prev }[e.key];
+    const act = { t: toggleForm, T: toggleForm, Escape: closeVisualizer, " ": playerControls.toggle, ArrowRight: playerControls.next, ArrowLeft: playerControls.prev }[e.key];
     const pick = VIS_SCENES[+e.key - 1];
     if (act) act(); else if (pick) { VZ.scene = pick[0]; saveVis(); drawControls(); } else return;
     e.preventDefault(); e.stopPropagation(); wake();
   }
   function toggleForm() { VZ.form = !VZ.form; }
-  const saveVis = () => prefSet(VIS_PREF, JSON.stringify({ scene: VZ.scene, kal: VZ.kal }));
-  function nextKal() { VZ.kal = (VZ.kal + 1) % VIS_KAL.length; if (VZ.scene !== "kaleido") VZ.scene = "kaleido"; saveVis(); drawControls(); }
+  const saveVis = () => prefSet(VIS_PREF, JSON.stringify({ scene: VZ.scene }));
   function wake() {
     if (!VZ.box) return;
     VZ.box.classList.remove("idle");
@@ -114,21 +116,15 @@
   // same file over whole songs to check it): kick/snap only for drum hits you can hear, voice only while the singing
   // range is up from the song's quiet floor, level against the loudest lately; nothing moves in quiet parts. The
   // spectrum here is absolute (not levelled), so quiet music draws small.
-  function hear(dt, now) {
+  function hear(dt) {
     const sp = VZ.spec;
     VZ.kick *= Math.exp(-dt * 7); VZ.snap *= Math.exp(-dt * 9); VZ.voice *= Math.exp(-dt * 3); VZ.level *= Math.exp(-dt * 3);
-    if (!VZ.an || !VZ.ear) { for (let b = 0; b < VIS_BANDS; b++) sp[b] *= Math.exp(-dt * 4); VZ.bass = VZ.mid = VZ.high = 0; return; }
+    if (!VZ.an || !VZ.ear) { for (let b = 0; b < VIS_BANDS; b++) sp[b] *= Math.exp(-dt * 4); return; }
     VZ.an.getByteFrequencyData(VZ.bins);
-    const e = VZ.ear.step(VZ.bins, dt, now);
+    const e = VZ.ear.step(VZ.bins, dt, performance.now());
     for (let b = 0; b < VIS_BANDS; b++) sp[b] = e.spec[b] * e.spec[b];
-    const avg = (a, z) => { let t = 0; for (let k = a; k < z; k++) t += sp[k]; return t / (z - a); };
-    VZ.bass = avg(0, 12); VZ.mid = avg(12, 40); VZ.high = avg(40, VIS_BANDS);
     VZ.kick = e.kick; VZ.snap = e.snap; VZ.voice = e.voice; VZ.level = e.level;
     VZ.surge = Math.max(0, (e.level - VIS_SURGE_FROM) / (1 - VIS_SURGE_FROM));   // only the loudest stretches (a chorus) move the background
-    if (e.hit) {
-      VZ.ripples.unshift({ x: 0.5 + (Math.random() - 0.5) * 0.4, y: 0.5 + (Math.random() - 0.5) * 0.4, t: now, s: 0.5 + e.hit * 0.5 });
-      VZ.ripples.length = Math.min(VZ.ripples.length, VIS_RIPPLES);
-    }
   }
 
   // ---------- the song: measurements, barcode, cover, and what the director makes of them ----------
@@ -171,7 +167,7 @@
     VZ.box.querySelector(".vz-wait").hidden = true;
     drawControls();
   }
-  // the song's form (js/vis-protos.js), for Auto's changes and the lean before a rise
+  // the song's form (js/vis-protos.js), for the lean before a rise
   function prepSong(song) {
     if (song.prepped || !VZ.pr) return;
     song.prepped = true;
@@ -188,9 +184,7 @@
       punch: 0.35 + (g("dance") + g("pulse") + g("energy")) / 3 * 0.9, // danceable, strong-beat songs hit harder
       calm: (g("acoustic") + 1 - g("energy")) / 2,                     // acoustic, quiet songs flow
       dark: 1 - g("modality"),                                         // minor keys: darker, cooler
-      grit: g("flat"),                                                 // distorted sound: grain
-      glow: g("bright"),                                               // bright sound: edges glow
-      build: g("build"),
+      grit: g("flat"),                                                 // distorted sound: rougher ridgelines
       words: m ? traits(r) : [],
     };
   }
@@ -201,22 +195,15 @@
     return say.map(([k, hi, lo]) => typeof r[k] !== "number" ? null : r[k] > 0.8 && hi ? [r[k], hi] : r[k] < 0.2 && lo ? [1 - r[k], lo] : null)
       .filter(Boolean).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]);
   }
-  function sceneNow() {
-    if (VZ.scene !== "auto") return VZ.scene;
-    const song = VZ.song, d = song && song.d;
-    if (!song || !song.img) return "flight";
-    if (song.form && song.form.turns.length) return VZ.auto;   // follows the song's form (frame)
-    if (d.punch > 0.75) return "dust";
-    if (d.calm > 0.62) return "warp";
-    return "flight";
-  }
+  // Dust needs the cover: without one it's Flight
+  const sceneNow = () => VZ.scene === "dust" && VZ.song && VZ.song.img ? "dust" : "flight";
   function drawControls() {
     if (!VZ.box) return;
     VZ.box.querySelectorAll(".vz-scene").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.scene === VZ.scene)));
     const now = sceneNow(), d = VZ.song && VZ.song.d;
-    const name = VIS_SCENES.find(([k]) => k === now)[1] + (now === "kaleido" ? `: ${VIS_KAL[VZ.kal]} (K for the next)` : "");
+    const name = VIS_SCENES.find(([k]) => k === now)[1];
     const words = d && d.words.length ? d.words.join(", ") : d && !d.measured ? "not measured yet: following the sound only" : "";
-    VZ.box.querySelector(".vz-why").textContent = (VZ.scene === "auto" ? `Auto: ${name}` : name) + (words ? ` · ${words}` : "");
+    VZ.box.querySelector(".vz-why").textContent = name + (words ? ` · ${words}` : "");
   }
   // the barcode at a point of the song (0-1): [hue 0-360, clarity 0-1, loudness 0-1]; without one, the live level
   function sliceAt(f) {
@@ -242,27 +229,20 @@
     const d = VZ.song.d;
     VZ.time += dt * d.speed * (np.paused ? 0 : 0.05 + 1.4 * VZ.level);   // drifting stops in quiet parts
     VZ.frames++;
-    hear(dt, now);
+    hear(dt);
     const song = VZ.song;
-    VZ.now = VZ.pr && song.form ? VZ.pr.formNow(song.form, np.at) : { coming: 0, flash: 0, part: 0 };
-    if (song.form && VZ.now.part !== VZ.part) {   // a turn of the song: Auto changes scene on it
-      const turn = song.form.turns[VZ.now.part - 1];
-      VZ.auto = !turn || turn[1] === "fall" ? "flight" : VIS_AUTO_LOUD[(VZ.now.part >> 0) % VIS_AUTO_LOUD.length];
-      if (VZ.part >= 0 && VZ.scene === "auto") drawControls();
-      VZ.part = VZ.now.part;
-    }
+    VZ.now = VZ.pr && song.form ? VZ.pr.formNow(song.form, np.at) : { coming: 0, flash: 0 };
     // a rise coming: the picture leans in for the last seconds, then flashes as it lands
     const lean = 1 + 0.05 * VZ.now.coming - 0.03 * VZ.now.flash;
     VZ.c2.style.transform = VZ.gl.style.transform = lean === 1 ? "" : `scale(${lean})`;
     const glow = Math.max(0.5 * VZ.now.flash, 0.12 * VZ.now.coming);   // a white veil (a CSS filter on a 4K canvas costs whole frames)
     if (VZ.veil.dataset.on !== glow.toFixed(2)) { VZ.veil.dataset.on = glow.toFixed(2); VZ.veil.style.opacity = glow.toFixed(2); }
-    // drawn at up to VIS_MAX_PX across and stretched: lines and a bending cover look the same, at a third of the pixels on 4K
+    // drawn at up to VIS_MAX_PX across and stretched: lines and particles look the same, at a third of the pixels on 4K
     const dpr = Math.min(window.devicePixelRatio || 1, VIS_MAX_PX / innerWidth), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
     const scene = sceneNow();
-    VZ.c2.hidden = !VIS_2D.has(scene); VZ.gl.hidden = VIS_2D.has(scene);
-    if (VIS_2D.has(scene) && (VZ.c2.width !== W || VZ.c2.height !== H)) { VZ.c2.width = W; VZ.c2.height = H; }
-    if (scene === "flight" || !song.img) flight(VZ.c2, W, H, np, d);
-    else glScene(scene, W, H, np, d, now, dt);
+    VZ.c2.hidden = scene !== "flight"; VZ.gl.hidden = scene === "flight";
+    if (scene === "flight") flight(VZ.c2, W, H, np, d);
+    else dust(W, H, np, d);
     VZ.ov.hidden = !(VZ.form && VZ.pr && song.form);
     if (!VZ.ov.hidden) {   // a strip-sized transparent canvas: a full-screen one would cost whole frames at 4K
       const ow = Math.round(W * 0.64), oh = Math.round(H * 0.1);
@@ -338,58 +318,17 @@
     }
   }
 
-  // ---------- Dust and Warp: the cover, through WebGL ----------
-  const VIS_QUAD_VS = `#version 300 es
-in vec2 pos; out vec2 uv0;
-void main() { uv0 = pos * 0.5 + 0.5; gl_Position = vec4(pos, 0.0, 1.0); }`;
-  // Warp: the cover bends with the music as one piece: it swells and sways around its middle with the voice (the
-  // singing range), punches with the kick, splits its colours with snares and hats and rolls in slow waves that grow
-  // as the song builds. A kick also sends a short ripple across it; between sounds it settles back to the plain cover.
-  const VIS_WARP_FS = `#version 300 es
-precision highp float;
-in vec2 uv0; out vec4 o;
-uniform sampler2D img;
-uniform float time, kick, snap, surge, voice, punch, calm, aspect, size, glow, grit;
-uniform vec4 rip[${VIS_RIPPLES}];
-uniform vec3 tint;
-void main() {
-  vec2 c = (uv0 - 0.5) * vec2(aspect, 1.0) / size;
-  c /= 1.0 + kick * punch * 0.025;
-  for (int i = 0; i < ${VIS_RIPPLES}; i++) {
-    vec4 r = rip[i];
-    if (r.w <= 0.0) continue;
-    vec2 q = c - (r.xy - 0.5);
-    float dq = length(q), front = r.z * 0.9;
-    float w = sin((dq - front) * 30.0) * exp(-r.z * 9.0) * exp(-abs(dq - front) * 6.0) * r.w;
-    c += (dq > 0.0 ? q / dq : vec2(0.0)) * w * 0.012 * punch;
-  }
-  vec2 p0 = c + 0.5, d = c;
-  vec2 p = p0;
-  float sway = sin(time * 1.3) * voice * (0.015 + 0.025 * calm);
-  p -= d * voice * 0.04 * punch + vec2(-d.y, d.x) * sway;
-  p += vec2(sin(p0.y * 11.0 + time * 1.1), cos(p0.x * 9.0 - time * 0.9)) * (0.01 * surge);
-  float ab = snap * 0.012 + snap * snap * 0.004;
-  vec2 dir = normalize(d + 1e-5);
-  vec3 col = vec3(texture(img, p + dir * ab).r, texture(img, p).g, texture(img, p - dir * ab).b);
-  col *= 1.0 + snap * 0.3 * (0.5 + glow) + voice * 0.08 + kick * 0.15 * punch;
-  col = mix(col, col * tint * 1.6, surge * 0.15);
-  float n = fract(sin(dot(uv0 * 913.0 + time, vec2(12.9898, 78.233))) * 43758.5453);
-  col += (n - 0.5) * 0.09 * grit;
-  float inside = smoothstep(0.0, 0.006, min(min(p.x, p.y), min(1.0 - p.x, 1.0 - p.y)));
-  vec3 back = textureLod(img, clamp((uv0 - 0.5) * vec2(aspect, 1.0) * 0.5 + 0.5, 0.0, 1.0), 7.0).rgb * (0.2 + 0.15 * kick + 0.1 * surge);
-  o = vec4(mix(back, col, inside), 1.0);
-}`;
-  // Dust: the cover as particles that swell out from and turn around the middle with the voice, burst on each kick,
-  // flare with snares and hats, and drift in currents that grow as the song builds and stop in quiet parts.
+  // ---------- Dust: the cover as particles, through WebGL ----------
+  // The cover as particles that swell out from the middle with the voice, burst on each kick, flare with snares and
+  // hats, and drift in currents that grow as the song builds and stop in quiet parts.
   const VIS_DUST_VS = `#version 300 es
 in vec2 home; in vec3 col; in float seed;
-uniform float time, kick, snap, surge, voice, punch, calm, aspect, scale, psize;
+uniform float time, kick, snap, surge, voice, punch, aspect, scale, psize;
 out vec3 vcol;
 void main() {
   vec2 p = home;
   vec2 flow = vec2(sin(p.y * 6.1 + time * 1.3 + seed * 6.28), cos(p.x * 5.3 - time * 1.1 + seed * 3.1));
-  float turn = sin(time * 1.1) * voice * (0.05 + 0.07 * calm);
-  p += home * voice * 0.08 * punch + vec2(-home.y, home.x) * turn + flow * voice * 0.01;
+  p += home * voice * 0.08 * punch + flow * voice * 0.01;
   p += home * kick * (0.12 + 0.12 * fract(seed * 7.13)) * punch + flow * kick * 0.02;
   p += flow * snap * 0.03 * fract(seed * 3.7);
   p += flow * 0.03 * surge;
@@ -398,68 +337,24 @@ void main() {
   gl_PointSize = psize * (0.9 + voice * 0.3 + kick * 0.5 * punch + snap * 0.6);
   vcol = col * (0.9 + voice * 0.2 + kick * 0.3 + snap * 0.4);
 }`;
-  // Kaleidoscope: the cover folded by mirrors, in four styles (VIS_KAL, K changes it). Mirrors: wedges around the middle
-  // that turn with the kick and open up with the voice. Tunnel: the wedges stretched into a tunnel you fly down, pushed
-  // on by each kick. Honeycomb: a small kaleidoscope in every cell of a honeycomb that breathes with the voice. Folds:
-  // the picture folded over itself four times, the folds bending with the kick. All of them get more wedges in the loud
-  // parts and drift slowly through the cover, so the pattern keeps changing. The cover itself stays whole in the middle.
-  const VIS_KALEIDO_FS = `#version 300 es
-precision highp float;
-in vec2 uv0; out vec4 o;
-uniform sampler2D img;
-uniform float time, kick, snap, surge, voice, punch, aspect, glow, spin, segs, coming, travel;
-uniform int style;
-mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
-vec2 wedge(vec2 c, float n) {
-  float r = length(c), a = atan(c.y, c.x), s = 6.2831853 / n;
-  a = mod(a, s); a = min(a, s - a);
-  return vec2(cos(a), sin(a)) * r;
-}
-const float OUT = 1.7;    // zoomed out: each wedge holds more of the cover, so its pieces stay recognisable
-void main() {
-  vec2 c = (uv0 - 0.5) * vec2(aspect, 1.0);
-  float r = length(c), shade = smoothstep(1.15, 0.2, r);
-  vec2 drift = 0.22 * vec2(sin(time * 0.071), cos(time * 0.053));
-  float zoom = OUT * (0.9 - 0.18 * voice - 0.08 * kick * punch + 0.1 * coming);
-  vec2 q;
-  if (style == 1) {
-    float a = atan(c.y, c.x) + spin, s = 6.2831853 / segs;
-    float u = mod(a, s); u = min(u, s - u) / s * 2.0;
-    q = vec2(u * 0.8 * OUT, 0.32 / max(r, 0.015) + travel) + drift;
-    shade = smoothstep(0.12, 0.36, r) * (0.85 + 0.15 * smoothstep(1.2, 0.3, r));
-  } else if (style == 2) {
-    vec2 p = rot(spin * 0.25) * c * OUT * (2.4 - 0.9 * voice - 0.4 * coming);
-    vec2 s = vec2(1.0, 1.7320508), h = s * 0.5;
-    vec2 a1 = mod(p, s) - h, b1 = mod(p - h, s) - h;
-    vec2 g = dot(a1, a1) < dot(b1, b1) ? a1 : b1;
-    q = wedge(rot(spin) * g, 6.0) * 1.3 * zoom / OUT + vec2(0.5) + drift;
-  } else if (style == 3) {
-    vec2 p = rot(spin) * c * 1.7 * zoom;
-    for (int i = 0; i < 4; i++) {
-      p = abs(p) - vec2(0.32 + 0.08 * sin(time * 0.11 + float(i)), 0.22 + 0.08 * voice);
-      p = rot(0.55 + 0.25 * kick * punch + float(i) * 0.3 + 0.05 * segs) * p;
-    }
-    q = p * 0.9 + vec2(0.5) + drift;
-  } else {
-    q = wedge(rot(-spin) * c, segs) * zoom + vec2(0.5) + drift;
-  }
-  q = 1.0 - abs(1.0 - mod(q, 2.0));
-  vec3 col = texture(img, q).rgb;
-  col *= 1.0 + 0.45 * snap * (0.5 + glow) + 0.25 * kick * punch;
-  col *= shade;
-  // the cover itself, whole and still, in the middle: a rounded square that breathes with the kick,
-  // with a dark rim so the pattern seems to grow out of it
-  float R = 0.16 + 0.012 * kick * punch + 0.015 * coming, corner = 0.025;
-  vec2 b = abs(c) - vec2(R - corner);
-  float box = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - corner;
-  col *= mix(0.25, 1.0, smoothstep(0.0, 0.045, box));
-  vec3 cover = texture(img, c / (2.0 * R) + 0.5).rgb;
-  o = vec4(mix(cover, col, smoothstep(-0.002, 0.002, box)), 1.0);
-}`;
   const VIS_DUST_FS = `#version 300 es
 precision mediump float;
 in vec3 vcol; out vec4 o;
 void main() { vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard; o = vec4(vcol, 0.85 * (1.0 - r * 3.0)); }`;
+  // the wall behind it: one screen-sized picture, dimmed, darker still under the particle cover so it stays clear
+  const VIS_WALL_VS = `#version 300 es
+in vec2 pos; out vec2 uv0;
+void main() { uv0 = pos * 0.5 + 0.5; gl_Position = vec4(pos, 0.0, 1.0); }`;
+  const VIS_WALL_FS = `#version 300 es
+precision mediump float;
+in vec2 uv0; out vec4 o;
+uniform sampler2D wall;
+uniform float dim, aspect, half_;
+void main() {
+  vec2 q = abs((uv0 - 0.5) * vec2(aspect, 1.0));
+  float out_ = smoothstep(0.0, 0.2, max(q.x, q.y) - half_);
+  o = vec4(texture(wall, uv0).rgb * dim * mix(0.3, 1.0, out_), 1.0);
+}`;
 
   function program(gl, vs, fs) {
     const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -477,25 +372,8 @@ void main() { vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) d
     if (!gl) throw new Error("no WebGL2");
     const quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const specTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, specTex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    return VZ.g = { gl, quad, specTex, warp: program(gl, VIS_QUAD_VS, VIS_WARP_FS), dust: program(gl, VIS_DUST_VS, VIS_DUST_FS), kaleido: program(gl, VIS_QUAD_VS, VIS_KALEIDO_FS), img: null, imgOf: null, dustBuf: null, dustOf: null };
-  }
-  // the cover as a texture with mipmaps (Warp reads blurred levels for its bends and its background)
-  function coverTexture(g, img) {
-    if (g.imgOf === img) return;
-    const gl = g.gl;
-    if (g.img) gl.deleteTexture(g.img);
-    g.img = gl.createTexture(); g.imgOf = img;
-    gl.bindTexture(gl.TEXTURE_2D, g.img);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return VZ.g = { gl, quad, dust: program(gl, VIS_DUST_VS, VIS_DUST_FS), wall: program(gl, VIS_WALL_VS, VIS_WALL_FS), dustBuf: null, dustOf: null,
+      wallTex: null, wallKey: null, wallCv: null, wallDirty: false, wallAt: 0, wallAlbs: [] };
   }
   // the cover's pixels as particles: [x, y, r, g, b, seed] each
   function dustBuffer(g, img) {
@@ -512,54 +390,21 @@ void main() { vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) d
     gl.bindBuffer(gl.ARRAY_BUFFER, g.dustBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     g.dustOf = img;
   }
-  function glScene(scene, W, H, np, d, now, dt = 0) {
+  function dust(W, H, np, d) {
     let g;
     try { g = glSetup(); } catch (e) { VZ.scene = "flight"; drawControls(); return; }
-    const gl = g.gl, cv = VZ.gl;
+    const gl = g.gl, cv = VZ.gl, img = VZ.song.img;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     gl.viewport(0, 0, W, H);
-    const img = VZ.song.img;
-    coverTexture(g, img);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.specTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, VIS_BANDS, 1, 0, gl.RED, gl.FLOAT, VZ.spec);
     const [hue] = sliceAt(np.at / (np.len || 1));
-    const shared = (pr) => {
-      const u = pr.u, set = (k, v) => { if (u[k] != null) gl.uniform1f(u[k], v); };
-      set("time", VZ.time); set("bass", VZ.bass); set("mid", VZ.mid); set("high", VZ.high); set("kick", VZ.kick); set("snap", VZ.snap); set("surge", VZ.surge); set("voice", VZ.voice);
-      set("punch", d.punch); set("calm", d.calm); set("glow", d.glow); set("grit", d.grit); set("aspect", W / H);
-    };
-    if (scene === "kaleido") {
-      const pr = g.kaleido; gl.useProgram(pr.p); shared(pr);
-      VZ.spin += dt * d.speed * (0.04 + 0.6 * VZ.kick * d.punch) * (np.paused ? 0 : 1);
-      VZ.travel += dt * d.speed * (0.12 + 0.25 * VZ.level + 1.2 * VZ.kick * d.punch) * (np.paused ? 0 : 1);   // the Tunnel's flight
-      gl.uniform1f(pr.u.spin, VZ.spin); gl.uniform1f(pr.u.segs, VZ.surge > 0.3 ? 10 : 6); gl.uniform1f(pr.u.coming, VZ.now.coming);
-      gl.uniform1f(pr.u.travel, VZ.travel); gl.uniform1i(pr.u.style, VZ.kal);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.img); gl.uniform1i(pr.u.img, 0);
-      gl.disable(gl.BLEND); gl.bindBuffer(gl.ARRAY_BUFFER, g.quad);
-      const at = gl.getAttribLocation(pr.p, "pos"); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(at);
-      return;
-    }
-    if (scene === "warp") {
-      const pr = g.warp; gl.useProgram(pr.p); shared(pr);
-      gl.uniform1f(pr.u.size, 0.86);
-      const rip = new Float32Array(VIS_RIPPLES * 4);
-      VZ.ripples.forEach((r, i) => rip.set([r.x, r.y, (now - r.t) / 1000, r.s], i * 4));
-      gl.uniform4fv(pr.u.rip, rip);
-      const t = hslRgb(hue, 0.8, 0.6); gl.uniform3f(pr.u.tint, t[0], t[1], t[2]);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.img); gl.uniform1i(pr.u.img, 0);
-      gl.disable(gl.BLEND);
-      gl.bindBuffer(gl.ARRAY_BUFFER, g.quad);
-      const at = gl.getAttribLocation(pr.p, "pos"); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.disableVertexAttribArray(at);
-      return;
-    }
     dustBuffer(g, img);
     const bg = hslRgb(hue, 0.35, 0.04 + 0.03 * (1 - d.dark) + 0.05 * VZ.kick * d.punch);
     gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    const pr = g.dust; gl.useProgram(pr.p); shared(pr);
-    const scale = 0.78;
+    drawWall(g, W, H, d);
+    const pr = g.dust; gl.useProgram(pr.p);
+    for (const [k, v] of [["time", VZ.time], ["kick", VZ.kick], ["snap", VZ.snap], ["surge", VZ.surge], ["voice", VZ.voice],
+      ["punch", d.punch], ["aspect", W / H]]) gl.uniform1f(pr.u[k], v);
+    const scale = VIS_DUST_SCALE;
     gl.uniform1f(pr.u.scale, scale); gl.uniform1f(pr.u.psize, scale * H / VIS_DUST_GRID * 1.05);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindBuffer(gl.ARRAY_BUFFER, g.dustBuf);
@@ -567,6 +412,111 @@ void main() { vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) d
       const at = gl.getAttribLocation(pr.p, name); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, VIS_DUST_FLOATS * 4, off * 4); return at; });
     gl.drawArrays(gl.POINTS, 0, VIS_DUST_GRID * VIS_DUST_GRID);
     attrs.forEach(at => gl.disableVertexAttribArray(at));
+  }
+
+  // ---------- Dust's wall: albums related to the one playing ----------
+  // Most related first: the queue's albums in play order (a playlist shows its own albums), then, for the queue's first
+  // album, the same artist's other albums, albums that sound alike (the sound map's neighbours of its songs) and the
+  // same genre, nearest year first. A queue of one album leaves that album out (it's the particles). Only albums with
+  // a cover; fewer than the wall's places repeat; none = the plain dark background. One wall per queue, so it holds
+  // still from song to song.
+  let visById = null, visByIdOf = null;
+  const songIndex = id => {
+    if (visByIdOf !== L) { visById = new Map(L.songs.map((s, i) => [s.id, i])); visByIdOf = L; }
+    return visById.get(id);
+  };
+  function queueAlbums() {
+    const { PB } = playerParts(), out = [], seen = new Set();
+    for (const i of PB.order) { const k = songIndex(PB.ids[i]); const a = k != null ? L.songs[k].alb : null; if (a != null && !seen.has(a)) { seen.add(a); out.push(a); } }
+    if (!out.length && VZ.song && VZ.song.s) out.push(VZ.song.s.alb);
+    return out;
+  }
+  function relatedAlbums(n) {
+    const queue = queueAlbums(), alb = queue[0], cur = L.albums[alb], out = [], seen = new Set(queue.length === 1 ? [alb] : []);
+    const add = a => { const al = L.albums[a]; if (out.length < n && al && al.cover && !seen.has(a)) { seen.add(a); out.push(a); } };
+    if (queue.length > 1) queue.forEach(add);
+    if (!cur) return out;
+    L.albums.forEach(al => { if (al.artist === cur.artist) add(al.id); });
+    if (BX.readyFor === L) {
+      const score = new Map();
+      for (const i of cur.songs) {
+        const m = BX.byId.get(L.songs[i].id);
+        if (m) m.nb.slice(0, VIS_NEAR).forEach(j => { const o = BX.S[j]; if (o && o.alb !== alb) score.set(o.alb, (score.get(o.alb) || 0) + 1); });
+      }
+      [...score].map(([a, v]) => [a, v / Math.sqrt(L.albums[a].songs.length)]).sort((x, y) => y[1] - x[1]).forEach(([a]) => add(a));
+    }
+    if (cur.genre) L.albums.filter(al => al.genre === cur.genre && !seen.has(al.id))
+      .sort((x, y) => Math.abs((x.year || 0) - (cur.year || 0)) - Math.abs((y.year || 0) - (cur.year || 0))).forEach(al => add(al.id));
+    return out;
+  }
+  // The wall's places, nearest the middle first, leaving out those the particle cover hides
+  function wallPlaces(cw, ch) {
+    const tile = ch / VIS_WALL_ROWS, cols = Math.ceil(cw / tile) + 1, x0 = (cw - cols * tile) / 2, half = ch * VIS_DUST_SCALE / 2;
+    const places = [];
+    for (let r = 0; r < VIS_WALL_ROWS; r++) for (let c = 0; c < cols; c++) {
+      const x = x0 + c * tile, y = r * tile, cx = x + tile / 2 - cw / 2, cy = y + tile / 2 - ch / 2;
+      const hidden = Math.abs(cx) + tile / 2 <= half + 1 && Math.abs(cy) + tile / 2 <= half + 1;
+      if (!hidden) places.push({ x, y, tile, d: Math.hypot(cx, cy) });
+    }
+    return places.sort((a, b) => a.d - b.d);
+  }
+  // Drawn into a small canvas as the covers load, then handed to WebGL as one texture
+  function buildWall(g, W, H) {
+    const { PB } = playerParts(), ids = PB.ids, ord = PB.order;
+    const key = `${ids.length}|${ids[ord[0]]}|${ids[ord[ord.length - 1]]}|${W}x${H}|${BX.readyFor === L}`;
+    if (g.wallKey === key) return;
+    g.wallKey = key;
+    if (BX.readyFor !== L) builderData().then(() => { if (VZ.g) VZ.g.wallKey = null; }, () => {});   // sounds-alike once the map is in
+    const k = Math.min(1, VIS_WALL_PX / W), cw = Math.round(W * k), ch = Math.round(H * k);
+    const places = wallPlaces(cw, ch), albs = relatedAlbums(places.length);
+    const cv = g.wallCv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    const ctx = cv.getContext("2d", { alpha: false });
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, cw, ch);
+    const before = new Set(g.wallAlbs), same = albs.filter(a => before.has(a)).length * 2 >= albs.length;   // mostly the same albums (a resize, the map coming in, a song added): no fade again
+    g.wallAlbs = albs; g.wallDirty = !!albs.length;
+    if (!same) g.wallAt = 0;
+    if (!albs.length) return;
+    const pics = new Map();
+    places.forEach((p, i) => {
+      const a = albs[i % albs.length];
+      let img = pics.get(a);
+      if (!img) { img = new Image(); img.decoding = "async"; img.src = L.albums[a].cover; pics.set(a, img); }
+      const draw = () => {
+        if (g.wallCv !== cv) return;   // a newer wall
+        const gap = p.tile * VIS_WALL_GAP, side = p.tile - gap, sw = img.naturalWidth, sh = img.naturalHeight, m = Math.min(sw, sh);
+        ctx.drawImage(img, (sw - m) / 2, (sh - m) / 2, m, m, p.x + gap / 2, p.y + gap / 2, side, side);
+        g.wallDirty = true;
+      };
+      if (img.complete && img.naturalWidth) draw(); else img.addEventListener("load", draw, { once: true });
+    });
+  }
+  function drawWall(g, W, H, d) {
+    buildWall(g, W, H);
+    if (!g.wallAlbs.length) return;
+    const gl = g.gl;
+    gl.activeTexture(gl.TEXTURE0);
+    if (g.wallDirty) {
+      if (!g.wallTex) {
+        g.wallTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, g.wallTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, g.wallTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, g.wallCv);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      g.wallDirty = false;
+      if (!g.wallAt) g.wallAt = performance.now();
+    }
+    if (!g.wallAt) return;   // nothing loaded yet
+    const pr = g.wall, fade = Math.min(1, (performance.now() - g.wallAt) / VIS_WALL_FADE_MS);
+    gl.useProgram(pr.p); gl.disable(gl.BLEND);
+    gl.bindTexture(gl.TEXTURE_2D, g.wallTex); gl.uniform1i(pr.u.wall, 0);
+    gl.uniform1f(pr.u.dim, (VIS_WALL_DIM + 0.1 * VZ.kick * d.punch) * fade);
+    gl.uniform1f(pr.u.aspect, W / H); gl.uniform1f(pr.u.half_, VIS_DUST_SCALE / 2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, g.quad);
+    const at = gl.getAttribLocation(pr.p, "pos"); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disableVertexAttribArray(at);
   }
   function hslRgb(hue, s, l) {
     const k = n => (n + hue / 30) % 12, a = s * Math.min(l, 1 - l);
