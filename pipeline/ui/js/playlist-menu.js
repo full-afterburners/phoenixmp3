@@ -10,6 +10,7 @@
   import { canQueue, playSongs, queueSongs } from "./play.js";
   import { NP_PER_ARTIST, npStartFrom } from "./new-playlist.js";
   import { PL, newPlaylistFrom, plAdd } from "./builder.js";
+  import { plFilesChanged } from "./playlists.js";
   export const CTX = { el: null, from: null };
   const CTX_EDGE = 8;   // px kept between the menu and the window's edge
   function ctxClose() { if (!CTX.el || CTX.el.hidden) return; CTX.el.hidden = true; CTX.from?.focus?.({ preventScroll: true }); CTX.from = null; }
@@ -59,7 +60,7 @@
     if (!IN_PL) IN_PL = IN_APP ? apiReady.then(() => window.pywebview.api.playlist_membership()).catch(e => { IN_PL = null; throw e; }) : Promise.resolve({});
     return IN_PL;
   }
-  export function inPlaylistsChanged() { IN_PL = null; }
+  export function inPlaylistsChanged() { IN_PL = null; plFilesChanged(); }   // and the sidebar's list of playlist files
 
   // ---- Add to playlist: the playlist being built, then your own playlist files (newest first), then a new one ----
   export function playlistMenuItems(ids, opts = {}) {

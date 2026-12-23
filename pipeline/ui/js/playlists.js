@@ -99,12 +99,19 @@
     apiReady.then(next);
   }
   export function drawNavPlaylists() {
+    // your own playlist files first (saved from the Builder, Add to playlist, other players' .m3u8 in Playlists),
+    // then the synced ones kept as playlists; a letter tile in the playlist's own colour (as on its card),
+    // so the closed rail tells them apart
+    const own = (plFiles || []).filter(f => !f.synced).map(f =>
+      h("a", { href: plFileHref(f.name), title: f.name }, placeholder(f.name, "nav-pl"), f.name));
     // a synced playlist opens its file when Update has written one (its YouTube title or your label)
-    $("navPlaylists").replaceChildren(...L.playlists.filter(p => p.keep !== false).map(p => { const f = fileFor(p.name, plChecks.get(p.url)?.title);
-      // a letter tile in the playlist's own colour (as on its card), so the closed rail tells them apart
-      return h("a", { href: f ? plFileHref(f.name) : "#playlists", "data-addon": "synced", title: p.name }, placeholder(p.name, "nav-pl"), p.name); }));
+    const synced = L.playlists.filter(p => p.keep !== false).map(p => { const f = fileFor(p.name, plChecks.get(p.url)?.title);
+      return h("a", { href: f ? plFileHref(f.name) : "#playlists", "data-addon": "synced", title: p.name }, placeholder(p.name, "nav-pl"), p.name); });
+    $("navPlaylists").replaceChildren(...own, ...synced);
     if (plFiles === null && IN_APP) { plFiles = []; loadPlFiles(); }
   }
+  // a playlist file was saved, added to or deleted: read the list again for the sidebar and the links
+  export function plFilesChanged() { plFiles = null; drawNavPlaylists(); }
   function redrawCard(p) {
     const old = [...document.querySelectorAll("#plist .pcard")].find(x => x.dataset.url === p.url);   // in either group
     if (old) old.replaceWith(plCard(p));
