@@ -133,7 +133,7 @@
   // restarted the rainbow every few rows.) Muted covers (most photos) sort by their tint; only covers
   // with almost none (mean chroma under WALL_NEUTRAL) go with the neutrals. Covers without art last.
   const WALL_TILE = 90, WALL_HUE_START = 15, WALL_NEUTRAL = .02;
-  function wallOrder(albums, colours, cols) {
+  export function wallOrder(albums, colours, cols) {
     const keyed = albums.map((al, i) => { const c = colours[i];
       return c ? { al, H: (c[0] - WALL_HUE_START + 360) % 360, C: c[1], L: c[2] } : null; }).filter(Boolean);
     const seq = [...keyed.filter(k => k.C >= WALL_NEUTRAL).sort((x, y) => x.H - y.H),
@@ -577,7 +577,7 @@
     });
   }
   // colours for many albums, a few covers at a time; progress(n, total) as they come
-  function coverColours(albums, progress) {
+  export function coverColours(albums, progress) {
     const out = new Array(albums.length), before = COVER_COL.size; let next = 0, done = 0;
     const worker = () => { if (next >= albums.length) return Promise.resolve(); const k = next++;
       return coverColour(albums[k]).then(c => { out[k] = c; done++; if (done % 50 === 0) progress(done, albums.length); }).then(worker); };

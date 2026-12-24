@@ -7,7 +7,8 @@
 // (sound_measuring/shape.py: 160 slices of notes, clarity and loudness, so it knows what's coming), its measurements as
 // ranks in your library (app_backend/songmeasures.py: tempo, energy, minor/major, acoustic, danceable…) and its cover.
 // A "director" turns the measurements into how a scene moves (speed, punch, calm, darkness, grit). Two scenes (keys
-// 1-2): Flight (fly over the song's barcode as a landscape; the louder parts ahead rise on the horizon) and Dust (the
+// 1-2): Flight (fly over the song's barcode as a landscape in the cover's colours, towards the colour wall of your
+// albums drifting past behind the horizon (js/vis-sky.js); the louder parts ahead rise on the horizon) and Dust (the
 // cover as particles that swell with the voice and burst on hits, over a still wall of related albums' covers). The
 // song's form (js/vis-protos.js) makes both lean in before a rise and flash as it lands.
 // Loaded on demand by js/player.js (not by main.js); names from other files come in through the imports.
@@ -22,6 +23,8 @@
   const VIS_ROWS = 44;                          // Flight's ridgelines
   const VIS_AHEAD_S = [18, 45];                 // Flight looks this far ahead (a quarter of the song, within these)
   const VIS_MAX_PX = 2048;                      // canvases are at most this many pixels across (see frame)
+  const VIS_SKY_PX = 4;                         // the wall behind Flight drifts this many px a second (of a 1080 px high screen) at full level
+  const VIS_SKY_DIM = [0.48, 0.34];             // its brightness for major and minor songs; a kick lifts it a little
   const VIS_POINTS = 96;                        // points across one ridgeline
   const VIS_DUST_GRID = 128;
   const VIS_DUST_FLOATS = 6;                    // per particle: x, y, r, g, b, seed
@@ -37,7 +40,7 @@
     box: null, c2: null, gl: null, ctx: null, g: null, raf: 0, idle: 0, scene: VIS_SCENES.some(([k]) => k === visSaved.scene) ? visSaved.scene : "flight",
     ac: null, an: null, ear: null, bins: null, spec: new Float32Array(VIS_BANDS),
     level: 0, surge: 0, kick: 0, snap: 0, voice: 0, frames: 0,
-    id: null, song: null, last: 0, time: 0, pr: null, form: false, now: { coming: 0, flash: 0 },
+    id: null, song: null, last: 0, time: 0, pr: null, sky: null, form: false, now: { coming: 0, flash: 0 },
   };
 
   // ---------- opening and closing ----------
@@ -64,6 +67,7 @@
     window.addEventListener("keydown", visKey, true);
     VZ.box.focus();
     import("./vis-protos.js").then(m => { VZ.pr = m; if (VZ.song && VZ.song.ready) prepSong(VZ.song); }).catch(() => {});
+    import("./vis-sky.js").then(m => { VZ.sky = m; }).catch(() => {});   // without it: the notes' own hues and stars
     const np = nowPlaying();
     if (np) { VZ.id = np.id; visLoad(np.id); }
     fullscreen(true);
@@ -77,6 +81,7 @@
     cancelAnimationFrame(VZ.raf); clearTimeout(VZ.idle);
     window.removeEventListener("keydown", visKey, true);
     VZ.box.remove(); VZ.box = null; VZ.ctx = null; VZ.g = null; VZ.id = null;
+    if (VZ.sky) VZ.sky.forgetSky();   // opened again, the wall starts at the album playing then
     fullscreen(false);
     // the audio stays connected through the analyser: an element given to Web Audio can't be given back
   }
@@ -135,7 +140,7 @@
     const s = visSong(id), al = s && L.albums[s.alb];
     const was = visKept.get(id);
     if (was && was.ready && was.s === s) { VZ.song = was; showSong(was); return; }
-    const song = VZ.song = { id, s, al, m: null, strip: null, img: null, d: direct(null), ready: false, took: {} };   // took: ms per part (the test reads it)
+    const song = VZ.song = { id, s, al, m: null, strip: null, img: null, pal: null, places: null, d: direct(null), ready: false, took: {} };   // took: ms per part (the test reads it)
     const t0 = performance.now(), took = k => () => { song.took[k] = Math.round(performance.now() - t0); };
     visKept.delete(id); visKept.set(id, song);
     if (visKept.size > VIS_KEEP) visKept.delete(visKept.keys().next().value);
@@ -262,20 +267,18 @@
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const ctx = VZ.ctx || (VZ.ctx = cv.getContext("2d", { alpha: false }));
     const len = np.len || 1, pos = np.at, ahead = Math.min(VIS_AHEAD_S[1], Math.max(VIS_AHEAD_S[0], len / 4));
-    const [hueNow, clarNow] = sliceAt(pos / len);
+    const song = VZ.song, wall = VZ.sky;
+    if (wall && song.ready && song.img && !song.pal) { song.pal = wall.paletteOf(song.img); song.places = wall.noteSpread(song.strip); }
+    const pal = song.pal, colour = (hue, clar) => pal ? wall.paletteAt(pal, song.places[Math.round(hue / 360 * 255)]) : [hue, 25 + clar * 65, 55];   // no cover: the notes' own hues
+    const [noteNow, clarNow] = sliceAt(pos / len), [hueNow, satNow] = colour(noteNow, clarNow);
     const dark = 0.5 + d.dark * 0.5, horizon = H * 0.4;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, `hsl(${hueNow} 40% ${4 + 4 * (1 - dark)}%)`);
-    sky.addColorStop(1, `hsl(${hueNow} ${40 + clarNow * 40}% ${14 + 12 * (1 - dark) + VZ.surge * 10}%)`);
+    sky.addColorStop(0, `hsl(${hueNow} ${satNow * 0.6}% ${4 + 4 * (1 - dark)}%)`);
+    sky.addColorStop(1, `hsl(${hueNow} ${satNow}% ${14 + 12 * (1 - dark) + VZ.surge * 10}%)`);
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, horizon + 1);
-    ctx.fillStyle = `hsl(${hueNow} 30% ${3 + 3 * (1 - dark)}%)`; ctx.fillRect(0, horizon, W, H - horizon);
-    if (d.dark > 0.5) stars(ctx, W, horizon, d);
-    const r = H * (0.07 + 0.03 * VZ.level + 0.05 * VZ.kick * d.punch);   // the sun on the horizon jumps with the kick
-    const sun = ctx.createRadialGradient(W / 2, horizon, 0, W / 2, horizon, r * 2.2);
-    sun.addColorStop(0, `hsla(${(hueNow + 30) % 360} 90% ${66 + 14 * VZ.kick}% / 0.9)`);
-    sun.addColorStop(0.45, `hsla(${(hueNow + 30) % 360} 90% 60% / ${0.4 + 0.3 * VZ.kick})`);
-    sun.addColorStop(1, `hsla(${hueNow} 90% 50% / 0)`);
-    ctx.fillStyle = sun; ctx.fillRect(W / 2 - r * 2.2, horizon - r * 2.2, r * 4.4, r * 2.2);
+    ctx.fillStyle = `hsl(${hueNow} ${satNow * 0.5}% ${3 + 3 * (1 - dark)}%)`; ctx.fillRect(0, horizon, W, H - horizon);
+    const dim = VIS_SKY_DIM[0] + (VIS_SKY_DIM[1] - VIS_SKY_DIM[0]) * d.dark + 0.06 * VZ.kick * d.punch;
+    if (!(wall && wall.drawSky(ctx, W, horizon, VZ.time * VIS_SKY_PX * H / 1080, dim, song.al)) && d.dark > 0.5) stars(ctx, W, horizon, d);   // stars until the wall is there
     const step = ahead / VIS_ROWS, first = Math.floor(pos / step) + 1;
     const amp = H * (0.22 + 0.16 * d.punch), lw = Math.max(1, H / 700);
     const sky2 = VZ.skyline && VZ.skyline.length === VIS_POINTS + 1 ? VZ.skyline : (VZ.skyline = new Float32Array(VIS_POINTS + 1));
@@ -304,7 +307,8 @@
         } else if (drawing) { ctx.lineTo(x * W, sky2[p]); drawing = false; }
       }
       const fade = Math.pow(1 - Math.min(1, z), 0.6);
-      ctx.strokeStyle = `hsla(${hue} ${25 + clar * 65}% ${40 + loud * 38 + near * VZ.kick * 15}% / ${0.25 + 0.75 * fade})`;
+      const [lineHue, lineSat, lineLight] = colour(hue, clar);   // the cover's colour for this note; louder = lighter
+      ctx.strokeStyle = `hsla(${lineHue} ${lineSat}% ${lineLight - 15 + loud * 38 + near * VZ.kick * 15}% / ${0.25 + 0.75 * fade})`;
       ctx.lineWidth = lw * (0.6 + 1.8 * f) * (1 + near * VZ.kick * d.punch);
       ctx.stroke();
     }
