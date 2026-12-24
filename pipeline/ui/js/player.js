@@ -9,7 +9,7 @@
   import { $, L, apiReady, artistOf, cover, errText, h, icon, plural, prefGet, prefSet, toast } from "./core.js";
   import { go } from "./router.js";
   import { paintShapes } from "./shapes.js";
-  import { playerKey, setHearing } from "./play.js";
+  import { playerKey, setHearing, setPlayingNow } from "./play.js";
   const HEAR_REST_MS = 250;     // a song starts after the pointer rests this long, so sweeping across a map stays quiet
   const HEAR_LOAD_MS = 100;     // ...and its sound is asked for after this long (not for every dot crossed)
   const HEAR_FADE_MS = 150;     // hover previews fade in and out
@@ -70,8 +70,8 @@
     HEAR.el = new Audio(); HEAR.el.preload = "auto";
     PB.el.addEventListener("ended", () => next(true));
     PB.el.addEventListener("error", failed);
-    PB.el.addEventListener("playing", () => { PB.skips = 0; PB.playingAt = performance.now(); drawState(); });
-    PB.el.addEventListener("pause", drawState);
+    PB.el.addEventListener("playing", () => { PB.skips = 0; PB.playingAt = performance.now(); tellPlaying(); drawState(); });
+    PB.el.addEventListener("pause", () => { tellPlaying(); drawState(); });
     PB.el.addEventListener("timeupdate", drawTime);
     window.addEventListener("keydown", onKey);
   }
@@ -94,8 +94,9 @@
     PB.el.src = songUrl(id); setGain();
     if (autoplay) PB.el.play().catch(() => {});
     songInfo(id).then(info => { if (PB.song === song) { song.info = info; setGain(); drawTime(); } });
-    drawSong(); media(); markNow(id);
+    drawSong(); media(); markNow(id); tellPlaying();
   }
+  const tellPlaying = () => setPlayingNow(PB.song && !PB.el.paused ? PB.song.id : null);
   // the song playing now stands out in any list showing it: one style rule, swapped per song, so no list redraws
   function markNow(id) {
     let st = $("pbNow");
@@ -166,7 +167,7 @@
   export function stop() {
     unpeek();
     if (PB.el) { PB.el.pause(); PB.el.removeAttribute("src"); PB.el.load(); }
-    PB.song = null; PB.ids = []; PB.order = []; PB.pos = -1;
+    PB.song = null; setPlayingNow(null); PB.ids = []; PB.order = []; PB.pos = -1;
     if (PB.bar) { PB.bar.remove(); PB.bar = null; }
     document.body.classList.remove("has-player");
     barRoom(null);

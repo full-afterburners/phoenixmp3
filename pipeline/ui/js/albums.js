@@ -2,7 +2,7 @@
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
   import { $, albumSongs, albumTile, apiReady, artistOf, cover, errText, filterBox, h, head, icon, IN_APP, L, matchesAll, mins, norm, plural, prefGet, prefSet, sheet, tileArtist, toast, view } from "./core.js";
   import { go } from "./router.js";
-  import { playSongs } from "./play.js";
+  import { playingNow, playSongs } from "./play.js";
   import { BX, builderData } from "./soundmap.js";
   import { recordBoxes } from "./record-boxes.js";
   import { lockBadge, openEditor, refileSheet, rowBtns, selAllBox, selBox } from "./editor.js";
@@ -148,11 +148,13 @@
   // screen and drifting up at wallSpeed px a second (Preferences: Slow / Medium / Fast). After the neutrals it fades through black and
   // comes back in at the reds. Any mouse move, key, click or wheel ends it; that first input does nothing
   // else, and the wall underneath is left scrolled to the cover the show was on. Only the rows near the
-  // screen exist (recycled as it drifts), so it costs the same for any library. wallAcross covers across
+  // screen exist (added and dropped as it drifts), so it costs the same for any library; the drift itself is one
+  // browser animation of the strip holding them, so a busy script never makes it stutter, and the page underneath
+  // isn't drawn meanwhile (body.wall-black). The song playing shows in the corner (showNow). wallAcross covers across
   // (Preferences), each a copy of the full-size cover just big enough for the screen's real pixels: the
   // 480 px m.jpg, or the 1000 px l.jpg on TVs and 4K screens (SHOW_SIZES). With reduced motion it shows
   // still screens that crossfade every SHOW_STILL_SECS instead of drifting.
-  const SHOW_GAP_ROWS = 2, SHOW_STILL_SECS = 20, SHOW_WAKE_PX = 8, SHOW_FADE_OUT_MS = 300;
+  const SHOW_GAP_ROWS = 2, SHOW_STILL_SECS = 20, SHOW_WAKE_PX = 8, SHOW_FADE_OUT_MS = 300, SHOW_RUN_PX = 40000, SHOW_READY_MS = 800;
   // up to this many real pixels a cover -> that copy (a copy stretched ~12% still looks fine); "s" is the
   // wall's own thumbnail, already loaded
   const SHOW_SIZES = [[190, "s"], [540, "m"], [Infinity, "l"]];
@@ -214,23 +216,27 @@
     document.body.classList.add("wall-show");
     wallHeld = true;
     requestAnimationFrame(() => el.classList.add("on"));
-    let rolling = null, full = false, ended = false;
+    let rolling = null, dropNow = null, full = false, ended = false;
     const timer = setTimeout(() => {
       full = true; show.switching = true;
+      document.body.classList.add("wall-black");
       showFullscreen(true).then(() => {
         if (ended) return;
         // the window moved under a still mouse: that wasn't someone moving it (wakeShow ignores pointer
         // moves while switching), and "moved" counts from where the pointer is now
         show.switching = false; showFrom = null;
         rolling = showRows(el, inner, keep.map(i => albums[i]), keep.map(i => colours[i]), from);
+        dropNow = showNow(el);
       });
     }, SHOW_BLACK_MS);
     show = { switching: false, stop: () => {
       ended = true; show = null; clearTimeout(timer);
       if (rolling) rolling.stop();
+      if (dropNow) dropNow();
       // the cover in the middle of the show, so the wall comes back at the same place
       const c = document.elementFromPoint(innerWidth / 2, innerHeight / 2), id = c && c.dataset && c.dataset.al;
       const back = () => {
+        document.body.classList.remove("wall-black");
         wallHeld = false; if (wallRefit) wallRefit();
         const t = id != null && document.querySelector(`#alWall [data-al="${id}"]`);
         if (t) view.scrollTop += t.getBoundingClientRect().top - view.getBoundingClientRect().top - (view.clientHeight - t.offsetHeight) / 2;
@@ -241,6 +247,23 @@
       if (full) showFullscreen(false, windowSize).then(back); else back();
     } };
   }
+  // the song playing, in the show's corner: cover, title, artist, album; follows the player, gone while it's paused.
+  // Returns what stops it following.
+  function showNow(el) {
+    const card = h("div", { class: "al-now" });
+    el.append(card);
+    const draw = () => {
+      const s = playingNow == null ? null : L.songs.find(x => x.id === playingNow);
+      card.classList.toggle("on", !!s);
+      if (!s) return;   // the last song stays in it while it fades out
+      const al = L.albums[s.alb];
+      card.replaceChildren(cover(al, "art", true), h("div", { class: "al-now-txt" }, h("b", {}, s.t), h("span", {}, s.a || ""),
+        al && al.name ? h("span", { class: "al-now-al" }, al.name) : ""));
+    };
+    requestAnimationFrame(draw);   // after it's on the page, so it fades in
+    document.addEventListener("phx-playing", draw);
+    return () => document.removeEventListener("phx-playing", draw);
+  }
   // the drifting rows inside the show (sized for the window as it is now); {stop}
   function showRows(el, inner, list, colours, from) {
     const cols = wallAcross || Math.max(3, Math.floor(innerWidth / WALL_TILE)), tile = innerWidth / cols;
@@ -250,8 +273,14 @@
     const src = al => al.art && size !== "s" ? `art/${al.art}/${size}.jpg` : al.cover;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const rows = new Map(), loading = new Map();   // row box -> its sharp copies still on the way
+    const opening = [];   // the first screen's sharp copies
     const at = al => { const k = seq.indexOf(al); return k < 0 ? 0 : Math.floor(k / cols); };
-    let offset = Math.max(0, at(from) * tile - (innerHeight - tile) / 2), last = 0, frame = 0, timer = 0;
+    // Rows sit still in a strip, counted from origin (px down the wall), and the strip drifts up by itself; the script
+    // only wakes when a row is due. SHOW_RUN_PX = how far one animation goes; half way the rows are counted afresh.
+    const strip = h("div", { class: "al-strip" }), speed = wallSpeed;
+    let origin = Math.max(0, at(from) * tile - (innerHeight - tile) / 2), drifting = null, timer = 0, stopped = false;
+    const travelled = () => drifting ? (drifting.currentTime || 0) / 1000 * speed : 0;
+    inner.append(strip);
     // a row that drifted off (or a show that ended) drops its unfinished requests: the window only opens a
     // few connections at a time, and a full screen of covers asks for hundreds, so leftovers would hold up
     // the rows on screen (the server still finishes and keeps each copy, so the work isn't lost)
@@ -265,28 +294,40 @@
         const img = h("img", { src: al.cover, alt: "", decoding: "async", style: `width:${tile}px` });
         img.dataset.al = al.id;
         if (src(al) !== al.cover) { const sharp = new Image(); sharp.decoding = "async"; sharp.src = src(al); wait.add(sharp);
-          sharp.decode().then(() => { img.src = sharp.src; }, () => {}).finally(() => wait.delete(sharp)); }
+          const done = sharp.decode().then(() => { img.src = sharp.src; }, () => {}).finally(() => wait.delete(sharp));
+          if (!drifting) opening.push(done); }
         box.append(img);
       });
       loading.set(box, wait);
-      inner.append(box); return box;
+      strip.append(box); return box;
     };
+    const setRow = (box, r) => { box.style.transform = `translate3d(0, ${(r * tile - origin).toFixed(2)}px, 0)`; };
+    // the rows on screen plus one below, whose covers are ready before it drifts in
     const place = () => {
-      const first = Math.floor(offset / tile), lastRow = Math.floor((offset + innerHeight) / tile);
+      const offset = origin + travelled(), first = Math.floor(offset / tile), lastRow = Math.floor((offset + innerHeight) / tile) + 1;
       rows.forEach((box, r) => { if (r < first || r > lastRow) { cancel(box); box.remove(); rows.delete(r); } });
-      for (let r = first; r <= lastRow; r++) (rows.get(r) || rows.set(r, makeRow(r)).get(r)).style.transform = `translate3d(0, ${(r * tile - offset).toFixed(2)}px, 0)`;
+      for (let r = first; r <= lastRow; r++) if (!rows.has(r)) { const box = makeRow(r); rows.set(r, box); setRow(box, r); }
     };
-    const drift = now => {
-      if (last) offset += Math.min(now - last, 100) / 1000 * wallSpeed;   // a hidden window doesn't jump on return
-      last = now; place(); frame = requestAnimationFrame(drift);
+    const run = () => {
+      origin += travelled();
+      if (drifting) drifting.cancel();
+      rows.forEach(setRow);
+      drifting = strip.animate([{ transform: "translate3d(0, 0, 0)" }, { transform: `translate3d(0, ${-SHOW_RUN_PX}px, 0)` }], { duration: SHOW_RUN_PX / speed * 1000, fill: "forwards" });
+    };
+    const next = () => {   // half a row at a time: the row kept below the screen covers a late timer
+      if (stopped) return;
+      if (travelled() > SHOW_RUN_PX / 2) run();
+      place(); timer = setTimeout(next, tile / 2 / speed * 1000);
     };
     const flip = () => {   // reduced motion: the next screenful, crossfaded
       el.classList.remove("ready");
-      timer = setTimeout(() => { offset += Math.floor(innerHeight / tile) * tile; place(); el.classList.add("ready"); timer = setTimeout(flip, SHOW_STILL_SECS * 1000); }, 1600);
+      timer = setTimeout(() => { origin += Math.floor(innerHeight / tile) * tile; place(); rows.forEach(setRow); el.classList.add("ready"); timer = setTimeout(flip, SHOW_STILL_SECS * 1000); }, 1600);
     };
     place();
-    requestAnimationFrame(() => { el.classList.add("ready"); if (still) timer = setTimeout(flip, SHOW_STILL_SECS * 1000); else frame = requestAnimationFrame(drift); });
-    return { stop: () => { cancelAnimationFrame(frame); clearTimeout(timer); [...loading.keys()].forEach(cancel); } };
+    // the first screen's sharp copies are swapped in behind the black, so the fade-in doesn't stutter; not waited for
+    // longer than SHOW_READY_MS (copies being made for the first time)
+    Promise.race([Promise.all(opening), new Promise(r => setTimeout(r, SHOW_READY_MS))]).then(() => requestAnimationFrame(() => { if (stopped) return; el.classList.add("ready"); if (still) timer = setTimeout(flip, SHOW_STILL_SECS * 1000); else { run(); next(); } }));
+    return { stop: () => { stopped = true; clearTimeout(timer); if (drifting) drifting.pause(); [...loading.keys()].forEach(cancel); } };
   }
   let showTimer = 0, showFrom = null;
   const armShow = () => { clearTimeout(showTimer); if (wallShowMin) showTimer = setTimeout(() => { if (canShow()) { showFrom = null; startShow(); } else armShow(); }, wallShowMin * 60000); };
@@ -314,7 +355,7 @@
       [1, 3, 5, 0].map(v => h("option", { value: v, selected: v === wallShowMin }, WALL_SHOW_CHOICES[v])));
   }
   export function setWallAcross(n) { wallAcross = +n; try { localStorage.setItem("phx-wall-across", String(n)); } catch (_) {} }
-  export function setWallSpeed(v) { wallSpeed = +v; try { localStorage.setItem("phx-wall-speed", String(v)); } catch (_) {} }   // a running show picks it up at once
+  export function setWallSpeed(v) { wallSpeed = +v; try { localStorage.setItem("phx-wall-speed", String(v)); } catch (_) {} }   // the next show uses it
   export function wallSpeedSelect(onPick) {
     return h("select", { class: "select", id: "wallSpeedPref", "aria-label": "Wall Show speed", onchange: e => { setWallSpeed(e.target.value); onPick && onPick(+e.target.value); } },
       [12, 24, 48].map(v => h("option", { value: v, selected: v === wallSpeed }, WALL_SPEED_CHOICES[v])));

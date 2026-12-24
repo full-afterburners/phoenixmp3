@@ -90,6 +90,14 @@
     st.textContent = id == null ? "" : `[data-hear="${id}"] { background-color: color-mix(in srgb, var(--accent) 16%, transparent); animation: hear-pulse 1.1s ease-in-out infinite; }`;
     document.dispatchEvent(new CustomEvent("phx-hearing", { detail: id }));
   }
+  // the song the built-in player is playing right now (null while paused or stopped; player.js says when it changes),
+  // for pages that show it without loading the player: the Wall Show's corner (js/albums.js)
+  export let playingNow = null;
+  export function setPlayingNow(id) {
+    if (id === playingNow) return;
+    playingNow = id;
+    document.dispatchEvent(new CustomEvent("phx-playing", { detail: id }));
+  }
   // a pulsing ring over a map's dot while its song is heard; posOf(id) = the dot's [x, y] in box, or null.
   // The listener goes away the first time it fires after its map left the page
   export function hearRing(box, posOf) {

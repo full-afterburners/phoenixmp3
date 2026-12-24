@@ -87,7 +87,8 @@ and only songs it hasn't looked for before are searched for on YouTube Music.
   louder and coloured by the notes playing, so verses, choruses and quiet bridges show up and the songs
   stack into a striped flag (Explore's album panel has it too). Complete Albums lights up the albums you
   have every song of. Leave the wall alone for a few minutes (or press Wall Show) and it fills the screen
-  and drifts slowly, like a screensaver; Preferences > Appearance sets when and how fast.
+  and drifts slowly, like a screensaver, with the song playing in the corner;
+  Preferences > Appearance sets when and how fast.
 - **Artists** shows everyone in your library, ringed in their main genre's colour. An artist's page
   has their albums, their sound compared with the rest of your library, and who they sound like.
 - **Songs** lists every song with its audio quality (format and bitrate, e.g. "AAC 128 kbps", which is
