@@ -1,6 +1,7 @@
 /* Preferences (sections, jump list, switches, ranges), the toast and the Mockup tag. index.html loads the css/ files in a fixed order: later rules win ties. */
 /* preferences */
-.prefs { max-width: 720px; display: flex; flex-direction: column; gap: 22px; }
+.prefs { display: flex; flex-direction: column; gap: 22px; }
+.prefs > :not(.pf-jump) { width: 100%; max-width: 720px; }   /* the section links may run wider, to stay on one row */
 .group h3 { font-size: 13px; color: var(--ink-2); font-weight: 600; margin: 0 0 7px 4px; }
 .prefs .group { scroll-margin-top: 52px; }
 .prefs .group h3 { color: var(--ink); font-size: 14px; }
