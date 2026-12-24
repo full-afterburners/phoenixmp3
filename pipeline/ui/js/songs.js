@@ -6,6 +6,14 @@
   import { playBtn, playOnDouble } from "./albums.js";
   import { lockBadge, rowBtns, selAllBox, selBox } from "./editor.js";
   let songSort = { key: "add", dir: -1 }, songFilter = "";
+  // the Songs page's Sort by list: [column, name, first direction]; a column header sorts by the same columns
+  const SONG_SORTS = [["add", "Recently Added", -1], ["t", "Title", 1], ["a", "Artist", 1], ["al", "Album", 1], ["g", "Genre", 1],
+    ["y", "Year", -1], ["qr", "Quality", -1], ["pl", "Playlists", -1], ["len", "Length", -1]];
+  // what each direction means, for the button beside it
+  const SORT_WORDS = { add: ["Oldest first", "Newest first"], y: ["Oldest first", "Newest first"], qr: ["Lowest first", "Best first"],
+    pl: ["Fewest first", "Most first"], len: ["Shortest first", "Longest first"] };
+  const byText = new Intl.Collator(undefined, { sensitivity: "base" });
+  const sortWord = () => (SORT_WORDS[songSort.key] || ["A to Z", "Z to A"])[songSort.dir > 0 ? 0 : 1];
   // Audio quality (appdata.quality: tier q + label ql per song). Mockup data has none: nothing is shown.
   const QUALITY = { hires: { name: "Hi-Res lossless", bars: 4 }, lossless: { name: "Lossless", bars: 4 }, high: { name: "High", bars: 3 },
     standard: { name: "Standard", bars: 2 }, low: { name: "Low", bars: 1 }, unknown: { name: "Unknown", bars: 0 } };
@@ -28,7 +36,8 @@
   // Song tables list up to ROWS_MAX rows; ROWS_FIRST are drawn at once and the rest ROWS_STEP at a time
   // as you scroll (drawing all 600 at once took most of the Songs page's ~0.8 s)
   const ROWS_FIRST = 120, ROWS_STEP = 160, ROWS_MAX = 600;
-  // opts.ranked: idxs come best match first (the sidebar's search) and stay so until a column header is clicked
+  // opts.ranked: idxs come best match first (the sidebar's search) and stay so until a column header is clicked;
+  // opts.onSort() runs after a header click
   export function songTable(idxs, opts = {}) {
     let ranked = !!opts.ranked;
     const cols = [
@@ -49,12 +58,15 @@
       if (f && opts.filterable) rows = rows.filter(s => norm(`${s.t} ${s.a} ${s.al} ${s.g}`).includes(f));
       const k = songSort.key, d = songSort.dir;
       const val = s => k === "qr" ? qRank(s) : k === "pl" ? (songsPlOf?.[s.id] || []).length : s[k];
-      if (!ranked) rows.sort((x, y) => { const a = val(x) ?? "", b = val(y) ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
+      const inOrder = (a, b) => typeof a === "number" && typeof b === "number" ? a - b : byText.compare(String(a), String(b));
+      // songs of one artist or album stay in album and track order, whichever way the names run
+      const sameName = (x, y) => k === "a" || k === "al" ? inOrder(x.al ?? "", y.al ?? "") || (x.alb - y.alb) || (x.n || 0) - (y.n || 0) : 0;
+      if (!ranked) rows.sort((x, y) => inOrder(val(x) ?? "", val(y) ?? "") * d || sameName(x, y));
       order = () => rows.slice(0, ROWS_MAX).map(s => s.id);   // select-all and shift-click work on every listed row, drawn yet or not
       thead.replaceChildren(h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "delcol" }), cols.map(c => h("th", {
         class: "sortable " + (c.cls || ""), scope: "col", tabindex: "0",
         "aria-sort": !ranked && songSort.key === c.key ? (songSort.dir > 0 ? "ascending" : "descending") : "none",
-        onclick: () => { songSort = { key: c.key, dir: !ranked && songSort.key === c.key ? -songSort.dir : 1 }; ranked = false; draw(); },
+        onclick: () => { songSort = { key: c.key, dir: !ranked && songSort.key === c.key ? -songSort.dir : 1 }; ranked = false; draw(); if (opts.onSort) opts.onSort(); },
         onkeydown: e => { if (e.key === "Enter") e.target.click(); },
       }, c.label + (!ranked && songSort.key === c.key ? (songSort.dir > 0 ? " ↑" : " ↓") : ""))).concat([])));
       growList(tbody, rows.slice(0, ROWS_MAX), row, ROWS_FIRST, ROWS_STEP);
@@ -88,6 +100,7 @@
     const tierCount = new Map();
     L.songs.forEach(s => { if (s.q) tierCount.set(qTier(s), (tierCount.get(qTier(s)) || 0) + 1); });
     if (songsQuality && !tierCount.has(songsQuality)) songsQuality = "";
+    const showSort = () => { sortSel.value = songSort.key; dirBtn.textContent = sortWord(); };   // follows the headers too
     const fill = () => {
       const inPl = i => !!songsPlOf?.[L.songs[i].id];
       const shown = (songsByHand ? byHand : all).filter(i => (!songsQuality || qTier(L.songs[i]) === songsQuality)
@@ -95,7 +108,7 @@
       holder.replaceChildren(songsByHand && !byHand.length
         ? h("div", { class: "empty" }, "No song has fields set by hand. Edit a song (the pencil on its row) and the fields you change stay as you set them.")
         : !shown.length ? h("div", { class: "empty" }, songsInPl === "in" ? "None of these songs are in a playlist yet." : songsInPl === "none" ? "Every one of these songs is in a playlist." : "No songs of that quality here.")
-        : songTable(shown, { filterable: true, playlists: true }));
+        : songTable(shown, { filterable: true, playlists: true, onSort: showSort }));
     };
     // In playlists: which of your songs are in a playlist file (your own or synced), and which aren't in any yet
     const plSel = h("select", { class: "select", id: "songsInPl", "aria-label": "Show songs by whether they're in a playlist",
@@ -115,15 +128,22 @@
       onchange: e => { songsQuality = e.target.value; fill(); } },
       h("option", { value: "" }, "All qualities"),
       Q_ORDER.filter(t => tierCount.has(t)).map(t => h("option", { value: t, selected: t === songsQuality }, `${QUALITY[t].name} (${tierCount.get(t)})`))) : null;
+    const sortSel = h("select", { class: "select", id: "songSort", "aria-label": "Sort songs by",
+      onchange: e => { const [key, , dir] = SONG_SORTS.find(([k]) => k === e.target.value); songSort = { key, dir }; showSort(); fill(); } },
+      SONG_SORTS.filter(([k]) => k !== "qr" || tierCount.size).map(([k, name]) => h("option", { value: k }, `Sort by ${name}`)));
+    const dirBtn = h("button", { type: "button", class: "btn small", id: "songSortDir", title: "Turn the order around",
+      onclick: () => { songSort = { ...songSort, dir: -songSort.dir }; showSort(); fill(); } });
+    showSort();
     const input = h("input", { class: "select", id: "songFilter", type: "search", placeholder: "Filter songs", "aria-label": "Filter songs", value: songFilter, style: "width:200px",
       oninput: e => { songFilter = e.target.value; fill(); } });
     const handBtn = h("button", { type: "button", class: "btn small al-complete", id: "songsByHand", "aria-pressed": String(songsByHand),
       title: "Only songs with fields you set by hand (they have a lock on their row)",
       onclick: e => { songsByHand = !songsByHand; e.currentTarget.setAttribute("aria-pressed", String(songsByHand)); fill(); } }, icon("lock"), `Edited by Hand (${byHand.length})`);
     fill();
-    const page = h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, plSel, qualitySel, input), holder);
+    const page = h("div", {}, head("Songs", `${plural(L.songs.length, "song")} · files in ${L.folder}`, handBtn, plSel, qualitySel, sortSel, dirBtn, input), holder);
     // kept as the start page (router.js): catch up with what changed while away (Show Them, songs added to a playlist file)
     page.phxShown = () => {
+      if (sortSel.value !== songSort.key || dirBtn.textContent !== sortWord()) { showSort(); fill(); }   // sorted by a header on another page
       if (handBtn.getAttribute("aria-pressed") !== String(songsByHand)) { handBtn.setAttribute("aria-pressed", String(songsByHand)); fill(); }
       readPlaylists();
     };

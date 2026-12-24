@@ -115,6 +115,18 @@ if (known) {
   await js(`window.pywebview.api.search = window.__search; __phx.getState.q = ''`);
 }
 
+// Songs: the Sort by list and its direction button order the rows, and a header click shows in them
+await visit("songs", "#songs", `!!document.querySelector('#songSort')`);
+const sortedBy = (key, dir) => js(`(() => { const pick = document.querySelector('#songSort'); pick.value = ${JSON.stringify(key)}; pick.dispatchEvent(new Event('change'));
+  ${dir ? `document.querySelector('#songSortDir').click();` : ""}
+  const by = new Map(__phx.L.songs.map(s => [String(s.id), s])), v = [...document.querySelectorAll('#view tr[data-song]')].slice(0, 100).map(r => by.get(r.dataset.song)[${JSON.stringify(key)}] || 0);
+  return { word: document.querySelector('#songSortDir').textContent, up: v.every((x, i) => !i || v[i - 1] <= x), down: v.every((x, i) => !i || v[i - 1] >= x) }; })()`);
+const longest = await sortedBy("len"), shortest = await sortedBy("len", true), newest = await sortedBy("add");
+check("Songs sorts by length, both ways", longest.down && longest.word === "Longest first" && shortest.up && shortest.word === "Shortest first", JSON.stringify([longest, shortest]));
+await js(`[...document.querySelectorAll('#view th.sortable')].find(t => /^Title/.test(t.textContent)).click()`);
+check("a header click shows in Sort by", await js(`document.querySelector('#songSort').value === 't' && document.querySelector('#songSortDir').textContent === 'A to Z'`));
+check("Songs goes back to the newest first", newest.down && newest.word === "Newest first" && (await sortedBy("add")).down, JSON.stringify(newest));
+
 // every Albums view, then the one you had
 await visit("albums", "#albums", `!!document.querySelector('#albumView button[aria-pressed="true"]')`);
 const myView = await js(`document.querySelector('#albumView button[aria-pressed="true"]').dataset.view`);
