@@ -114,7 +114,7 @@
       if (i !== NPM.hover) { NPM.hover = i; npDraw(); }
       if (i < 0) { tip.classList.remove("on"); hearStop(); cv.style.cursor = NPM.src?.onLoop ? "crosshair" : "default"; return; }
       cv.style.cursor = "pointer";
-      hearSong(BX.S[i].id);   // hover to hear (js/play.js): plays after the pointer rests
+      hearSong(BX.S[i].id, cv);   // hover to hear (js/play.js): plays after the pointer rests
       const s = BX.S[i], state = NPM.src?.state?.(s.id) || "";
       tip.replaceChildren(h("b", {}, s.t), " ", h("span", {}, `· ${s.a}${state ? ` · ${state}` : ""}`)); tip.classList.add("on");
       tip.style.left = Math.min(px + 12, NPM.W - tip.offsetWidth - 6) + "px"; tip.style.top = Math.max(py - 34, 6) + "px";

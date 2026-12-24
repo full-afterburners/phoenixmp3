@@ -293,7 +293,7 @@
       if (i !== MAP.hover) { MAP.hover = i; drawMap(); }
       const tip = $("blTip");
       if (i < 0) { tip.classList.remove("on"); hearStop(); return; }
-      hearSong(BX.S[i].id);   // hover to hear (js/play.js): plays after the pointer rests
+      hearSong(BX.S[i].id, cv);   // hover to hear (js/play.js): plays after the pointer rests
       const s = BX.S[i], area = BX.areas[s.c]?.label;
       tip.replaceChildren(songCover(s), h("div", {}, h("b", {}, s.t), h("span", {}, s.a), h("span", {}, [s.g || area || "", s.bpm ? `${s.bpm} BPM` : ""].filter(Boolean).join(" · ")),
         s.hd?.length ? h("span", {}, `Heard: ${s.hd.join(", ")}`) : null));

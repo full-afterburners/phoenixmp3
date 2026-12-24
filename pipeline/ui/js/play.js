@@ -61,20 +61,27 @@
   // ---------- hover to hear (Explore and the Playlist Builder) ----------
   export const HEAR_PREF = "phx-hover-hear";
   export const hearOn = () => inApp() && prefGet(HEAR_PREF, "1") !== "0";
-  export function hearSong(id) {
-    if (!hearOn() || wantHear === id) return;
+  // from: the row or map the pointer is on. When the page takes it away under a still pointer (another page, a redrawn
+  // list) no pointerout ever comes, so the preview is stopped as soon as it's gone
+  let hearFrom = null;
+  const hearGone = new MutationObserver(() => { if (hearFrom && !hearFrom.isConnected) hearStop(); });
+  export function hearSong(id, from = null) {
+    if (!hearOn()) return;
+    if (from && from !== hearFrom) { hearFrom = from; hearGone.observe(document.body, { childList: true, subtree: true }); }
+    if (wantHear === id) return;
     wantHear = id;
     warmSound();
     player().then(p => { if (wantHear === id) p.peek(id); }, () => {});
   }
   export function hearStop() {
-    wantHear = null;
+    wantHear = null; hearFrom = null;
+    hearGone.disconnect();
     if (playerLoad) playerLoad.then(p => p.unpeek(), () => {});
   }
   // rows marked data-hear="<song id>" (Explore's table, the Builder's suggestions) are heard as the pointer rests on them
   document.addEventListener("pointerover", e => {
     const el = e.target.closest?.("[data-hear]");
-    if (el) hearSong(+el.dataset.hear);
+    if (el) hearSong(+el.dataset.hear, el);
   }, { passive: true });
   document.addEventListener("pointerout", e => {
     const from = e.target.closest?.("[data-hear]");
