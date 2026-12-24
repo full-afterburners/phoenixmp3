@@ -8,6 +8,7 @@ import functools
 import http.server
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -189,10 +190,6 @@ class Api:
     def genre_preview(self, song_ids: list) -> dict:
         """What Re-file Genre would give these songs with the saved genre settings (kept tags only)."""
         return _logged("previewing a genre re-file", genrerules.songs_preview, song_ids)
-
-    def undo_info(self) -> dict | None:
-        """The edit that Undo would put back, or None."""
-        return tageditor.undo_info()
 
     def download_status(self) -> dict:
         return self._downloads.status()
@@ -760,7 +757,8 @@ class ExclusiveServer(http.server.ThreadingHTTPServer):
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    caching = "no-store"   # always show the current page after an update
+    NO_KEEPING = "no-store"   # always show the current page after an update
+    caching = NO_KEEPING
     # keep-alive: a page of covers is a hundred small requests, and HTTP/1.0 opened a connection for each
     protocol_version = "HTTP/1.1"
     # The page's scripts are JavaScript modules, which WebView2 refuses unless served as JavaScript; without this
@@ -775,6 +773,7 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        self.caching = self.NO_KEEPING   # one handler answers every request on a kept-open connection: only _art changes it, for its cover
         if self.path.startswith("/art/"):
             self._art()
         elif self.path.startswith("/song/"):
@@ -867,6 +866,22 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
+def clear_kept_pages(storage: Path) -> None:
+    """Once per install: empty the window's browser cache. Until 2026-12-24 a page file or a song sent after a cover
+    was kept for a year (see do_GET), so the window could go on running an old js/player.js after an update. The
+    page's saved preferences live elsewhere in storage and stay; covers are fetched again as they're shown."""
+    done = storage / "pages-cleared"
+    if done.exists() or not storage.is_dir():
+        return
+    try:
+        cache = storage / "EBWebView" / "Default" / "Cache"
+        if cache.is_dir():
+            shutil.rmtree(cache)
+        done.touch()
+    except OSError as e:   # a window that's still closing holds it: tried again at the next start
+        log.warning("couldn't empty the window's browser cache: %s", e)
+
+
 def serve_ui() -> int:
     """Serve ui/ on 127.0.0.1. Always the same port when it's free, because the page's saved
     preferences (localStorage) belong to its address; a random port would forget them each start."""
@@ -905,8 +920,10 @@ def main() -> None:
     except (AttributeError, OSError):
         log.warning("couldn't set the taskbar id; the taskbar may show Python's icon")
     # private_mode off + a storage folder so the page remembers things like the theme between runs.
+    storage = PIPELINE / "cache" / "webview"
+    clear_kept_pages(storage)
     try:
-        webview.start(gui="edgechromium", private_mode=False, storage_path=str(PIPELINE / "cache" / "webview"),
+        webview.start(gui="edgechromium", private_mode=False, storage_path=str(storage),
                       icon=str(PIPELINE / "icon.ico"))
     except Exception:
         # Almost always: no Microsoft Edge WebView2 on this PC (Windows 11 has it; Windows 10 gets it
