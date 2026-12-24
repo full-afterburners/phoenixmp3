@@ -873,7 +873,7 @@ class DownloadRun:
 
         try:
             self._stream([core.PY, str(core.YTDLP), "--ffmpeg-location", str(core.BIN), "--remote-components", "ejs:github",
-                          *fmt_args, *pause_args, "--embed-thumbnail", "--embed-metadata", "--convert-thumbnails", "jpg",
+                          *fmt_args, *pause_args, "--embed-thumbnail", "--embed-metadata", "--no-embed-chapters", "--convert-thumbnails", "jpg",
                           "--parse-metadata", ":(?P<meta_genre>)",   # YouTube's category ("Music") would be the genre
                           "--no-overwrites", "--ignore-errors", "--newline", "--download-archive", str(core.ARCHIVE),
                           "-o", str(RAW / "%(title)s [%(id)s].%(ext)s"),
