@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+import core
 from app_backend import appdata
 
 from . import basic, fields, listen, shape, tags
@@ -154,7 +155,7 @@ def _save(t: Table) -> None:
     tmp = CACHE.with_name(CACHE.stem + ".tmp.npz")
     np.savez(tmp, ids=t.ids, sound=t.sound, tags=t.tags, measured=t.measured, tagged=t.tagged,
              classes=np.array(t.classes, dtype=str), sig=np.array(t.sig))
-    tmp.replace(CACHE)
+    core.replace_file(tmp, CACHE)
 
 
 def _load(sig: str) -> Table | None:
@@ -218,16 +219,4 @@ def heard_counts(version: int = listen.VERSION) -> dict:
     current = ({i for i, v in measured if _stamp_version(v) == basic.VERSION}
                & {i for i, v in shaped if _stamp_version(v) == shape.VERSION})
     out["measure_old"] = out["total"] - len(current)
-    return out
-    with closing(appdata.open_db()) as db:
-        out["total"] = db.execute("select count(*) from items").fetchone()[0] or 0
-        stamps = db.execute("select value from item_attributes where key = ? and entity_id in (select id from items)",
-                            (fields.HEARD_STAMP,)).fetchall()
-    for (value,) in stamps:
-        try:
-            heard = json.loads(appdata.as_text(value))[0]
-        except (ValueError, TypeError, IndexError, KeyError):
-            continue   # a broken stamp: counted as never heard
-        out["now" if heard == version else "older"] += 1
-    out["never"] = out["total"] - out["now"] - out["older"]
     return out

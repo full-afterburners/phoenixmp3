@@ -11,8 +11,8 @@
 # switching listening on doesn't re-measure the rest). Library and barcodes.db only:
 # nothing is written into the files. A missing or broken model or table says "couldn't" once a run and
 # the basic measurements carry on; with listening off nothing is heard.
-# Who gets heard (heard_due): after a download, songs never heard and songs whose file changed (path or
-# length). Songs heard by an older listen.VERSION wait for --upgrade (Listen Again), so an app update
+# Who gets heard (heard_due): after a download, songs never heard and songs whose file changed (name or
+# length; a moved music folder doesn't count). Songs heard by an older listen.VERSION wait for --upgrade (Listen Again), so an app update
 # doesn't make the next download re-hear the whole library; --all hears every song again.
 # Every song that needs it is measured in the same run, newest first (a whole imported library too:
 # about 1.2 s a song on a 4-thread laptop with everything due, ~0.9 s without listening, longer songs longer), so the step's "N of M" lines count
@@ -41,19 +41,32 @@ from . import basic, fields, listen, shape, stream  # noqa: E402
 MAX_WORKERS = 8        # past this, memory (a song's clips each) matters more than speed
 
 
+def _file_of(stamp) -> list | None:
+    """[version, file name, length] of a stamp, or None when it's missing or broken."""
+    try:
+        version, path, length = json.loads(stamp)
+        return [version, Path(path).name, length]
+    except (TypeError, ValueError):
+        return None
+
+
+def same_file(have, now: str) -> bool:
+    """Whether a song was measured by this version from the file it has now: the same name and length. The
+    folder doesn't count, so moving the music folder or opening the library on another PC measures nothing again."""
+    old = _file_of(have)
+    return old is not None and old == _file_of(now)
+
+
 def heard_due(have, now: str, mode: str) -> bool:
     """Whether a song is listened to in this run, from its fields.HEARD_STAMP (have) and what it would
     be now. "new" (after a download): never heard, or its file changed; an older version waits for
     "upgrade" (Listen Again); "all" hears everything."""
-    if mode == "all" or have != now and mode == "upgrade":
+    if mode == "all":
         return True
-    if have == now:
-        return False
-    try:
-        old = json.loads(have)
-    except (TypeError, ValueError):
-        return True
-    return not isinstance(old, list) or old[1:] != json.loads(now)[1:]
+    if mode == "upgrade" or same_file(have, now):
+        return not same_file(have, now)
+    old = _file_of(have)
+    return old is None or old[1:] != _file_of(now)[1:]
 
 
 def mode_from(args: list) -> str:
@@ -122,10 +135,10 @@ def main():
         kept = shape.stored(strips)   # {id: the stamp its strip was measured under}
         def due(i):
             out = set()
-            if i.get(fields.BASIC_STAMP) != stamp(i, basic.VERSION):
+            if not same_file(i.get(fields.BASIC_STAMP), stamp(i, basic.VERSION)):
                 out.add(BASIC)
             now = stamp(i, shape.VERSION)
-            if i.get(fields.SHAPE_STAMP) != now or kept.get(i.id) != now:   # a missing or stale strip too
+            if not same_file(i.get(fields.SHAPE_STAMP), now) or kept.get(i.id) != i.get(fields.SHAPE_STAMP):   # a missing or stale strip too
                 out.add(SHAPE)
             if model is not None and heard_due(i.get(fields.HEARD_STAMP), stamp(i, listen.VERSION), mode):
                 out.add(HEARD)

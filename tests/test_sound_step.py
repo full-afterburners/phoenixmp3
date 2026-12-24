@@ -255,3 +255,20 @@ def test_stream_without_listening_keeps_no_clips(tmp_path):
     song = stream.read_song(str(p), 30.0, clips=False, meters=[meter])
     assert song.clips == [] and meter.result()["sound_energy"] < 0
     assert song.frames == 0                        # distortion and sub-bass are listening's: not measured either
+
+
+@pytest.mark.parametrize("have, same", [
+    (_stamp(2), True),
+    (_stamp(2, path="D:/Music/a.m4a"), True),        # the music folder moved, or the library opened on another PC
+    (_stamp(2, path="C:/m/b.m4a"), False),           # another file
+    (_stamp(2, length=201), False),
+    (_stamp(1), False),                              # an older version
+    (None, False), ("broken", False), ("[2]", False), ("7", False),
+])
+def test_a_moved_music_folder_keeps_its_measurements(have, same):
+    assert step.same_file(have, _stamp(2)) is same
+
+
+def test_a_moved_music_folder_is_not_heard_again():
+    assert step.heard_due(_stamp(2, path="D:/Music/a.m4a"), _stamp(2), "new") is False
+    assert step.heard_due(_stamp(1, path="D:/Music/a.m4a"), _stamp(2), "new") is False   # still waits for Listen Again

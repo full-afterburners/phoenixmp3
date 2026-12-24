@@ -30,10 +30,11 @@ def _bare(s: str) -> str:
 
 
 def clean(tag: str, artist: str) -> str | None:
-    """A tag worth using: not junk, not a year, not the artist's own name (spelled any way:
+    """A tag worth using: not junk, not another program's bookkeeping ("add_to_lidarr_batch_8": people don't type
+    underscores in a genre), not a year, not the artist's own name (spelled any way:
     "g-eazy" for "G‐Eazy", and the first artist of "A feat. B")."""
     t = tag.strip().lower()
-    if not t or t in JUNK or re.fullmatch(r"(best of )?\d{4}s?", t):
+    if not t or t in JUNK or "_" in t or re.fullmatch(r"(best of )?\d{4}s?", t):
         return None
     names = {_bare(artist)} | {_bare(p) for p in re.split(r"\s+(?:feat\.?|ft\.?|featuring|&|x|and|with)\s+|,\s*", artist or "", flags=re.I)}
     return None if _bare(t) in names - {""} else t

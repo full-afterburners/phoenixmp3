@@ -62,8 +62,9 @@ Outside users, all at the edges:
 
 ## Versions and re-measuring
 
-- `basic.VERSION`, `shape.VERSION` and `listen.VERSION` are stamped on every song. Bumping one makes the step measure
-  again; a bumped `basic.VERSION` re-measures on the next run (cheap: no listening), a bumped `listen.VERSION`
+- `basic.VERSION`, `shape.VERSION` and `listen.VERSION` are stamped on every song, with its file's path and length
+  (`step.same_file` compares version, file name and length: a moved music folder isn't measured again).
+  Bumping one makes the step measure again; a bumped `basic.VERSION` re-measures on the next run (cheap: no listening), a bumped `listen.VERSION`
   only re-hears songs through Listen Again (downloads hear new songs). `shape.VERSION` works like
   `basic.VERSION`. `table.heard_counts` counts songs whose basic numbers or shape are out of date
   (`measure_old`), so Listen Again offers that re-measure too.
