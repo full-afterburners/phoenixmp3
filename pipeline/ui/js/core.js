@@ -61,6 +61,20 @@
     for (const kid of kids.flat(9)) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
     return e;
   }
+  // A long list drawn as it's scrolled: the first items at once, then `step` more whenever the last one drawn comes
+  // near the screen. The box is emptied first; filling it again later simply forgets the old list.
+  export function growList(box, list, make, first, step) {
+    let drawn = 0;
+    const add = n => {
+      const next = list.slice(drawn, drawn + n);
+      drawn += next.length;
+      box.append(...next.map(make));
+      if (drawn < list.length) near.observe(box.lastElementChild);
+    };
+    const near = new IntersectionObserver(seen => { if (seen.some(e => e.isIntersecting)) { near.disconnect(); add(step); } }, { rootMargin: "600px" });
+    box.replaceChildren();
+    add(first);
+  }
   export const icon = (name, cls = "i") => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("class", cls); const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#i-" + name); s.append(u); return s; };
   export const mins = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
   export const norm = s => (s || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();

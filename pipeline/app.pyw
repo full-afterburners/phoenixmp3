@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import urllib.parse
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 PIPELINE = Path(__file__).resolve().parent
@@ -102,6 +103,13 @@ class Api:
         self._full = threading.Lock()   # the Wall Show's full screen: one switch at a time
         self._full_on = False
         self._was_maximized = False
+        self._first_library: Future | None = None   # read while the window opens (_read_ahead), for the page's first load
+
+    def _read_ahead(self) -> None:
+        """Start reading the library while the window is still opening, so the page doesn't wait for it."""
+        reader = ThreadPoolExecutor(max_workers=1)
+        self._first_library = reader.submit(appdata.library)
+        reader.shutdown(wait=False)
 
     def preview_genres(self, rules: dict) -> dict:
         """Exactly how many songs these (unsaved) genre settings would move."""
@@ -703,8 +711,11 @@ class Api:
         loaders = {"data": appdata.library, "genres": appdata.genres}
         if name not in loaders:
             raise ValueError(f"unknown data set: {name!r}")
+        early = None
+        if name == "data":   # used once: any later load reads the library as it is then
+            early, self._first_library = self._first_library, None
         try:
-            return loaders[name]()
+            return early.result() if early else loaders[name]()
         except Exception:
             log.exception("loading %s failed", name)
             raise
@@ -884,6 +895,7 @@ def main() -> None:
         threading.Thread(target=api._auto_update, daemon=True).start()
     url = f"http://127.0.0.1:{serve_ui()}/index.html?desktop"
     log.info("serving %s", url)
+    api._read_ahead()
     webview.create_window("phoenixmp3", url, js_api=api, width=1280, height=820, min_size=(900, 600),
                           background_color="#1e1e20")
     # Its own taskbar entry with the app's icon, instead of being grouped under Python's.

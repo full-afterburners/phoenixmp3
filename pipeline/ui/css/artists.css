@@ -7,7 +7,7 @@
 .avatar small { color: var(--ink-2); margin-top: -6px; }
 /* Artists: a ring in the main genre's colour and a small fingerprint on the picture */
 .ar-tile .ar-pic { position: relative; width: 100%; max-width: 132px; display: block; }
-.ar-tile .ar-pic img, .ar-tile .ar-pic .art-ph { box-shadow: 0 0 0 3px var(--ring), var(--shadow-art); transition: transform .16s ease; }
+.ar-tile .ar-pic img, .ar-tile .ar-pic .art-ph { box-shadow: 0 0 0 3px var(--ring), var(--shadow-art); transform: scale(1); transition: transform .16s ease; }
 .ar-tile:hover .ar-pic img, .ar-tile:hover .ar-pic .art-ph { transform: scale(1.03); }
 .ar-fp { position: absolute; right: -6px; bottom: -6px; border-radius: 50%; background: var(--raised); box-shadow: 0 1px 6px rgba(0,0,0,.18); line-height: 0; }
 .ar-fp:empty { display: none; }

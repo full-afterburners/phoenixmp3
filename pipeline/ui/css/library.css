@@ -4,7 +4,7 @@
 .tile { display: flex; flex-direction: column; gap: 7px; text-decoration: none; color: inherit; min-width: 0; }
 .art { aspect-ratio: 1; width: 100%; max-width: 100%; border-radius: var(--r-art); background: var(--sunk); box-shadow: var(--shadow-art); object-fit: cover; display: block; }
 .tile:hover .art { transform: translateY(-2px); box-shadow: var(--shadow-pop); }
-.tile .art { transition: transform .18s ease, box-shadow .18s ease; }
+.tile .art { transform: translateY(0); transition: transform .18s ease, box-shadow .18s ease; }
 .tile .t1 { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
 .tile .t2 { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; margin-top: -4px; }
 .tile .t2-link { align-self: flex-start; max-width: 100%; cursor: pointer; }
@@ -57,12 +57,16 @@ canvas.shape { display: block; width: 100%; height: 100%; }
 .tbl .ttl img { width: 30px; height: 30px; border-radius: 4px; flex: none; object-fit: cover; }
 .tbl .ttl span { overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 /* play: a button over the cover (or the track number) that shows on hover; double-click plays too */
-.playbtn { display: grid; place-items: center; border: 0; padding: 0; cursor: pointer; color: #fff; background: rgba(0, 0, 0, .55);
-  border-radius: 4px; opacity: 0; transition: opacity .12s; }
+/* A row's hidden buttons: only their icon hides (visibility). See-through buttons (opacity 0) were still drawn, four a
+   row, and halved the speed of scrolling a long song list; showing them by opacity also laid the table out again. The
+   buttons themselves stay, so Tab reaches them. */
+.playbtn svg, .delbtn svg { visibility: hidden; }
+.tbl tr.r:hover .playbtn svg, .playbtn:focus-visible svg, .tbl tr.r:hover .delbtn svg, .delbtn:focus-visible svg { visibility: visible; }
+.playbtn { display: grid; place-items: center; border: 0; padding: 0; cursor: pointer; color: #fff; background: none;
+  border-radius: 4px; transition: background .12s; }
 .playbtn svg.i { width: 14px; height: 14px; fill: currentColor; }
-.tbl tr.r:hover .playbtn, .playbtn:focus-visible { opacity: 1; }
+.tbl tr.r:hover .playbtn, .playbtn:focus-visible { background: rgba(0, 0, 0, .55); }
 .tbl .delcol { width: 30px; padding: 0 2px; }
-.delbtn { width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); display: grid; place-items: center; opacity: 0; cursor: pointer; }
+.delbtn { width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; }
 .delbtn svg { width: 13px; height: 13px; }
-.tbl tr.r:hover .delbtn, .delbtn:focus-visible { opacity: 1; }
 .delbtn:hover { color: var(--bad); background: var(--bad-soft); }

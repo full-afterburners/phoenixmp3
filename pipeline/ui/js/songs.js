@@ -1,6 +1,6 @@
 // Songs: audio quality, song tables and the Songs page.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { L, artistOf, cover, errText, h, head, icon, mins, norm, plural, slug } from "./core.js";
+  import { L, artistOf, cover, errText, growList, h, head, icon, mins, norm, plural, slug } from "./core.js";
   import { go } from "./router.js";
   import { inPlaylists } from "./playlist-menu.js";
   import { playBtn, playOnDouble } from "./albums.js";
@@ -55,27 +55,9 @@
         onclick: () => { songSort = { key: c.key, dir: songSort.key === c.key ? -songSort.dir : 1 }; draw(); },
         onkeydown: e => { if (e.key === "Enter") e.target.click(); },
       }, c.label + (songSort.key === c.key ? (songSort.dir > 0 ? " ↑" : " ↓") : ""))).concat([])));
-      const list = rows.slice(0, ROWS_MAX);
-      let drawn = Math.min(ROWS_FIRST, list.length);
-      if (more) more.disconnect();
-      more = null;   // a new one for this order (a re-sort or filter mustn't append rows of the old one)
-      // the first rows at once, the rest in batches as the last drawn row scrolls into view
-      const grow = () => {
-        if (drawn >= list.length) return;
-        more = more || new IntersectionObserver(seen => {
-          if (!seen.some(e => e.isIntersecting)) return;
-          more.disconnect();
-          const next = list.slice(drawn, drawn + ROWS_STEP);
-          drawn += next.length;
-          tbody.append(...next.map(row));
-          grow();
-        }, { rootMargin: "600px" });
-        more.observe(tbody.lastElementChild);
-      };
-      tbody.replaceChildren(...list.slice(0, drawn).map(row));
-      grow();
+      growList(tbody, rows.slice(0, ROWS_MAX), row, ROWS_FIRST, ROWS_STEP);
     }
-    let more = null, order = () => [];
+    let order = () => [];
     function row(s) {
       const al = L.albums[s.alb], ar = artistOf(s.a);
       return h("tr", { class: "r", "data-song": s.id, ondblclick: playOnDouble(s) }, h("td", { class: "selcol" }, selBox(s, () => order())), h("td", { class: "delcol" }, rowBtns(s)), cols.map(c => {

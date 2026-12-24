@@ -1,6 +1,6 @@
 // Artists: tiles, fingerprints, an artist's page and Sounds like.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { IN_APP, L, albumTile, artistOf, artists, filterBox, h, head, icon, matchesAll, placeholder, plural, prefGet, prefSet } from "./core.js";
+  import { IN_APP, L, albumTile, artistOf, artists, filterBox, growList, h, head, icon, matchesAll, placeholder, plural, prefGet, prefSet } from "./core.js";
   import { go } from "./router.js";
   import { BX, builderData, genreHue } from "./soundmap.js";
   import { playSongs } from "./play.js";
@@ -56,12 +56,15 @@
   function artistTile(a) {
     const info = artistInfo(a), hue = genreHue(info.genre);
     const fp = h("span", { class: "ar-fp", title: "" });   // title "": the tile's own tooltip would cover the label
-    let tip = null;   // shown while the star is hovered (CSS: .ar-fp:hover + .fp-tip), centred over the picture
-    if (mapReady()) { const songs = artistMapSongs(a); if (songs.length) { const v = fingerprint(songs), col = `hsl(${hue},70%,55%)`; fp.append(miniRadar(v, col)); tip = fpTip(v, col); } }
+    // its label shows while the star is hovered (CSS: .ar-fp:hover + .fp-tip), centred over the picture; it's made the
+    // first time (made for every tile up front, the labels were half of the page)
+    if (mapReady()) { const songs = artistMapSongs(a); if (songs.length) { const v = fingerprint(songs), col = `hsl(${hue},70%,55%)`; fp.append(miniRadar(v, col));
+      fp.addEventListener("pointerenter", () => fp.after(fpTip(v, col)), { once: true }); } }
     return h("a", { class: "avatar ar-tile", href: "#artist-" + a.id, style: `--ring:hsl(${hue},70%,55%)`, title: `${a.name} · mostly ${info.genre}` },
-      h("span", { class: "ar-pic" }, a.albums[0].cover ? h("img", { src: a.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(a.name, "art-ph"), fp, tip),
+      h("span", { class: "ar-pic" }, a.albums[0].cover ? h("img", { src: a.albums[0].cover, alt: "", loading: "lazy" }) : placeholder(a.name, "art-ph"), fp),
       h("span", {}, a.name), h("small", {}, sep(plural(a.songs, "song"), artistGroup ? "" : info.genre)));
   }
+  const TILES_FIRST = 120, TILES_STEP = 120, GROUPS_FIRST = 6, GROUPS_STEP = 4;   // drawn at once, then as you scroll
   export function viewArtists() {
     const sorts = {
       name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
@@ -73,11 +76,11 @@
       const shown = [...artists].filter(a => !artistFilter.trim() || matchesAll(`${a.name} ${a.albums.map(x => x.name).join(" ")} ${artistInfo(a).genre}`, artistFilter)).sort(sorts[artistSort]);
       sub.textContent = artistFilter.trim() ? `${shown.length} of ${plural(artists.length, "artist")}` : plural(artists.length, "artist");
       if (!shown.length) { body.replaceChildren(h("div", { class: "empty" }, `No artists match “${artistFilter.trim()}”.`)); return; }
-      if (!artistGroup) { body.replaceChildren(h("div", { class: "avatars" }, shown.map(artistTile))); return; }
+      if (!artistGroup) { const tiles = h("div", { class: "avatars" }); body.replaceChildren(tiles); growList(tiles, shown, artistTile, TILES_FIRST, TILES_STEP); return; }
       const by = new Map(); shown.forEach(a => { const g = artistInfo(a).genre; (by.get(g) || by.set(g, []).get(g)).push(a); });
-      body.replaceChildren(...[...by].sort((x, y) => (x[0] === "No genre") - (y[0] === "No genre") || y[1].length - x[1].length || x[0].localeCompare(y[0])).map(([g, list]) =>
+      growList(body, [...by].sort((x, y) => (x[0] === "No genre") - (y[0] === "No genre") || y[1].length - x[1].length || x[0].localeCompare(y[0])), ([g, list]) =>
         h("section", { class: "ar-group" }, h("h2", { class: "section-title" }, h("i", { class: "bl-dot", style: `background:hsl(${genreHue(g)},70%,55%)` }), g, h("small", { class: "note" }, ` ${list.length}`)),
-          h("div", { class: "avatars" }, list.map(artistTile)))));
+          h("div", { class: "avatars" }, list.map(artistTile))), GROUPS_FIRST, GROUPS_STEP);
     };
     const sel = h("select", { class: "select", id: "artistSort", "aria-label": "Sort artists", onchange: e => { artistSort = e.target.value; fill(); } },
       Object.entries({ name: "Name", songs: "Most Songs", recent: "Recently Added" }).map(([v, t]) => h("option", { value: v, selected: v === artistSort }, t)));

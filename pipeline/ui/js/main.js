@@ -24,7 +24,7 @@
   import "./preferences.js";
   import "./folders.js";
   import "./handle.js";
-  import { $, IN_APP, START_PAGES, errText, fetchJSON, load, setDemo, setLibrary, setLoadError, setStartPage, setTheme,
+  import { $, IN_APP, START_PAGES, apiReady, errText, fetchJSON, load, setDemo, setLibrary, setLoadError, setStartPage, setTheme,
     startPage, theme, view } from "./core.js";
   import { go, refresh, route } from "./router.js";
   import { WALL_ACROSS_CHOICES, WALL_SHOW_CHOICES, WALL_SPEED_CHOICES, setWallAcross, setWallShow, setWallSpeed, viewAlbum,
@@ -57,11 +57,15 @@
   setStartPage(startPage);
   route();
   checkFolder();   // the first-start screen, or the banner when the music folder isn't there
+  // marks for dev/cover-art/start_perf.mjs: how long each step of the start took
+  if (apiReady) apiReady.then(() => performance.mark("phx-api"));
   Promise.all([load("data"), fetchJSON("demo.json")]).then(([d, demo]) => {
+    performance.mark("phx-data");
     setDemo(demo); setLibrary(d);
     Object.assign(prefsState, Object.fromEntries(Object.entries(d.settings || {}).filter(([k]) => k in prefsState)));
     useSavedRules();
     refresh();
+    performance.mark("phx-drawn");
     checkMissed("start");   // songs without a YouTube match from an earlier session (once the add-on switches are known)
     // a re-file started before the page reloaded keeps running in Python: show its progress again
     if (IN_APP) window.pywebview.api.refile_status().then(st => { if (st.running) watchRefile(); }, () => {});

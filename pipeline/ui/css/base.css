@@ -128,7 +128,9 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .lcd .txt span { font-size: 11.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lcd .bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--flame); width: 0; transition: width .4s ease; }
 .top-right { justify-self: end; display: flex; gap: 6px; }
-.view { flex: 1; overflow-y: auto; min-height: 0; padding: 26px max(28px, env(safe-area-inset-right, 0px)) 48px 28px; }
+/* scrollbar-gutter: without it the browser drops the scrollbar and puts it back in every layout, so each one laid the
+   whole page out twice (Artists: ~70 ms a time while scrolling; dev/cover-art/app_perf.mjs measures it) */
+.view { flex: 1; overflow-y: auto; scrollbar-gutter: stable; min-height: 0; padding: 26px max(28px, env(safe-area-inset-right, 0px)) 48px 28px; }
 
 /* ---------- common pieces ---------- */
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
