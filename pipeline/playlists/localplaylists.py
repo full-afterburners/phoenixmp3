@@ -20,7 +20,7 @@ from pathlib import Path
 
 from app_backend import appdata
 from . import myplaylists
-from core import load_settings, replace_file
+from core import load_settings, write_text
 from .writeplaylists import m3u_line, safe_name
 
 MAX_SONGS = 20000
@@ -133,10 +133,7 @@ def save(name: str, ids, replace: bool = False) -> dict:
         lines += [f"#EXTINF:{round(length)},{artist} - {title}", m3u_line(path, f.parent)]
     if len(lines) == 1:
         raise ValueError("none of those songs are in the library any more")
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".m3u8.tmp")
-    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    replace_file(tmp, f)
+    write_text(f, "\n".join(lines) + "\n")
     return {"name": f.stem, "songs": (len(lines) - 1) // 2}
 
 
@@ -167,9 +164,7 @@ def add(name: str, ids) -> dict:
         for rid in new:
             path, length, artist, title = by_id[rid]
             lines += [f"#EXTINF:{round(length)},{artist} - {title}", m3u_line(path, f.parent)]
-        tmp = f.with_suffix(".m3u8.tmp")
-        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        replace_file(tmp, f)
+        write_text(f, "\n".join(lines) + "\n")
     return {"name": f.stem, "added": len(new), "already": len(wanted) - len(new)}
 
 

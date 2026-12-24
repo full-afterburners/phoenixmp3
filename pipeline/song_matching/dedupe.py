@@ -197,10 +197,7 @@ def main() -> int:
         if tidied:
             print(f"  dupe: playlist files list each song once now ({tidied} repeated lines taken out)", flush=True)
         try:
-            CACHE.parent.mkdir(exist_ok=True)
-            tmp = CACHE.with_suffix(".tmp")
-            tmp.write_text(json.dumps(distinct), encoding="utf-8")
-            core.replace_file(tmp, CACHE)
+            core.write_text(CACHE, json.dumps(distinct))
         except OSError as e:
             print(f"  dupe: couldn't save {CACHE.name} ({e}); the pairs are compared again next run", flush=True)
     if removed:

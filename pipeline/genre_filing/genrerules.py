@@ -75,18 +75,12 @@ def clean_rules(rules) -> dict:
     return {"list": picked, "source": rules["source"], "family": rules["family"], "moves": moves}
 
 
-def _write(path: Path, text: str) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    core.replace_file(tmp, path)   # all or nothing, so a crash can't leave half a file
-
-
 def write_rules(folder: Path, rules: dict) -> None:
-    _write(folder / fg.MY_LIST, "# Your genre list, saved by phoenixmp3 (it wins over genres.txt).\n"
+    core.write_text(folder / fg.MY_LIST, "# Your genre list, saved by phoenixmp3 (it wins over genres.txt).\n"
                                 "# Last.fm tags are mapped up to one of these.\n" + "\n".join(rules["list"]) + "\n")
     lastgenre = {"source": rules["source"], "family": rules["family"],
                  "moves": {g: (p or "top") for g, p in sorted(rules["moves"].items())}}
-    _write(folder / fg.MY_RULES, "# Your genre settings, saved by phoenixmp3 (they win over config.yaml).\n"
+    core.write_text(folder / fg.MY_RULES, "# Your genre settings, saved by phoenixmp3 (they win over config.yaml).\n"
                                  + yaml.safe_dump({"lastgenre": lastgenre}, allow_unicode=True, sort_keys=False))
 
 

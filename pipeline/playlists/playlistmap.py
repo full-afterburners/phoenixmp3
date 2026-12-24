@@ -22,6 +22,7 @@ from contextlib import closing
 
 import numpy as np
 
+import core
 from app_backend import appdata
 from sound_measuring import tags as sound_tags
 
@@ -259,8 +260,5 @@ def load() -> dict:
         except (OSError, ValueError):
             pass
         data = build() | {"sig": sig}
-        CACHE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = CACHE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-        tmp.replace(CACHE)
+        core.write_text(CACHE, json.dumps(data, separators=(",", ":")))
         return data

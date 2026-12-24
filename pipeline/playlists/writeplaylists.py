@@ -78,9 +78,7 @@ def relink(moves: dict, out_root: Path) -> int:
                     changed += 1
             out.append(ln)
         if out != lines:
-            tmp = m3u.with_suffix(".m3u8.tmp")
-            tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
-            core.replace_file(tmp, m3u)
+            core.write_text(m3u, "\n".join(out) + "\n")
     return changed
 
 
@@ -105,9 +103,7 @@ def unique_lines(out_root: Path) -> int:
                 seen.add(key)
             out.append(ln)
         if out != lines:
-            tmp = m3u.with_suffix(".m3u8.tmp")
-            tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
-            core.replace_file(tmp, m3u)
+            core.write_text(m3u, "\n".join(out) + "\n")
     return removed
 
 
@@ -130,9 +126,7 @@ def drop(paths, out_root: Path) -> int:
                 continue
             out.append(ln)
         if out != lines:
-            tmp = m3u.with_suffix(".m3u8.tmp")
-            tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
-            core.replace_file(tmp, m3u)
+            core.write_text(m3u, "\n".join(out) + "\n")
     return removed
 
 

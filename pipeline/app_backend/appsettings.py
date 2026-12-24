@@ -493,9 +493,7 @@ def set_downloads(path: str) -> dict:
 
 def _save_pref(key: str, value: str | int) -> dict:
     prefs = {**_app_prefs(), key: value}
-    tmp = APP_PREFS.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(prefs, indent=2), encoding="utf-8")
-    core.replace_file(tmp, APP_PREFS)
+    core.write_text(APP_PREFS, json.dumps(prefs, indent=2))
     return get()
 
 

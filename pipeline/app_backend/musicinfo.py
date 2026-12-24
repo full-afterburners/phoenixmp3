@@ -75,10 +75,7 @@ def cached(kind: str, key: str, build):
         pass
     data = build()
     with _cache_lock:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
-        tmp.write_text(json.dumps({"at": time.time(), "data": data}, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(path)
+        core.write_text(path, json.dumps({"at": time.time(), "data": data}, ensure_ascii=False))
     return data
 
 

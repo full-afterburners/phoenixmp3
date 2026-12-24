@@ -55,10 +55,7 @@ def _remember_title(url: str, title: str) -> None:
             return
         titles[url] = title
         try:
-            TITLES.parent.mkdir(exist_ok=True)
-            tmp = TITLES.with_suffix(".tmp")
-            tmp.write_text(json.dumps(titles, ensure_ascii=False, indent=1), encoding="utf-8")
-            core.replace_file(tmp, TITLES)
+            core.write_text(TITLES, json.dumps(titles, ensure_ascii=False, indent=1))
         except OSError:
             pass   # only a nicer name; the next check tries again
 
@@ -115,10 +112,7 @@ def _read() -> list[dict]:
 
 
 def _write(lines: list[str]) -> None:
-    f = installdir.playlists_file()
-    tmp = f.with_suffix(".txt.tmp")
-    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    core.replace_file(tmp, f)   # all or nothing
+    core.write_text(installdir.playlists_file(), "\n".join(lines) + "\n")
 
 
 def _check_url(url) -> str:

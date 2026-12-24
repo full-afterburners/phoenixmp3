@@ -91,10 +91,7 @@ def _load() -> dict:
 
 
 def _save(state: dict) -> None:
-    STATE_FILE.parent.mkdir(exist_ok=True)
-    tmp = STATE_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state, indent=1), encoding="utf-8")
-    core.replace_file(tmp, STATE_FILE)
+    core.write_text(STATE_FILE, json.dumps(state, indent=1))
 
 
 def auto_enabled() -> bool:

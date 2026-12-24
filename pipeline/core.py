@@ -496,6 +496,14 @@ def replace_file(src, dst) -> None:
             time.sleep(REPLACE_WAIT * attempt)
 
 
+def write_text(path: Path, text: str) -> None:
+    """Save a text file whole: written next to it first, then swapped in, so a crash can't leave half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    replace_file(tmp, path)
+
+
 def save_settings(s):
     # Write then rename: reading a half-written file would fall back to the defaults,
     # and the next save would keep those (the new window reads settings from other threads).
