@@ -53,6 +53,9 @@ like Scan for New Songs. If an older player (an iPod) can't play FLAC, WAV, OGG 
 
 ## Getting more music
 
+The search box in the sidebar looks through your own library first; Find Music to Get on its results (or a
+search your library has nothing for) goes on to Get Music.
+
 Go to Get Music and search for an album, song or artist, or paste a YouTube, Spotify or
 Apple Music link. Pick the album (and the edition, if there's more than one), tick the songs you want and
 hit Download. Click an artist's name to see their profile with all their albums. You can

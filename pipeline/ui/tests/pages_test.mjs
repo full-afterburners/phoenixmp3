@@ -100,6 +100,21 @@ await visit("synced playlists", "#playlists");
 const plist = await waitFor(`!!document.querySelector('#view a[href^="#playlist-"]')`, 8000) ? await firstHref("#playlist-") : "";
 if (plist) await visit("a playlist file", plist); else check("a playlist file link (Playlist Files)", false);
 
+// the sidebar's search: your library first; only words nothing in it matches go to Get Music (its search faked here)
+const typed = q => js(`(() => { document.querySelector('#sideQ').value = ${JSON.stringify(q)}; document.querySelector('#sideSearch').requestSubmit(); })()`);
+const known = await js(`(() => { const s = __phx.L.songs.find(x => /^[a-z ]{6,}$/i.test(x.t)); return s && { t: s.t, a: s.a, id: s.id }; })()`);
+if (known) {
+  await js(`window.__asked = 0; window.__search = window.pywebview.api.search; window.pywebview.api.search = async () => { window.__asked++; return []; }`);
+  await typed(`${known.t} ${known.a}`); await sleep(SETTLE_MS);
+  check("the sidebar's search finds a song of yours by title and artist", await js(`!!document.querySelector('#findPage tr[data-song="${known.id}"]')`), `${known.t} / ${known.a}`);
+  await typed(known.a); await sleep(SETTLE_MS);
+  check("an artist's name finds the artist and their songs", await js(`!!document.querySelector('#findPage') && document.querySelectorAll('#findPage tr[data-song]').length > 0`));
+  check("nothing outside is asked while the library has an answer", await js(`window.__asked === 0`));
+  await typed("zzqqxx nothing here"); await sleep(SETTLE_MS * 2);
+  check("words nothing matches go on to Get Music", await js(`location.hash === '#get' && window.__asked > 0`));
+  await js(`window.pywebview.api.search = window.__search; __phx.getState.q = ''`);
+}
+
 // every Albums view, then the one you had
 await visit("albums", "#albums", `!!document.querySelector('#albumView button[aria-pressed="true"]')`);
 const myView = await js(`document.querySelector('#albumView button[aria-pressed="true"]').dataset.view`);

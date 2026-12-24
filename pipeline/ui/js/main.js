@@ -13,6 +13,7 @@
   import "./songs.js";
   import "./genres.js";
   import "./get-music.js";
+  import "./library-search.js";
   import "./downloads.js";
   import "./activity.js";
   import "./builder-map.js";
@@ -32,7 +33,8 @@
   import { viewArtist, viewArtists } from "./artists.js";
   import { viewSongs } from "./songs.js";
   import { useSavedRules, viewGenre, viewGenres, watchRefile } from "./genres.js";
-  import { getState, viewGet, viewMbAlbum, viewMbArtist } from "./get-music.js";
+  import { viewGet, viewMbAlbum, viewMbArtist } from "./get-music.js";
+  import { sideSearch, viewFind } from "./library-search.js";
   import { checkMissed, setDl, watchDownload } from "./downloads.js";
   import { viewActivity } from "./activity.js";
   import { viewBuilder } from "./builder.js";
@@ -44,7 +46,7 @@
   // ---------- views ----------
   export const VIEWS = {
     recent: viewRecent, albums: viewAlbums, album: viewAlbum, artists: viewArtists, artist: viewArtist,
-    songs: viewSongs, genres: viewGenres, genre: viewGenre, get: viewGet, activity: viewActivity,
+    songs: viewSongs, genres: viewGenres, genre: viewGenre, get: viewGet, find: viewFind, activity: viewActivity,
     playlists: viewPlaylists, playlist: viewPlaylistFile, prefs: viewPrefs, folder: viewFolder, mbartist: viewMbArtist, mbalbum: viewMbAlbum, builder: viewBuilder, explore: viewExplore,
   };
   // ---------- wiring ----------
@@ -52,7 +54,7 @@
   $("lcd").addEventListener("click", () => go("activity"));
   $("menuBtn").addEventListener("click", () => $("app").classList.toggle("open"));
   view.addEventListener("click", e => { if (e.target === view) $("app").classList.remove("open"); });
-  $("sideSearch").addEventListener("submit", e => { e.preventDefault(); getState.q = $("sideQ").value; getState.pick = null; go("get"); });
+  $("sideSearch").addEventListener("submit", e => { e.preventDefault(); sideSearch($("sideQ").value); });
   window.addEventListener("hashchange", route);
   setStartPage(startPage);
   route();

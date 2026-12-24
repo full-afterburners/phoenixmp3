@@ -26,7 +26,7 @@
     return { service: /spotify/i.test(m[1]) ? "Spotify" : "Apple Music", what };
   }
   const serviceHost = q => (q.trim().match(/^(?:https?:\/\/)?(open\.spotify\.com|music\.apple\.com)(?:\/|$)/i) || [])[1];
-  const isLink = q => isYouTube(q) || !!serviceHost(q);
+  export const isLink = q => isYouTube(q) || !!serviceHost(q);
   export const isDemo = q => norm(q).includes("tickets to my downfall") || norm(q).includes("tickets to my");
   // the same heading in Search and Browse by Genre, so the switch under it stays put
   const getHead = () => h("div", { class: "head", style: "margin:0;justify-content:center;text-align:center" }, h("div", {}, h("h1", {}, "Get Music"),

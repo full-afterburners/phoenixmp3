@@ -53,7 +53,7 @@
       const other = artistOf(L.albums[o.alb]?.artist || o.a); if (other && other.id !== a.id) score.set(other.id, (score.get(other.id) || 0) + 1); }));
     return [...score].map(([id, v]) => [artists[id], v / Math.sqrt(artists[id].songs)]).sort((x, y) => y[1] - x[1]).slice(0, n);
   }
-  function artistTile(a) {
+  export function artistTile(a) {
     const info = artistInfo(a), hue = genreHue(info.genre);
     const fp = h("span", { class: "ar-fp", title: "" });   // title "": the tile's own tooltip would cover the label
     // its label shows while the star is hovered (CSS: .ar-fp:hover + .fp-tip), centred over the picture; it's made the

@@ -28,7 +28,9 @@
   // Song tables list up to ROWS_MAX rows; ROWS_FIRST are drawn at once and the rest ROWS_STEP at a time
   // as you scroll (drawing all 600 at once took most of the Songs page's ~0.8 s)
   const ROWS_FIRST = 120, ROWS_STEP = 160, ROWS_MAX = 600;
+  // opts.ranked: idxs come best match first (the sidebar's search) and stay so until a column header is clicked
   export function songTable(idxs, opts = {}) {
+    let ranked = !!opts.ranked;
     const cols = [
       { key: "t", label: "Title", cls: "tcol" },
       opts.artist !== false ? { key: "a", label: "Artist" } : null,
@@ -47,14 +49,14 @@
       if (f && opts.filterable) rows = rows.filter(s => norm(`${s.t} ${s.a} ${s.al} ${s.g}`).includes(f));
       const k = songSort.key, d = songSort.dir;
       const val = s => k === "qr" ? qRank(s) : k === "pl" ? (songsPlOf?.[s.id] || []).length : s[k];
-      rows.sort((x, y) => { const a = val(x) ?? "", b = val(y) ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
+      if (!ranked) rows.sort((x, y) => { const a = val(x) ?? "", b = val(y) ?? ""; return (typeof a === "number" ? a - b : String(a).localeCompare(String(b), undefined, { sensitivity: "base" })) * d; });
       order = () => rows.slice(0, ROWS_MAX).map(s => s.id);   // select-all and shift-click work on every listed row, drawn yet or not
       thead.replaceChildren(h("tr", {}, h("th", { class: "selcol" }, selAllBox(order)), h("th", { class: "delcol" }), cols.map(c => h("th", {
         class: "sortable " + (c.cls || ""), scope: "col", tabindex: "0",
-        "aria-sort": songSort.key === c.key ? (songSort.dir > 0 ? "ascending" : "descending") : "none",
-        onclick: () => { songSort = { key: c.key, dir: songSort.key === c.key ? -songSort.dir : 1 }; draw(); },
+        "aria-sort": !ranked && songSort.key === c.key ? (songSort.dir > 0 ? "ascending" : "descending") : "none",
+        onclick: () => { songSort = { key: c.key, dir: !ranked && songSort.key === c.key ? -songSort.dir : 1 }; ranked = false; draw(); },
         onkeydown: e => { if (e.key === "Enter") e.target.click(); },
-      }, c.label + (songSort.key === c.key ? (songSort.dir > 0 ? " ↑" : " ↓") : ""))).concat([])));
+      }, c.label + (!ranked && songSort.key === c.key ? (songSort.dir > 0 ? " ↑" : " ↓") : ""))).concat([])));
       growList(tbody, rows.slice(0, ROWS_MAX), row, ROWS_FIRST, ROWS_STEP);
     }
     let order = () => [];

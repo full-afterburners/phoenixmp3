@@ -45,8 +45,8 @@ try {
     "everything on: Get Music, Explore, Synced Playlists and the search box show");
 
   await setOff(["downloads"]);
-  check(!(await shown('.nav a[href="#get"]')) && !(await shown('.nav a[href="#playlists"]')) && !(await shown("#sideSearch")) && await shown('.nav a[href="#explore"]'),
-    "Downloads off: Get Music, Synced Playlists and search hide (Search and Synced follow it); Explore stays");
+  check(!(await shown('.nav a[href="#get"]')) && !(await shown('.nav a[href="#playlists"]')) && await shown("#sideSearch") && await shown('.nav a[href="#explore"]'),
+    "Downloads off: Get Music and Synced Playlists hide (Synced follows it); Explore and the library search stay");
   await go("get");
   check(await js(`!!document.querySelector("#addonOff") && /Downloads is switched off/.test(document.querySelector("#addonOff").textContent)`), "Downloads off: Get Music says it's switched off");
   await go("mbartist-x");
