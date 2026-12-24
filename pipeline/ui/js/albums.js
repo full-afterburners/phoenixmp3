@@ -154,7 +154,7 @@
   // (Preferences), each a copy of the full-size cover just big enough for the screen's real pixels: the
   // 480 px m.jpg, or the 1000 px l.jpg on TVs and 4K screens (SHOW_SIZES). With reduced motion it shows
   // still screens that crossfade every SHOW_STILL_SECS instead of drifting.
-  const SHOW_GAP_ROWS = 2, SHOW_STILL_SECS = 20, SHOW_WAKE_PX = 8, SHOW_FADE_OUT_MS = 300, SHOW_RUN_PX = 40000, SHOW_READY_MS = 800;
+  const SHOW_STILL_SECS = 20, SHOW_WAKE_PX = 8, SHOW_FADE_OUT_MS = 300, SHOW_RUN_PX = 40000, SHOW_READY_MS = 800;
   // up to this many real pixels a cover -> that copy (a copy stretched ~12% still looks fine); "s" is the
   // wall's own thumbnail, already loaded
   const SHOW_SIZES = [[190, "s"], [540, "m"], [Infinity, "l"]];
@@ -268,7 +268,7 @@
   function showRows(el, inner, list, colours, from) {
     const cols = wallAcross || Math.max(3, Math.floor(innerWidth / WALL_TILE)), tile = innerWidth / cols;
     const seq = wallOrder(list, colours, cols);
-    const rowsN = Math.ceil(seq.length / cols), cycle = rowsN + SHOW_GAP_ROWS;   // the wall, then black rows
+    const cycle = Math.ceil(seq.length / cols);   // rows in the wall; it starts over right after the last one
     const size = SHOW_SIZES.find(([px]) => tile * (devicePixelRatio || 1) <= px)[1];
     const src = al => al.art && size !== "s" ? `art/${al.art}/${size}.jpg` : al.cover;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -288,7 +288,8 @@
     const makeRow = r => {
       const k = ((r % cycle) + cycle) % cycle, box = h("div", { class: "al-srow", style: `height:${tile}px` });
       const wait = new Set();
-      if (k < rowsN) seq.slice(k * cols, k * cols + cols).forEach(al => {
+      // a last row that isn't full goes on with the covers the wall starts over with
+      Array.from({ length: cols }, (_, c) => seq[(k * cols + c) % seq.length]).forEach(al => {
         // the thumbnail (already decoded for the wall) at once, the sharp copy once it's there: a 480 px
         // copy is made from the full-size cover the first time it's asked for, which takes a moment
         const img = h("img", { src: al.cover, alt: "", decoding: "async", style: `width:${tile}px` });
