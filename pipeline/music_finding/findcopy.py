@@ -31,6 +31,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "yt-dlp-master"))
 import yt_dlp
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "beetsplugins"))
+import versionguard   # noqa: E402 - the version words the tagging uses (beetsplugins isn't a package)
+
+# YouTube's titles are judged more strictly than MusicBrainz's: the whole note counts ("live at Wembley"
+# isn't "live in Paris"), and so do "edit" and "version". versions() adds the words only versionguard has.
 VERSION = re.compile(r"\b(remix|mix|edit|live|acoustic|instrumental|extended|version|"
                      r"demo|cover|sped|slowed)\b[^()\[\]]*", re.I)
 class _Silent:
@@ -82,8 +87,14 @@ def clean_artist(name):
 def versions(title):
     # "Radio Edit" is left out on purpose: the album version usually is the
     # radio edit, so it shouldn't stop a match.
-    return {" ".join(m.group(0).lower().split()) for m in VERSION.finditer(title or "")
-            if not m.group(0).lower().startswith("edit")}
+    own = {" ".join(m.group(0).lower().split()) for m in VERSION.finditer(title or "")
+           if not m.group(0).lower().startswith("edit")}
+    return own | versionguard.versions(VERSION.sub(" ", title or ""))   # karaoke, unplugged, take 2...
+
+
+def has_version(note):
+    """Whether a bracketed note names a version ("(Live)", "(Unplugged)", "(Radio Edit)")."""
+    return bool(VERSION.search(note) or versionguard.versions(note))
 
 
 def search_title(title):
@@ -91,7 +102,7 @@ def search_title(title):
     ("Jamaica Farewell (Based On Traditional Aire)", "Brown Skin Girl (Calypso)": YouTube's titles rarely
     carry it, and "... (Calypso)" found only "Skin To Skin"); a version note stays, so the search doesn't
     drift to another version. Only the search words: matches are still judged on the whole title."""
-    kept = re.sub(r"\s*[(\[][^()\[\]]*[)\]]", lambda m: m.group(0) if VERSION.search(m.group(0)) else "", title or "")
+    kept = re.sub(r"\s*[(\[][^()\[\]]*[)\]]", lambda m: m.group(0) if has_version(m.group(0)) else "", title or "")
     return " ".join(kept.split()) or (title or "")
 
 

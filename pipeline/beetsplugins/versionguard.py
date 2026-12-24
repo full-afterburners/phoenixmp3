@@ -19,7 +19,7 @@ from beets.plugins import BeetsPlugin
 
 WEIGHT = 5.0   # a mismatch alone pushes a match far past match.strong_rec_thresh (0.10)
 
-# Each script keeps its own version list (see CLAUDE.md). Left out on purpose: "edit"
+# The one list of version words; findcopy and mbsearch only add to it. Left out on purpose: "edit"
 # (the album version usually is the radio edit), "remaster" (same recording) and plain
 # "version" ("Single Version", "Soundtrack Version" name the same performance).
 WORDS = re.compile(r"\b(remix(?:ed)?|mix|live|acoustic|instrumental|extended|demo|cover|karaoke|"

@@ -22,14 +22,17 @@ import re
 import sys
 import unicodedata
 from collections import Counter
+from pathlib import Path
 
 from beets import config
 # beets' client handles MusicBrainz's rate limit and retries.
 from beetsplug._utils.musicbrainz import MusicBrainzAPI
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "beetsplugins"))
+import versionguard   # noqa: E402 - the version words the tagging uses (beetsplugins isn't a package)
+
 LIMIT = 25
-# Versions of a song (same idea as identify/findcopy): ranked after the original.
-VERSION = re.compile(r"\b(live|remix|mix|edit|acoustic|instrumental|demo|cover|karaoke|sped|slowed)\b", re.I)
+EDIT = re.compile(r"\bedit\b", re.I)   # no version when tagging, but ranked after the original here
 # Video discs on deluxe editions (concert DVDs...) have no songs to download.
 VIDEO_MEDIA = re.compile(r"DVD|Blu-ray|VHS|Video", re.I)
 PAGE = 100        # MusicBrainz's most results per browse request
@@ -120,7 +123,7 @@ def search_songs(api, text: str, artist: str | list[str] | None = None, limit: i
             "album_id": (first.get("release_group") or {}).get("id"),
             "year": year(rec.get("first_release_date") or first.get("date")),
             "score": rec.get("score"), "_studio": bool(studio),
-            "_version": bool(VERSION.search(f"{rec.get('title')} {rec.get('disambiguation') or ''}")),
+            "_version": is_version(f"{rec.get('title')} {rec.get('disambiguation') or ''}"),
         })
     # The same song turns up once per recording: the studio original first, then
     # ones only on compilations or with no length, which match YouTube worse.
@@ -185,11 +188,16 @@ def default_edition(rows: list[dict]) -> str | None:
     return pick["id"]
 
 
+def is_version(text: str) -> bool:
+    """Whether a title or note names a version of a song (live, remix, unplugged, edit...)."""
+    return bool(EDIT.search(text) or versionguard.versions(text))
+
+
 def same_song_key(title: str | None) -> str:
     """A title as the same song on another edition would have it: lower case, letters and digits only, notes in
     brackets without a version word dropped ("Jamaica Farewell (Based On Traditional Aire)" = "Jamaica Farewell"),
     version words kept ("... (Live)" stays its own song)."""
-    kept = re.sub(r"[(\[][^()\[\]]*[)\]]", lambda m: m.group(0) if VERSION.search(m.group(0)) else " ", title or "")
+    kept = re.sub(r"[(\[][^()\[\]]*[)\]]", lambda m: m.group(0) if is_version(m.group(0)) else " ", title or "")
     return re.sub(r"[^\w]+", "", unicodedata.normalize("NFKD", kept).lower())
 
 
