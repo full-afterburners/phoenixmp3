@@ -13,7 +13,7 @@ from conftest import PIPELINE
 
 ROOT = PIPELINE.parent
 DEV = ROOT / "dev"
-RAW = DEV / "tagging-refactor" / "raw"   # the tagging test downloads (in the Recycle Bin since 2026-12-01)
+RAW = DEV / "tagging-refactor" / "raw"   # the tagging test downloads (dev/tagging-refactor/fetch_raw.py gets them)
 PY = PIPELINE / "python" / "python.exe"
 TIMEOUT = 45 * 60
 
@@ -44,13 +44,13 @@ def _run(script: str, *args: str, cwd: str = "pipeline", needs_pass: bool = True
 
 def test_edit_metadata():
     if not RAW.exists():
-        pytest.skip("needs dev/tagging-refactor/raw/ (restore it from the Recycle Bin)")
+        pytest.skip("needs dev/tagging-refactor/raw/ (get it with fetch_raw.py)")
     _run("tag-editor/edit_test.py")
 
 
 def _needs_raw() -> None:
     if not RAW.exists():
-        pytest.skip("needs dev/tagging-refactor/raw/ (restore it from the Recycle Bin)")
+        pytest.skip("needs dev/tagging-refactor/raw/ (get it with fetch_raw.py)")
 
 
 def test_keep_imported_tags():
