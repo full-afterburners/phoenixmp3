@@ -81,6 +81,7 @@ FORGET_BATCH = 200       # songs per "beets remove" when an extra music folder i
 FOLDER_RECHECK = 30      # seconds between looks for a music folder that isn't there
 SOUND_TOTAL = re.compile(r"\s*sound: to measure (?P<total>\d+)$")            # sound_measuring.step's progress lines
 SOUND_DONE = re.compile(r"\s*sound: measured (?P<done>\d+) of (?P<total>\d+)$")
+EDIT_REFUSED = re.compile(r"\s*edit: (?P<why>(?:couldn't|skipped \().*)")   # tageditor.py's line for a song it left as it was
 SOUND_MEASURED = re.compile(r"\s*sound: measured (?P<n>\d+) songs?$")             # its last line
 VIDEO_ID = re.compile(r"^[0-9A-Za-z_-]{11}$")
 ID_IN_NAME = re.compile(r"\[([0-9A-Za-z_-]{11})\]")
@@ -1061,7 +1062,7 @@ class DownloadRun:
         self._step("albums", "done", n_matched)
 
         self._step("genres", "active", 0, n_new)
-        self._set(now="Genres from Last.fm")
+        self._set(now="Finding their genres")
         self._stream([core.PY, "-m", "genre_filing.fillgenres", run_cfg], self._counted("genres", ("genre:",)))
         if s["replaygain"] and since and songs_to_write(since):
             # beets doesn't always write the loudness values into files it couldn't match. This run's songs
@@ -1167,6 +1168,9 @@ class DownloadRun:
             m = re.match(r"\s*edit: (\d+) changed", line)
             if m:
                 changed.append(int(m.group(1)))
+            why = EDIT_REFUSED.match(line)
+            if why:   # the window says why a song wasn't changed, not only "0 songs"
+                self._problem(why["why"].strip())
             return core.only_problems(line)
 
         self._step("tag", "active")
@@ -1199,7 +1203,7 @@ class DownloadRun:
             self._set(now="Unlocking genres")
             EDIT_REQUEST.write_text(json.dumps({"action": "unlock", "ids": req["ids"], "fields": ["genre"]}), encoding="utf-8")
             self._stream([core.PY, "-m", "library_management.tageditor", run_cfg, str(EDIT_REQUEST)])
-        self._set(now="Genres from Last.fm")
+        self._set(now="Finding their genres")
         EDIT_IDS.write_text(json.dumps(req["ids"]), encoding="utf-8")
         picked: collections.Counter = collections.Counter()
         kept = []

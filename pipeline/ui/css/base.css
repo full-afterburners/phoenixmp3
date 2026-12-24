@@ -93,6 +93,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
   .side:hover, .side:has(:focus-visible) { width: var(--side-open); background: var(--side-solid); box-shadow: var(--shadow-pop); transition-delay: .1s; }
   .side .sbox input { width: calc(var(--side-open) - 24px); }   /* clipped to its icon while closed */
   .side .nav { overflow-x: hidden; }
+  .side:not(:hover):not(:has(:focus-visible)) .sbox input { color: transparent; }   /* closed: no cut-off words beside the icon */
   /* closed: no scrollbar beside the icons (it comes back when the rail opens) */
   .side:not(:hover):not(:has(:focus-visible)) .nav { scrollbar-width: none; }
   .side:not(:hover):not(:has(:focus-visible)) .nav::-webkit-scrollbar { display: none; }

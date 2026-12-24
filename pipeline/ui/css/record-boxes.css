@@ -63,6 +63,9 @@
 .rb-info { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; width: min(640px, calc(100% - 130px));
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; padding: 11px 14px 11px 18px;
   background: rgba(20, 16, 12, .9); border: 1px solid #4a3a2b; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+/* the store is dark in both themes: the light theme's white button left its label unreadable */
+.rb-info .rb-details { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .22); color: inherit; }
+.rb-info .rb-details:hover { background: rgba(255, 255, 255, .18); }
 .rb-t { font-weight: 650; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rb-s { color: var(--rb-dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rb-what.peek .rb-t { color: var(--rb-gold); }

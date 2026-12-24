@@ -27,10 +27,11 @@
   }
   function downloadEnded(f, kind) {   // one download finished: its songs are in the library now
     if (kind === "playlists") plChecks.clear();   // counts changed: check them again next time
-    const undoable = kind === "edit" && f && f.result === "done" && !(f.label || "").startsWith("Undo");
+    const nothing = /^0 songs/.test(f && f.summary || "");   // every song was refused: don't say "Saved", and Undo would undo an older edit
+    const undoable = kind === "edit" && f && f.result === "done" && !nothing && !(f.label || "").startsWith("Undo");
+    const why = f && f.problems && f.problems.length ? ` (${f.problems.length === 1 ? f.problems[0] : `${plural(f.problems.length, "problem")}: see Activity`})` : "";
     if (f && ["edit", "auto", "fix", "regenre"].includes(kind))
-      toast((f.result === "done" ? `Saved: ${f.summary}` : f.summary || "The edit ended")
-        + (f.problems && f.problems.length ? ` (${plural(f.problems.length, "problem")}: see Activity)` : ""),
+      toast((nothing ? "Nothing was changed" : f.result === "done" ? `Saved: ${f.summary}` : f.summary || "The edit ended") + why,
         undoable ? { label: "Undo", run: () => startEdit({ kind: "edit", request: { action: "undo" } }, "undo") } : null);
     else if (f && kind === "move") folderMoved(f);
     else if (f) toast(f.result === "done" ? `Finished: ${f.summary}` : f.summary || "The download ended");

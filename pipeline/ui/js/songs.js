@@ -25,7 +25,7 @@
     if (!s.q) return "";
     const t = QUALITY[qTier(s)];
     return h("span", { class: "qcell q-" + qTier(s), title: t.name + (s.ql ? `: ${s.ql}` : "") },
-      h("span", { class: "qbars", "aria-hidden": "true" }, [1, 2, 3, 4].map(n => h("i", n <= t.bars ? { class: "on" } : {}))), s.ql || t.name);
+      h("span", { class: "qbars", "aria-hidden": "true" }, [1, 2, 3, 4].map(n => h("i", n <= t.bars ? { class: "on" } : {}))), h("span", { class: "qname" }, s.ql || t.name));
   }
   export function albumQuality(songs) {   // "AAC 256 kbps", or "Mixed quality" with the counts on hover
     const n = new Map();

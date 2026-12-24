@@ -3,7 +3,7 @@
 // with Preferences > Playing set to "Your usual player" it never loads and Play opens whatever Windows plays songs
 // with, as before (Api.play). Plan: dev/player/PLAN.md.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
-  import { IN_APP, apiReady, errText, h, icon, plural, prefGet, prefSet, toast } from "./core.js";
+  import { IN_APP, L, apiReady, errText, h, icon, plural, prefGet, prefSet, toast } from "./core.js";
   export let playIn = "app";   // "app" | "usual": Python's app-prefs.json, read at start (main.js)
   let playerLoad = null;       // the player module, once asked for
   let wantHear = null;         // the song the pointer rests on (hover to hear), so a late load doesn't start a stale one
@@ -58,6 +58,12 @@
     player().then(p => p.enqueue(ids, next), e => toast(`Couldn't start the player (${errText(e)})`));
   }
   export const canQueue = () => inApp();
+  // the library was read again: songs no longer in it leave the player's queue
+  export function forgetGoneSongs() {
+    if (!playerLoad) return;
+    const here = new Set(L.songs.map(s => s.id));
+    playerLoad.then(p => p.dropQueued(id => !here.has(id)), () => {});
+  }
   // ---------- hover to hear (Explore and the Playlist Builder) ----------
   export const HEAR_PREF = "phx-hover-hear";
   export const hearOn = () => inApp() && prefGet(HEAR_PREF, "1") !== "0";

@@ -12,13 +12,13 @@
 .np-in svg { width: 14px; height: 14px; color: var(--ink-3); flex: none; }
 .np-in input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 16px; color: var(--ink); }
 .np-res { display: grid; gap: 2px; max-height: 288px; overflow: auto; }
-.np-res > button, .np-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 5px 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.np-res > button { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 5px 6px; border: 0; border-radius: 8px; background: none; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
 .np-res > button:hover, .np-res > button:focus-visible { background: var(--hover); }
 .np-cov { width: 36px; height: 36px; border-radius: 5px; object-fit: cover; background: var(--sunk); display: block; }
 .np-cov.round { border-radius: 50%; }
-.np-res b, .np-row b { display: block; font-weight: 500; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-res span, .np-row span { display: block; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-res small, .np-row small { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; }
+.np-res b { display: block; font-weight: 500; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-res span { display: block; font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-res small { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; }
 .np-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .np-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .np-chip:hover { border-color: var(--accent); }
@@ -40,7 +40,6 @@
 .np-used .np-chip { background: var(--accent-soft); border-color: transparent; }
 .np-used .np-chip b { font-weight: 600; }
 .np-layouts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.np-layouts .np-axis { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
 .np-layouts select { height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; padding: 0 6px; }
 .np-map { position: relative; height: clamp(260px, calc(100vh - var(--pb-h) - 560px), 460px); border-radius: 10px; background: var(--sunk); overflow: hidden; }
 .np-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }

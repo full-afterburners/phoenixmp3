@@ -1,19 +1,13 @@
 // Genres: the genre tree data (G), the org chart, editing the genre chart and a genre's popular albums.
 // One of the page's modules (js/main.js imports them all); names from other files come in through the imports.
   import { $, DEMO, IN_APP, L, albumTile, apiReady, errText, genreMap, h, head, icon, load, norm, placeholder, plural,
-    setLibrary, slug, toast } from "./core.js";
+    setLibrary, toast } from "./core.js";
   import { go, refresh, route } from "./router.js";
   import { getState, isDemo } from "./get-music.js";
   import { startRun } from "./activity.js";
+  import { forgetGoneSongs } from "./play.js";
   import { prefsState } from "./preferences.js";
   export let G = null, gLoading = false;   // genres.json: tree + popular albums per genre (ListenBrainz, or Last.fm with a Pro key)
-  function genreCard(g, idxs) {
-    const albs = [...new Set(idxs.map(i => L.songs[i].alb))].map(i => L.albums[i]).filter(a => a.cover).slice(0, 4);
-    while (albs.length && albs.length < 4) albs.push(albs[albs.length % albs.length]);
-    return h("a", { class: "gcard", href: "#genre-" + slug(g) },
-      h("div", { class: "mosaic" }, albs.map(a => h("img", { src: a.cover, alt: "", loading: "lazy" }))),
-      h("div", { class: "shade" }), h("div", { class: "lbl" }, h("b", {}, g), h("small", {}, plural(idxs.length, "song"))));
-  }
   export function viewGenres() {
     const how = ({ track: "song, then album, then artist", album: "album, then artist", artist: "artist" })[prefsState.source];
     return h("div", {},
@@ -409,7 +403,7 @@
   export function reloadLibrary() {   // after a re-file: songs have new genres, so the tree's counts change too
     return load("data").then(d => {
       setLibrary(d); G = null; gLoading = false; libCount.clear(); albumsAsked.clear();
-      useSavedRules(); refresh();
+      useSavedRules(); refresh(); forgetGoneSongs();
     });
   }
   export function watchRefile() {

@@ -146,6 +146,19 @@
     drawQueue();
     toast(soon ? `${plural(ids.length, "song")} playing next` : `${plural(ids.length, "song")} added to the queue`);
   }
+  // songs that left the library (deleted, a duplicate removed) leave the queue; when the one playing did, the next
+  // one starts. gone(id) says which
+  export function dropQueued(gone) {
+    if (!PB.song || !PB.ids.some(gone)) return;
+    const lost = gone(PB.song.id), playing = !PB.el.paused;
+    const kept = PB.ids.map((_, i) => i).filter(i => !gone(PB.ids[i])), place = new Map(kept.map((i, k) => [i, k]));
+    const before = PB.order.slice(0, PB.pos).filter(i => place.has(i)).length;
+    PB.order = PB.order.filter(i => place.has(i)).map(i => place.get(i));
+    PB.ids = kept.map(i => PB.ids[i]);
+    if (lost && before >= PB.order.length) { stop(); return; }   // nothing left to play after it
+    PB.pos = before;
+    if (lost) loadSong(PB.ids[PB.order[PB.pos]], playing); else drawQueue();
+  }
   function next(auto = false) {
     if (!PB.order.length) return;
     if (auto && PB.repeat === "one" && PB.skips === 0) { seek(0); PB.el.play().catch(() => {}); return; }
@@ -230,9 +243,19 @@
   // ---------- the bar ----------
   const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
   const btn = (cls, label, ico, onclick) => h("button", { type: "button", class: "pb-btn " + cls, title: label, "aria-label": label, onclick }, icon(ico));
+  // css/player.css, added once; settles when its rules are in. Until then the bar stays hidden (the song plays
+  // already): without them it showed as one cover filling the window
+  let stylesIn = null;
+  function playerStyles() {
+    return stylesIn || (stylesIn = new Promise(done => {
+      const link = h("link", { rel: "stylesheet", href: "css/player.css" });
+      link.addEventListener("load", done); link.addEventListener("error", done);   // an unstyled bar beats none
+      document.head.append(link);
+    }));
+  }
   function showBar() {
     if (PB.bar) return;
-    if (!document.querySelector('link[href="css/player.css"]')) document.head.append(h("link", { rel: "stylesheet", href: "css/player.css" }));
+    const styled = playerStyles();
     const seekBar = h("div", { class: "pb-seek", role: "slider", tabindex: "0", "aria-label": "Position in the song",
       "aria-valuemin": "0", onkeydown: e => {
         const step = { ArrowRight: SEEK_STEP_S, ArrowLeft: -SEEK_STEP_S }[e.key];
@@ -249,7 +272,7 @@
     });
     const vol = h("input", { type: "range", class: "pb-vol", min: 0, max: 1, step: 0.01, value: PB.vol, "aria-label": "Volume",
       oninput: e => { PB.vol = +e.target.value; setGain(); }, onchange: keepPrefs });
-    PB.bar = h("div", { class: "pb" + (PB.small ? " small" : ""), id: "playerBar", role: "region", "aria-label": "Now playing" },
+    PB.bar = h("div", { class: "pb" + (PB.small ? " small" : ""), id: "playerBar", hidden: true, role: "region", "aria-label": "Now playing" },
       h("div", { class: "pb-now" }, h("span", { class: "pb-art" }), h("div", { class: "pb-txt" }, h("b", { class: "pb-t" }), h("span", { class: "pb-a" }))),
       h("div", { class: "pb-mid" },
         h("div", { class: "pb-btns" },
@@ -267,8 +290,9 @@
         btn("pb-close", "Stop and close the player", "x", stop)));
     document.querySelector(".main").append(PB.bar);
     document.body.classList.add("has-player");
-    barRoom(PB.bar);
     drawState();
+    const bar = PB.bar;
+    styled.then(() => { bar.hidden = false; if (PB.bar === bar) barRoom(bar); });
   }
   // shuffle switched: the songs after the current one get the new order
   function reorder() {
