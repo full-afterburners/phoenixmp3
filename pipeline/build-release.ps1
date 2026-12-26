@@ -92,7 +92,8 @@ if ($leak) { throw "Your user path is in: $($leak.Path -join ', ')" }
 
 $Zip = Join-Path $Dist $ZipName
 if (Test-Path $Zip) { Remove-Item $Zip }
-tar.exe -a -c -f $Zip -C $Dist $Safe
+# Windows' own tar: started from Git Bash, plain tar.exe is Git's, which can't write a zip to C:\
+& (Join-Path $env:WINDIR "System32\tar.exe") -a -c -f $Zip -C $Dist $Safe
 if ($LASTEXITCODE -ne 0) { throw "Zipping failed (tar exit $LASTEXITCODE)" }
 
 Write-Host ("`nDone: {0} ({1:N0} MB)" -f $Zip, ((Get-Item $Zip).Length / 1MB)) -ForegroundColor Green

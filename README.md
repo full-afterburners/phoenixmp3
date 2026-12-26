@@ -109,7 +109,8 @@ and only songs it hasn't looked for before are searched for on YouTube Music.
   previous, play/pause, next, shuffle, repeat, volume, and a scrubber that shows the song's shape. Songs
   play at an even loudness when they have ReplayGain. A song row plays its album or playlist on from that
   song; right-click anything for Play Next or Add to Queue, and the bar's list button shows the queue.
-  Space plays and pauses. In Explore and the Playlist Builder, rest the pointer on a song to hear its
+  Space plays and pauses. The Visualizer button on the bar fills the window with a scene that moves to the music
+  (Escape closes it). In Explore and the Playlist Builder, rest the pointer on a song to hear its
   liveliest part (the speaker button on each map turns that off). Prefer VLC or Media Player? Preferences
   > Playing > Play songs in: Your usual player.
 
