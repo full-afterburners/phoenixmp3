@@ -69,8 +69,12 @@ foreach ($dir in "css", "js") {
     }
 }
 
+# Never used by the app: Python's own window toolkit, editor and pip installer, and the small unsigned launcher .exe files
+# pip makes (libs\bin). Left out for size, and because antivirus guesses badly about zips full of those.
+$Unused = "python\tcl", "python\Lib\tkinter", "python\Lib\idlelib", "python\Lib\turtledemo", "python\Lib\ensurepip", "libs\bin" |
+          ForEach-Object { Join-Path $Pipeline $_ }
 foreach ($dir in "python", "bin", "libs", "yt-dlp-master", "models") {
-    robocopy (Join-Path $Pipeline $dir) (Join-Path $Stage "pipeline\$dir") /E /XD __pycache__ test tests yt_dlp.previous /XF *.pyc *.previous /NFL /NDL /NJH /NJS /NP | Out-Null
+    robocopy (Join-Path $Pipeline $dir) (Join-Path $Stage "pipeline\$dir") /E /XD __pycache__ test tests yt_dlp.previous $Unused /XF *.pyc *.previous _tkinter.pyd tcl86t.dll tk86t.dll turtle.py /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying $dir failed (robocopy exit $LASTEXITCODE)" }
 }
 
